@@ -1,0 +1,804 @@
+{
+  "version": "0.1.0-draft",
+  "date": "2026-12-14",
+  "release_ready": false,
+  "source_groups": [
+    {
+      "id": "SP01",
+      "category": "data-io",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "121-162",
+        "symbols": "numFrom; detectDec",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "PORT",
+      "requirements": "Preserve raw tokens; detect per block; ambiguous 1,234 requires confirmation",
+      "tests_required": [
+        "Q01"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP02",
+      "category": "data-io",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "188-212",
+        "symbols": "splitLine; textToAoa; decodeText",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "PORT",
+      "requirements": "Use proper CSV parser for quoted newlines; preserve blank physical rows; explicit encoding override",
+      "tests_required": [
+        "Q01",
+        "Q02"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP03",
+      "category": "data-io",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "163-181,213-250,276-280,796-838",
+        "symbols": "looksHorizontal; readPasted; aoaToCols; bestSheet; importDialog",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Suggestions only; preview headers, sheets, transpose; no irreversible auto-cleaning",
+      "tests_required": [
+        "Q02"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP04",
+      "category": "workbook",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "251-275,344-358",
+        "symbols": "autoXY; xGroups; setXYPairs; seriesFromSelection",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Stable column IDs; explicit independent X/Y/error binding; no positional persistence",
+      "tests_required": [
+        "Q03"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP05",
+      "category": "workbook",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "588-638,646-693,696-748",
+        "symbols": "renderSheet; startEdit; commitEdit; sheetKey; sheetPaste; repasteFlipped; transposeBook",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "React controlled edit; virtualize; paste as single undo transaction; preserve precision and raw",
+      "tests_required": [
+        "Q02",
+        "Q04"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP06",
+      "category": "workbook",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "749-784",
+        "symbols": "sheetCopy; selectedCols; setDesig; addColumn; deleteColumns",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Copy full precision; dependency checks for cross-workbook series; no row-index fallback",
+      "tests_required": [
+        "Q03",
+        "Q04"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP07",
+      "category": "workspace",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "513-558,563-585",
+        "symbols": "renderExplorer; renderTabs; openWin; closeWin; showActive; deleteObj; duplicateGraph",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Tabs are views; close != delete; no cascading destructive deletes; same dataset refs on duplicate",
+      "tests_required": [
+        "Q05"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP08",
+      "category": "workspace",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "108-115,332-358",
+        "symbols": "newBook; newGraph; seriesFromSelection",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Graph independent of workbook; stable IDs; immutable frozen revisions",
+      "tests_required": [
+        "Q03",
+        "Q05"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP09",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/studio.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
+        "lines": "781-788,897-908,909-983",
+        "symbols": "_build; _bbox_img; _union; render_graph",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Same crop and geometry; add stable IDs, y2 scale, subplot identity, render revision; no fitting during render",
+      "tests_required": [
+        "Q06",
+        "Q07",
+        "Q08",
+        "Q09"
+      ],
+      "adapted_component": "components/graph-interaction/geometry.mjs"
+    },
+    {
+      "id": "SP10",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "975-990,1055-1072",
+        "symbols": "buildGraphWin; drawHits; hitAt; localXY",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Overlay only interactive targets; pointer routing; keyboard focus; stable ID rather than index",
+      "tests_required": [
+        "Q06",
+        "Q07"
+      ],
+      "adapted_component": "components/graph-interaction/geometry.mjs"
+    },
+    {
+      "id": "SP11",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1073-1084",
+        "symbols": "pxToData; graphHover",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Separate x/y1/y2 scales and inverse/reversed axes; distinguish continuous coordinate from snap",
+      "tests_required": [
+        "Q06",
+        "Q10"
+      ],
+      "adapted_component": "components/graph-interaction/geometry.mjs"
+    },
+    {
+      "id": "SP12",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1085-1129",
+        "symbols": "graphMouseDown; startDrag",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "3 CSS px drag threshold reference; CSS ghost then commit once; Escape/pointercancel rollback; no solver",
+      "tests_required": [
+        "Q08",
+        "Q11"
+      ],
+      "adapted_component": "components/graph-interaction/geometry.mjs"
+    },
+    {
+      "id": "SP13",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1130-1148,1173-1177",
+        "symbols": "startRubber; rescale",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Separate zoom, scientific interval, exclusion modes; full precision; no normalization changes",
+      "tests_required": [
+        "Q08",
+        "Q10"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP14",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "991-1025,1026-1053",
+        "symbols": "gV; setZoom; zoomFit; renderGraph",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Immediate CSS page zoom; 260 ms debounce reference; latest revision per graph, cancel stale; no global single-slot queue",
+      "tests_required": [
+        "Q07",
+        "Q09",
+        "Q12"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP15",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1149-1172",
+        "symbols": "graphDblClick; graphContext",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Object-specific actions; axis labels focus field; curve hit testing new; fallback accessible menu",
+      "tests_required": [
+        "Q07",
+        "Q13"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP16",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1208-1266,1308-1358",
+        "symbols": "dialog; axisDialog; legendDialog",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Draft/apply/cancel semantics; separate axis title and scientific unit conversion; y2 independent",
+      "tests_required": [
+        "Q06",
+        "Q13"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP17",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1359-1397,1462-1478",
+        "symbols": "titleDialog; textDialog; pageDialog; sampleLabelDialog",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Text in axes fraction; measured annotation anchored to data; no stale labels",
+      "tests_required": [
+        "Q11",
+        "Q13"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP18",
+      "category": "plotting",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1506-1596",
+        "symbols": "plotDetails",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Style separate from method; reorder/hide by ID; error bars and Y2; no fit recalculation",
+      "tests_required": [
+        "Q07",
+        "Q08"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP19",
+      "category": "plotting",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1597-1621,315-331",
+        "symbols": "styleOf; applyStyle; copyFormat; saveTemplate; palColors",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "PORT",
+      "requirements": "Whitelist presentation only; never transfer axes units, ranges, scientific model or source refs; explicit palette reassign",
+      "tests_required": [
+        "Q08",
+        "Q14"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP20",
+      "category": "workspace",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "68-104,1178-1207",
+        "symbols": "snapshot; mutate; afterChange; undo; redo; autosave; deleteSelected; nudge",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Delta commands not full project clones; durable save errors visible; keyboard focus and editable-field guard",
+      "tests_required": [
+        "Q04",
+        "Q11",
+        "Q12"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP21",
+      "category": "graph-interaction",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/studio.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
+        "lines": "715-764,842-895",
+        "symbols": "_apply_legend; _draw text and reference lines",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Axes-fraction layout vs data-bound anchors; separate anchor IDs; legend order stable",
+      "tests_required": [
+        "Q07",
+        "Q11",
+        "Q15"
+      ],
+      "adapted_component": "components/graph-interaction/geometry.mjs"
+    },
+    {
+      "id": "SP23",
+      "category": "statistics",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/studio.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
+        "lines": "354-427",
+        "symbols": "_fit_series",
+        "license": "MIT"
+      },
+      "status": "HOLD",
+      "recommended_action": "HOLD",
+      "requirements": "Use only UX pattern for fit labels; numerical solver independent, no polyfit fallback or implicit recompute",
+      "tests_required": [
+        "Q08",
+        "Q16"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP24",
+      "category": "workbook",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1705-1716",
+        "symbols": "showResults / res2book",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Typed result schema, quantity/unit/method/run/source IDs, exact precision; frozen result refs",
+      "tests_required": [
+        "Q17"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP25",
+      "category": "workbook",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "940-974",
+        "symbols": "doUnstack; formulaDialog",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Preserve source lineage and rows; preview unstack; safe parser, explicit new column",
+      "tests_required": [
+        "Q18"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP26",
+      "category": "workbook",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/studio.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
+        "lines": "108-164",
+        "symbols": "set_column_values; unstack",
+        "license": "MIT"
+      },
+      "status": "HOLD",
+      "recommended_action": "HOLD",
+      "requirements": "Do not port eval; use allowlisted AST; no attribute access, imports, I/O or arbitrary calls",
+      "tests_required": [
+        "Q18"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP27",
+      "category": "plotting",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/studio.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
+        "lines": "319-337,208-307",
+        "symbols": "_area_fill; _plot_xy",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Presentation fill only; no np.resize baseline, no abs coercion of invalid error bars; verify x alignment",
+      "tests_required": [
+        "Q19"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP28",
+      "category": "plotting",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/sciplot.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
+        "lines": "1107-1222",
+        "symbols": "spectra",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Freeze normalization domain, optional explicit smoothing; retain raw intensity and acquisition order; no zoom-dependent normalization",
+      "tests_required": [
+        "Q08",
+        "Q20"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP29",
+      "category": "publication",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/sciplot.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
+        "lines": "1649-1694",
+        "symbols": "panel",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Mosaic layout, width/height ratios; validate rectangular spans; use pinned snapshots not file-path reload",
+      "tests_required": [
+        "Q15",
+        "Q21"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP30",
+      "category": "publication",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/studio.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
+        "lines": "984-1024",
+        "symbols": "export_graph; export_panel",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Reuse same graph document; exact physical size; no tight cropping that changes specified dimensions; no recalculation",
+      "tests_required": [
+        "Q08",
+        "Q15",
+        "Q21"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP31",
+      "category": "publication",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/app.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
+        "lines": "1641-1656,1672-1682",
+        "symbols": "download; exportDialog; copyImage",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "PORT",
+      "requirements": "Native/web clipboard fallback; report success only after write",
+      "tests_required": [
+        "Q15",
+        "Q22"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP32",
+      "category": "publication",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/glue.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/glue.py",
+        "lines": "129-156",
+        "symbols": "_code",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Generate from pinned data/results, method and engine version; no executable untrusted input",
+      "tests_required": [
+        "Q17",
+        "Q21"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP33",
+      "category": "statistics",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/sciplot.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
+        "lines": "351-408,554-668,693-832",
+        "symbols": "line; _fit_line; _summary; bar; histogram; box",
+        "license": "MIT"
+      },
+      "status": "HOLD",
+      "recommended_action": "HOLD",
+      "requirements": "No silent mean by x; n=1 uncertainty undefined; no LOWESS fallback; explicit statistical test and multiplicity",
+      "tests_required": [
+        "Q23"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP34",
+      "category": "statistics",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/sciplot.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
+        "lines": "425-505,833-1020",
+        "symbols": "pca; _conf_ellipse; heatmap",
+        "license": "MIT"
+      },
+      "status": "HOLD",
+      "recommended_action": "HOLD",
+      "requirements": "Explicit missing-data policy; no nan_to_num; zero variance and rank checks; return scores/loadings",
+      "tests_required": [
+        "Q24"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP35",
+      "category": "electrochemistry",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/sciplot.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
+        "lines": "1233-1459",
+        "symbols": "_echem; lsv; tafel; cv; cdl; nyquist",
+        "license": "MIT"
+      },
+      "status": "HOLD",
+      "recommended_action": "HOLD",
+      "requirements": "Method validation, reference electrode/area/current units/iR policy; preserve order; no unreviewed defaults",
+      "tests_required": [
+        "Q25"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP36",
+      "category": "materials-analysis",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/sciplot.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
+        "lines": "1460-1604",
+        "symbols": "_bet_area; bet; tauc",
+        "license": "MIT"
+      },
+      "status": "HOLD",
+      "recommended_action": "HOLD",
+      "requirements": "Validate BET range and Tauc fit domain; diagnostics; no automatic scientific acceptance",
+      "tests_required": [
+        "Q26"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP37",
+      "category": "distribution",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/docs/sw.js",
+        "local_path": "sources/phong-sciplot/original/sciplot/docs/sw.js",
+        "lines": "1-36",
+        "symbols": "service worker; version cache",
+        "license": "MIT"
+      },
+      "status": "HOLD",
+      "recommended_action": "HOLD",
+      "requirements": "No Pyodide migration in first release; runtime, dependency and offline/privacy review",
+      "tests_required": [
+        "Q27"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SP38",
+      "category": "distribution",
+      "source": {
+        "repository": "lephong2810/SciPlotStudio",
+        "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+        "path": "sciplot/build_docs.py",
+        "local_path": "sources/phong-sciplot/original/sciplot/build_docs.py",
+        "lines": "1-24",
+        "symbols": "content hash; build synchronization",
+        "license": "MIT"
+      },
+      "status": "ARCHIVED",
+      "recommended_action": "ADAPT",
+      "requirements": "Do not replace existing build; version-pinned release manifest; verify distribution parity",
+      "tests_required": [
+        "Q22"
+      ],
+      "adapted_component": null
+    }
+  ],
+  "components": [
+    {
+      "id": "GI-GEOMETRY-01",
+      "path": "components/graph-interaction/geometry.mjs",
+      "state": "EXTRACTED",
+      "source_groups": [
+        "SP09",
+        "SP10",
+        "SP11",
+        "SP12",
+        "SP21"
+      ],
+      "scope": "Geometry subset only",
+      "evidence": {
+        "environment": "JavaScript authoring isolate",
+        "assertions_passed": 30,
+        "node": "NOT_RUN",
+        "browser": "NOT_RUN",
+        "scientific_validation": "NOT_RUN"
+      },
+      "test": "tests/geometry.test.mjs",
+      "source": "components/graph-interaction/SOURCE.json"
+    }
+  ],
+  "additional_sources": {
+    "state": "HOLD",
+    "reason": "Redistribution rights and exact source provenance not confirmed; no files or private source details published."
+  }
+}

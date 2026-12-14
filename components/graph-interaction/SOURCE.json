@@ -1,0 +1,28 @@
+{
+  "id": "GI-GEOMETRY-01",
+  "upstream": {
+    "repository": "lephong2810/SciPlotStudio",
+    "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+    "files": [
+      {
+        "path": "sciplot/docs/app.js",
+        "lines": "1055-1129"
+      },
+      {
+        "path": "sciplot/docs/studio.py",
+        "lines": "897-900"
+      }
+    ],
+    "license": "MIT"
+  },
+  "modifications": [
+    "independent axis scales",
+    "reversed axes",
+    "validated inputs",
+    "stable IDs",
+    "full precision",
+    "pure standalone JS geometry"
+  ],
+  "status": "EXTRACTED",
+  "limitations": "Only geometry subset, no browser/renderer/scientific tests."
+}

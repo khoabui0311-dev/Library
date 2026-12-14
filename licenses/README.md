@@ -1,0 +1,2 @@
+# License policy
+The archived SciPlotStudio source carries its original MIT license and separate third-party notices. Adapted geometry retains upstream attribution and MIT notice; licensing of new contributions is to be confirmed by the repository owner before a formal release. No blanket license is asserted for the entire repository. Additional nonpublic source material requires explicit redistribution permission. No fonts or third-party binaries are redistributed.
