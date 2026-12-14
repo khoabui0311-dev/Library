@@ -34,3 +34,6 @@ Owner authorizes Library research, reuse where permitted, and behavioral reverse
 - Resolve tool ID: `python tools/find_tool.py --id PUB13 --json` (ACS styles), `PUB16` (reproducible bundles), `PUB12` (multi-panel), `PUB17` (schematics). Read prior PUB01–PUB11 and PUB-CORE-01 before adapting anything.
 - Next deliverable: P08 source-level audit for PUB13, PUB12 and PUB16; then P09 registry and P11 preflight test fixtures. Independent review before VALIDATED/READY. No duplicate engines or unreviewed install scripts.
 - Acceptance: existing PUB-T01–06 plus new PUB-T07 (profile version and stage selection, conflict/unknown rule fixtures), PUB-T08 (bundle hashes + rerender + data integrity), PUB-T09 (license provenance and dependency audit). Run existing regression tests before any consumer integration. Status: discovery only for new sources.
+
+### P08 progress
+[Source audit](PUBLICATION-SOURCE-AUDIT.md): selected priority source-level review and two verified partial archives completed. Next P09 and original P11 prototype; remaining source intake and dependency review still open. No runtime tests on newly archived source.
