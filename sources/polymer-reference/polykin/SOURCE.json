@@ -1,0 +1,24 @@
+{
+  "id": "PL01",
+  "repository": "HugoMVale/polykin",
+  "commit": "1c23553a6e8723c73d1c6f800749087f6f71007c",
+  "files": [
+    {
+      "path": "src/polykin/stepgrowth/solutions.py",
+      "local_path": "sources/polymer-reference/polykin/src/polykin/stepgrowth/solutions.py",
+      "upstream_blob": "fcc6d88b2d01e6cac6d60044724c7ca5034ecf2f",
+      "library_blob": "fcc6d88b2d01e6cac6d60044724c7ca5034ecf2f",
+      "match": true
+    },
+    {
+      "path": "LICENSE",
+      "local_path": "sources/polymer-reference/polykin/LICENSE",
+      "upstream_blob": "330b1e368e53d8d95053264ce78a32f85a473c96",
+      "library_blob": "330b1e368e53d8d95053264ce78a32f85a473c96",
+      "match": true
+    }
+  ],
+  "status": "ARCHIVED",
+  "production_ready": false,
+  "limitations": "Partial reference module; imports numpy and polykin.utils.typing. Use the installed pinned compatible package for execution. Not a complete Python package."
+}
