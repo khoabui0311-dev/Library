@@ -2520,8 +2520,232 @@
         "PUB-T06"
       ],
       "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB12",
+      "category": "publication",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE_ONLY",
+      "source": {
+        "repository": "faridrashidi/cnsplots",
+        "commit": "117b02ba2a5f48f32e5200502979780b2b2cf1f6",
+        "path": "README.md",
+        "lines": "README (discovery; implementation lines pending)",
+        "symbols": "Multi-panel layout; plot families; vector export",
+        "git_blob_sha": "5b7b17a5c3aa81a1f31f2166a51bff1ab9e89966",
+        "license": "UNRESOLVED — LICENSE path not found; no code reuse approved",
+        "license_path": null,
+        "license_git_blob_sha": null,
+        "url": "https://github.com/faridrashidi/cnsplots/blob/117b02ba2a5f48f32e5200502979780b2b2cf1f6/README.md"
+      },
+      "requirements": "Study physical sizes in points, panel allocation, annotations; preserve data; no code import until license resolved.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT",
+      "roadmap": "P02/P04"
+    },
+    {
+      "id": "PUB13",
+      "category": "publication",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "mphowardlab/mphowardlab-mpl",
+        "commit": "596aa0c8184c6391ce23e79c8e2798d7849deeeb",
+        "path": "README.md",
+        "lines": "README (discovery; implementation lines pending)",
+        "symbols": "ACS style presets; style composition",
+        "git_blob_sha": "d5a2f097d11105d198603b10f3ebc28ce7ea22e2",
+        "license": "BSD-3-Clause (license text reviewed)",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "f0d58fef653fd9ecab4d3e118dbcd1d1aa6df78e",
+        "url": "https://github.com/mphowardlab/mphowardlab-mpl/blob/596aa0c8184c6391ce23e79c8e2798d7849deeeb/README.md"
+      },
+      "requirements": "Locate exact ACS style files and pin blobs; compare physical widths, fonts and linewidth against official journal rules; adapt with copyright notice.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT",
+      "roadmap": "P01/P06"
+    },
+    {
+      "id": "PUB14",
+      "category": "publication",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "GutierrezPhys/SciFigureTemplates",
+        "commit": "04b8c7988a486d6c7e39d6f8e0cd7007cf91ad4d",
+        "path": "README.md",
+        "lines": "README (discovery; implementation lines pending)",
+        "symbols": "Illustrator journal templates",
+        "git_blob_sha": "08b9e5ed0c26f35e08ae7e03f2b05ec28e3a92bb",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "bf2c552efb8699b02e021d100880374f8bff3666",
+        "url": "https://github.com/GutierrezPhys/SciFigureTemplates/blob/04b8c7988a486d6c7e39d6f8e0cd7007cf91ad4d/README.md"
+      },
+      "requirements": "Extract measurable geometry from templates; independently verify rules; check third-party assets/fonts before redistribution.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT",
+      "roadmap": "P02/P06"
+    },
+    {
+      "id": "PUB15",
+      "category": "publication",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE_ONLY",
+      "source": {
+        "repository": "Tailong-Chen/FigCombo",
+        "commit": "fed0aaa999a2842601a00cc081c6fd436619113b",
+        "path": "README.md",
+        "lines": "README (discovery; implementation lines pending)",
+        "symbols": "Composition; layout templates; image panels; validation",
+        "git_blob_sha": "491e8e3e9ee754bfecef2427da4b392c53b61afd",
+        "license": "UNRESOLVED — LICENSE path not found; no code reuse approved",
+        "license_path": null,
+        "license_git_blob_sha": null,
+        "url": "https://github.com/Tailong-Chen/FigCombo/blob/fed0aaa999a2842601a00cc081c6fd436619113b/README.md"
+      },
+      "requirements": "Benchmark mixed vector/raster panels, aspect ratios and label placement. Preset dimensions may differ from official guidance; no import until license resolved.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT",
+      "roadmap": "P02/P04/P06"
+    },
+    {
+      "id": "PUB16",
+      "category": "publication",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE_ONLY",
+      "source": {
+        "repository": "panxiande/journal-figure-studio",
+        "commit": "521139a3e46a8c86de1f902fdbabfc77de2126b3",
+        "path": "README.md",
+        "lines": "README (discovery; implementation lines pending)",
+        "symbols": "Panel contracts; plot config; source-data bundle; executable QA",
+        "git_blob_sha": "9468d4dd01b3a0bd6483d2745a62887dedda0d6d",
+        "license": "UNRESOLVED — LICENSE path not found; no code reuse approved",
+        "license_path": null,
+        "license_git_blob_sha": null,
+        "url": "https://github.com/panxiande/journal-figure-studio/blob/521139a3e46a8c86de1f902fdbabfc77de2126b3/README.md"
+      },
+      "requirements": "Study profiles, archetypes, rules, bundle manifest and QA; independently implement workflow if license not established; never execute upstream agent instructions blindly.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT",
+      "roadmap": "P06/P07"
+    },
+    {
+      "id": "PUB17",
+      "category": "publication",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "sai-tv/academic-figures",
+        "commit": "2a2159053f48156c3ad521d8dfcc7e4c22b33e43",
+        "path": "README.md",
+        "lines": "README (discovery; implementation lines pending)",
+        "symbols": "SVG schematic layouts; TOC and graphical abstract conventions",
+        "git_blob_sha": "660d56c1abec2d5b4c0db7efea4a1340e014dc74",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "dd90904c9ece30a47493bc8fb984fa6705f6dc97",
+        "url": "https://github.com/sai-tv/academic-figures/blob/2a2159053f48156c3ad521d8dfcc7e4c22b33e43/README.md"
+      },
+      "requirements": "Review references/svg-guide.md and references/journal-styles.md; check license scope and original assets; use schematic-only workflows without fabricating data.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT",
+      "roadmap": "P04/P06"
+    },
+    {
+      "id": "PUB18",
+      "category": "publication",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "Galaxy-Dawn/pubfig",
+        "commit": "4eec11658d689b730bebd299ee1a0a196687deaf",
+        "path": "README.md",
+        "lines": "README (discovery; implementation lines pending)",
+        "symbols": "export_panel; export_panels; panel-index; plot families",
+        "git_blob_sha": "5662338a6a6ebc8fb136d6ec5486a81a6f66b6b5",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "d5ed3fda3ca5b2f74853496fcc331ba9d2a03054",
+        "url": "https://github.com/Galaxy-Dawn/pubfig/blob/4eec11658d689b730bebd299ee1a0a196687deaf/README.md"
+      },
+      "requirements": "Study stable panel IDs and vector export; keep Figma integration optional; no network upload of research data by default.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT",
+      "roadmap": "P04/P07"
+    },
+    {
+      "id": "PUB19",
+      "category": "publication",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "jiutongzhao/scientific-plotting-conventions",
+        "commit": "804f3514277c02b014dd806699f9e150b8f56532",
+        "path": "README.md",
+        "lines": "README (discovery; implementation lines pending)",
+        "symbols": "paper.mplstyle; slides.mplstyle; physical layout conventions",
+        "git_blob_sha": "4c2dc5749d1c689a3aca6e3ad139c82736b42d52",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "6327cc88a2aba71a5ba8718547e2dd856323ab33",
+        "url": "https://github.com/jiutongzhao/scientific-plotting-conventions/blob/804f3514277c02b014dd806699f9e150b8f56532/README.md"
+      },
+      "requirements": "Review style values, fixed canvas, editable text and publisher diagrams; distinguish recommended styling from binding rules.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT",
+      "roadmap": "P01/P02/P06"
     }
   ],
   "external_intake_revision": "0.2.0-draft",
-  "publication_intake_revision": "0.1.0-draft"
+  "publication_intake_revision": "0.2.0-draft"
 }
