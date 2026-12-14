@@ -1468,6 +1468,28 @@
       },
       "test": "tests/curve-picking.test.mjs",
       "source": "components/graph-interaction/PICKING-SOURCE.json"
+    },
+    {
+      "id": "PUB-CORE-01",
+      "path": "components/publication/publication.py",
+      "state": "EXTRACTED",
+      "source_groups": [
+        "SP29",
+        "SP30",
+        "PUB01",
+        "PUB09",
+        "PUB10"
+      ],
+      "scope": "Physical-size and mosaic helper; scoped style and exact PNG/SVG export smoke",
+      "evidence": {
+        "environment": "Linux Matplotlib 3.10.8 Agg",
+        "unittest_passed": 3,
+        "pdf_tiff": "NOT_RUN",
+        "visual_qa": "NOT_RUN",
+        "journal_validation": "NOT_RUN"
+      },
+      "test": "tests/test_publication.py",
+      "source": "components/publication/PUBLICATION-SOURCE.json"
     }
   ],
   "additional_sources": {
@@ -1776,7 +1798,320 @@
         "T09"
       ],
       "work_package": "A08"
+    },
+    {
+      "id": "PUB01",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "ARCHIVE_REFERENCE",
+      "source": {
+        "repository": "garrettj403/SciencePlots",
+        "commit": "b9b16959570bd2fbc9ff5118bacc423c3bddd592",
+        "path": "src/scienceplots/styles/science.mplstyle",
+        "lines": "1-49",
+        "symbols": "Base science rcParams",
+        "git_blob_sha": "cf30423415103298b984d3938c49460a1f987104",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "2836bf3caa6bbe90069af47ae3a3d7f5e78e948d",
+        "url": "https://github.com/garrettj403/SciencePlots/blob/b9b16959570bd2fbc9ff5118bacc423c3bddd592/src/scienceplots/styles/science.mplstyle#L1",
+        "local_path": "sources/external/scienceplots/original/src/scienceplots/styles/science.mplstyle"
+      },
+      "requirements": "Inward ticks, line weights, serif math and palette; default LaTeX and tight crop not appropriate for offline exact-size export.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB02",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "ARCHIVE_REFERENCE",
+      "source": {
+        "repository": "garrettj403/SciencePlots",
+        "commit": "b9b16959570bd2fbc9ff5118bacc423c3bddd592",
+        "path": "src/scienceplots/styles/journals/nature.mplstyle",
+        "lines": "1-32",
+        "symbols": "Nature-style preset",
+        "git_blob_sha": "b9d80990efc4303e4f1612fd154a3a7c296dbaee",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "2836bf3caa6bbe90069af47ae3a3d7f5e78e948d",
+        "url": "https://github.com/garrettj403/SciencePlots/blob/b9b16959570bd2fbc9ff5118bacc423c3bddd592/src/scienceplots/styles/journals/nature.mplstyle#L1",
+        "local_path": "sources/external/scienceplots/original/src/scienceplots/styles/journals/nature.mplstyle"
+      },
+      "requirements": "7 pt type and 3.3 inch reference size; style is not proof of current journal compliance.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB03",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "ARCHIVE_REFERENCE",
+      "source": {
+        "repository": "garrettj403/SciencePlots",
+        "commit": "b9b16959570bd2fbc9ff5118bacc423c3bddd592",
+        "path": "src/scienceplots/styles/journals/ieee.mplstyle",
+        "lines": "1-16",
+        "symbols": "IEEE-style preset",
+        "git_blob_sha": "d93fe31b4602bdd3e68c13d9339f25b262da70fb",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "2836bf3caa6bbe90069af47ae3a3d7f5e78e948d",
+        "url": "https://github.com/garrettj403/SciencePlots/blob/b9b16959570bd2fbc9ff5118bacc423c3bddd592/src/scienceplots/styles/journals/ieee.mplstyle#L1",
+        "local_path": "sources/external/scienceplots/original/src/scienceplots/styles/journals/ieee.mplstyle"
+      },
+      "requirements": "Combined line style/color cycle and 600 dpi figure setting; verify final size and target journal.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB04",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "ARCHIVE_REFERENCE",
+      "source": {
+        "repository": "garrettj403/SciencePlots",
+        "commit": "b9b16959570bd2fbc9ff5118bacc423c3bddd592",
+        "path": "src/scienceplots/styles/misc/no-latex.mplstyle",
+        "lines": "1-11",
+        "symbols": "Offline mathtext preset",
+        "git_blob_sha": "62f419148fe7adb23e3d603a62e09605e658a445",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "2836bf3caa6bbe90069af47ae3a3d7f5e78e948d",
+        "url": "https://github.com/garrettj403/SciencePlots/blob/b9b16959570bd2fbc9ff5118bacc423c3bddd592/src/scienceplots/styles/misc/no-latex.mplstyle#L1",
+        "local_path": "sources/external/scienceplots/original/src/scienceplots/styles/misc/no-latex.mplstyle"
+      },
+      "requirements": "Disable external LaTeX; note this preset also changes serif/math fonts; do not blindly override chosen family.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB05",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "Phlya/adjustText",
+        "commit": "92b0397b5de118151b788d5fb35aa7272f32c0ce",
+        "path": "adjustText/__init__.py",
+        "lines": "66-158,318-419,457-817",
+        "symbols": "get_bboxes; iterate; adjust_text",
+        "git_blob_sha": "5b70902634e496bf1a96dd4aedea38d042184d53",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "c7292c7d330de8933fd29c6907c7fe4d6c6d67b1",
+        "url": "https://github.com/Phlya/adjustText/blob/92b0397b5de118151b788d5fb35aa7272f32c0ce/adjustText/__init__.py#L66"
+      },
+      "requirements": "Auto-label layout in display coordinates; freeze after final axes layout; use explicit bounded iterations and report residual overlaps; SciPlotStudio already references adjustText.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB06",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "btel/svg_utils",
+        "commit": "5b3e09008181965e3b8b168f4dcda39e8722c568",
+        "path": "src/svgutils/compose.py",
+        "lines": "101-159,181-235,294-361",
+        "symbols": "SVG; MplFigure; Text; Panel; Figure; tile",
+        "git_blob_sha": "0932fe562cb91bc425506192f6ce66aaa0a68b8e",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "3259b70b5415eeb5379609378312d5b2f395fabe",
+        "url": "https://github.com/btel/svg_utils/blob/5b3e09008181965e3b8b168f4dcda39e8722c568/src/svgutils/compose.py#L101"
+      },
+      "requirements": "Combine existing SVG panels with text/vector artwork; verify viewBox, physical size, clipping, unique IDs and safe parsing of untrusted SVG.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB07",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "REFERENCE_ONLY",
+      "source": {
+        "repository": "ponnhide/patchworklib",
+        "commit": "8a1e9cb06c4c2ec36004c408e209f42c0e91469f",
+        "path": "patchworklib/patchworklib.py",
+        "lines": "1085-1201,1202-1460,1461-1720,2034-2101",
+        "symbols": "inset; hstack; vstack; align_xlabels; align_ylabels",
+        "git_blob_sha": "c0ae1f0d28289575206d43c53c9a062d4634e36f",
+        "license": "GPL-3.0",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+        "url": "https://github.com/ponnhide/patchworklib/blob/8a1e9cb06c4c2ec36004c408e209f42c0e91469f/patchworklib/patchworklib.py#L1085"
+      },
+      "requirements": "GPL-3.0: use as design/benchmark reference; no code import into permissive toolkit without separate license review.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB08",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "callumrollo/cmcrameri",
+        "commit": "5e4853d6ea536810965d900d512598aa4c706307",
+        "path": "cmcrameri/cm.py",
+        "lines": "73-148,149-245",
+        "symbols": "_load_cmaps; show_cmaps",
+        "git_blob_sha": "70a78fb9e6c4d84810f0811addbd0fe9fad0fe07",
+        "license": "MIT (colormaps and Python code; separate authors)",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "fc6cda012534c6049f1e47b779113a1787973643",
+        "url": "https://github.com/callumrollo/cmcrameri/blob/5e4853d6ea536810965d900d512598aa4c706307/cmcrameri/cm.py#L73"
+      },
+      "requirements": "Perceptual colormap registry; choose sequential/diverging/categorical map by data type; attribute original colormaps; verify grayscale and color-vision accessibility.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB09",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "Atilaac/journalfig",
+        "commit": "596aed370c0d20b483cd68e147095d67f5a8dded",
+        "path": "src/journalfig/_core.py",
+        "lines": "250-315,400-456,510-578",
+        "symbols": "figsize; _pin_size; mosaic; panel_labels",
+        "git_blob_sha": "d27da05c7a0dbb5f607c99585d3e902562373a5f",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "44f0d25ee61dbd6d7422e62fd7f909bc76fbb10e",
+        "url": "https://github.com/Atilaac/journalfig/blob/596aed370c0d20b483cd68e147095d67f5a8dded/src/journalfig/_core.py#L250"
+      },
+      "requirements": "Physical figure dimensions, nested panel layout and label placement; validate actual rendered figure.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB10",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "Atilaac/journalfig",
+        "commit": "596aed370c0d20b483cd68e147095d67f5a8dded",
+        "path": "src/journalfig/_core.py",
+        "lines": "766-816,855-1027,1028-1154",
+        "symbols": "fonts; check; save",
+        "git_blob_sha": "d27da05c7a0dbb5f607c99585d3e902562373a5f",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "44f0d25ee61dbd6d7422e62fd7f909bc76fbb10e",
+        "url": "https://github.com/Atilaac/journalfig/blob/596aed370c0d20b483cd68e147095d67f5a8dded/src/journalfig/_core.py#L766"
+      },
+      "requirements": "Check machine-readable requirements: font fallback, linewidth, size, vector-heavy artists; full-canvas export; independently verify current journal rules.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
+    },
+    {
+      "id": "PUB11",
+      "category": "publication",
+      "status": "RESEARCHED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "Atilaac/journalfig",
+        "commit": "596aed370c0d20b483cd68e147095d67f5a8dded",
+        "path": "src/journalfig/_specs.py",
+        "lines": "46-145,247-346,347-763",
+        "symbols": "Source; SOURCES; JournalSpec; SPECS",
+        "git_blob_sha": "3274e20ca4dd2f023d26e74f34e6b5f993508f1e",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "44f0d25ee61dbd6d7422e62fd7f909bc76fbb10e",
+        "url": "https://github.com/Atilaac/journalfig/blob/596aed370c0d20b483cd68e147095d67f5a8dded/src/journalfig/_specs.py#L46"
+      },
+      "requirements": "Record publisher URL and retrieval date per rule; journal-specific differences; no guarantee of acceptance; verify official author guidance before submission.",
+      "tests_required": [
+        "PUB-T01",
+        "PUB-T02",
+        "PUB-T03",
+        "PUB-T04",
+        "PUB-T05",
+        "PUB-T06"
+      ],
+      "work_package": "PUB-TOOLKIT"
     }
   ],
-  "external_intake_revision": "0.2.0-draft"
+  "external_intake_revision": "0.2.0-draft",
+  "publication_intake_revision": "0.1.0-draft"
 }

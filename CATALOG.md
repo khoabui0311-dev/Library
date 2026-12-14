@@ -51,3 +51,7 @@ See MANIFEST.json for required adaptation and validation. No private project pat
 ## External registry
 
 See [EXTERNAL-CATALOG.md](research/EXTERNAL-CATALOG.md) for 13 additional reference/dependency candidates; find them with `python tools/find_tool.py --external picking` or `--id EXT01`.
+
+## Publication figure registry
+
+[Publication source catalog](research/PUBLICATION-CATALOG.md), IDs PUB01–PUB11. Search via `python tools/find_tool.py --external publication`. Experimental [PUB-CORE-01](components/publication/TOOLKIT.md).

@@ -1,0 +1,30 @@
+{
+  "id": "PUB-CORE-01",
+  "implementation": "New standalone implementation using public Matplotlib API; design informed by upstream sources; no upstream implementation copied.",
+  "references": [
+    "SP29",
+    "SP30",
+    "PUB01",
+    "PUB09",
+    "PUB10"
+  ],
+  "state": "EXTRACTED",
+  "evidence": {
+    "environment": "Linux, Matplotlib 3.10.8 Agg, Pillow",
+    "unittest_passed": 3,
+    "python_blob": "4745fb83234483bcacfe9279994acbfde0911776",
+    "test_blob": "ef5aebb3159ebf2c486d459dbc1c0ceb59b2255d",
+    "coverage": [
+      "dimensions and invalid inputs",
+      "mosaic and invalid spans",
+      "style context restoration, PNG size within one pixel, SVG exact physical size and live text, mismatch rejection"
+    ],
+    "not_run": [
+      "PDF/TIFF verification",
+      "font fallback",
+      "browser",
+      "visual QA",
+      "journal compliance"
+    ]
+  }
+}

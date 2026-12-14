@@ -39,3 +39,7 @@ Upstream SciPlotStudio is by Lê Hoài Phong, under MIT. This repository is inde
 ## Full Thuan original archive
 
 Both original HTML files are now byte-verified and available in [sources/thuan-electrochemistry/original](sources/thuan-electrochemistry/original). Use [module index](sources/thuan-electrochemistry/MODULE_INDEX.json) and [catalogue](sources/thuan-electrochemistry/CATALOG.md). Source availability does not imply scientific release approval.
+
+## Publication figure research
+
+[Publication catalog](research/PUBLICATION-CATALOG.md) · [Roadmap](research/PUBLICATION-ROADMAP.md) · [PUB-CORE-01 toolkit](components/publication/TOOLKIT.md). Six external repositories, 11 publication assets, four archived SciencePlots presets. Three actual Python unit tests passed (PNG/SVG dimensions, mosaic, style scope). Still experimental.

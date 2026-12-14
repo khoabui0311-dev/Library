@@ -1,0 +1,33 @@
+{
+  "repository": "garrettj403/SciencePlots",
+  "commit": "b9b16959570bd2fbc9ff5118bacc423c3bddd592",
+  "license": "MIT",
+  "files": [
+    {
+      "path": "LICENSE",
+      "local_path": "sources/external/scienceplots/original/LICENSE",
+      "git_blob_sha": "2836bf3caa6bbe90069af47ae3a3d7f5e78e948d"
+    },
+    {
+      "path": "src/scienceplots/styles/science.mplstyle",
+      "local_path": "sources/external/scienceplots/original/src/scienceplots/styles/science.mplstyle",
+      "git_blob_sha": "cf30423415103298b984d3938c49460a1f987104"
+    },
+    {
+      "path": "src/scienceplots/styles/journals/nature.mplstyle",
+      "local_path": "sources/external/scienceplots/original/src/scienceplots/styles/journals/nature.mplstyle",
+      "git_blob_sha": "b9d80990efc4303e4f1612fd154a3a7c296dbaee"
+    },
+    {
+      "path": "src/scienceplots/styles/journals/ieee.mplstyle",
+      "local_path": "sources/external/scienceplots/original/src/scienceplots/styles/journals/ieee.mplstyle",
+      "git_blob_sha": "d93fe31b4602bdd3e68c13d9339f25b262da70fb"
+    },
+    {
+      "path": "src/scienceplots/styles/misc/no-latex.mplstyle",
+      "local_path": "sources/external/scienceplots/original/src/scienceplots/styles/misc/no-latex.mplstyle",
+      "git_blob_sha": "62f419148fe7adb23e3d603a62e09605e658a445"
+    }
+  ],
+  "scope": "Curated exact reference styles, not journal-certified defaults"
+}
