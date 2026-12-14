@@ -1,0 +1,39 @@
+{
+  "repository": "faridrashidi/cnsplots",
+  "commit": "117b02ba2a5f48f32e5200502979780b2b2cf1f6",
+  "license": "BSD-3-Clause",
+  "status": "ARCHIVED",
+  "files": [
+    {
+      "upstream_path": "LICENSE.md",
+      "local_path": "sources/cnsplots/original/LICENSE.md",
+      "git_blob_sha": "7532e904d8b607fa72e9e0b0ffaef599917fcb04"
+    },
+    {
+      "upstream_path": "src/cnsplots/_multipanels.py",
+      "local_path": "sources/cnsplots/original/src/cnsplots/_multipanels.py",
+      "git_blob_sha": "14e56982bafd28d8f3f512a600e968605834b453"
+    },
+    {
+      "upstream_path": "src/cnsplots/_utils.py",
+      "local_path": "sources/cnsplots/original/src/cnsplots/_utils.py",
+      "git_blob_sha": "74f3ac595a512468d724363296a28fd891ec9845"
+    },
+    {
+      "upstream_path": "src/cnsplots/_svg.py",
+      "local_path": "sources/cnsplots/original/src/cnsplots/_svg.py",
+      "git_blob_sha": "a705ea2e4cff38e50a2bc5592aebf106b1895b7e"
+    },
+    {
+      "upstream_path": "pyproject.toml",
+      "local_path": "sources/cnsplots/original/pyproject.toml",
+      "git_blob_sha": "2df30fa48dc2d28b9430d9c70eb09756faf598ff"
+    }
+  ],
+  "limitations": [
+    "Partial source snapshot, not importable package",
+    "Internal imports and optional MuPDF tool require separate review",
+    "No dependencies installed, no upstream code executed",
+    "Do not use implicit statistical annotations, current axes state, or tight crop in KPA"
+  ]
+}
