@@ -42,7 +42,7 @@ Both original HTML files are now byte-verified and available in [sources/thuan-e
 
 ## Publication figure research
 
-[Publication catalog](research/PUBLICATION-CATALOG.md) · [Roadmap](research/PUBLICATION-ROADMAP.md) · [PUB-CORE-01 toolkit](components/publication/TOOLKIT.md). Fourteen external repositories, 19 publication asset groups (PUB01–PUB19), four archived SciencePlots presets. PUB12–PUB19 are pinned discovery references; no implementation code imported from these eight sources. Three actual Python unit tests passed (PNG/SVG dimensions, mosaic, style scope). Still experimental.
+[Publication catalog](research/PUBLICATION-CATALOG.md) · [Roadmap](research/PUBLICATION-ROADMAP.md) · [PUB-CORE-01 toolkit](components/publication/TOOLKIT.md). Fourteen external repositories, 19 publication asset groups (PUB01–PUB19), four archived SciencePlots presets. PUB12/PUB13 are partial byte-verified source archives; PUB16 is a static review only; PUB14–15/PUB17–19 are discovery references. Three actual Python unit tests passed (PNG/SVG dimensions, mosaic, style scope). Still experimental.
 
 ## Library v0.4 draft — agent-ready retrieval
 
@@ -54,3 +54,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 ```
 
 14 exact original ESM modules, 6 shared duplicates consolidated; 22 Node checks and 23 Python tests passed locally (including 3 retrieval tests on a real-source fixture). 63 collaborator source groups and 24 external reference groups. No production-ready claim; use individual method-specific validation gates. The prior graph and publication components remain intact.
+
+[Source-level audit P08](research/PUBLICATION-SOURCE-AUDIT.md) · [ACS style archive](sources/mphowardlab-mpl/SOURCE.json) · [cnsplots archive](sources/cnsplots/SOURCE.json). Ten additional original files, all verified by Git blob identity; not runnable components.
