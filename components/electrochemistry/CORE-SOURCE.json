@@ -1,0 +1,20 @@
+{
+  "id": "KPA-NUMERIC-01",
+  "author": "KPA independent implementation",
+  "source": "Developer Kit v0.1 seed utilities",
+  "upstream_runtime_dependency": false,
+  "git_blob_sha": "76cef8994ccde2a466790bb08d866843e661e162",
+  "status": "TESTED; not production-ready",
+  "test": "tests/test_electrochemistry_core.py",
+  "tests_passed": 18,
+  "dependencies": [
+    "numpy"
+  ],
+  "limitations": [
+    "No general circuit fitting",
+    "No full CV/GCD segmentation",
+    "No instrument-specific reader",
+    "Unweighted Arrhenius only",
+    "No real data or independent reviewer"
+  ]
+}

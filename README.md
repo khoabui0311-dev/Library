@@ -28,7 +28,7 @@ Upstream SciPlotStudio is by Lê Hoài Phong, under MIT. This repository is inde
 
 ## Tool retrieval
 
-`python tools/find_tool.py --id CV-03` or `python tools/find_tool.py --id IMP-04` searches the unified manifest. 37 SciPlot groups and 25 Thuan groups are catalogued; the latter map to complete original HTML sources and are not 25 validated runnable modules.
+`python tools/find_tool.py --id CV-03` or `python tools/find_tool.py --id IMP-04` searches the unified manifest. 37 SciPlot groups and 26 Thuan groups are catalogued; the latter map to 14 extracted reference modules and the immutable originals. These are not 26 validated production tools.
 
 ## External tool research (2026-12-14)
 
@@ -43,3 +43,14 @@ Both original HTML files are now byte-verified and available in [sources/thuan-e
 ## Publication figure research
 
 [Publication catalog](research/PUBLICATION-CATALOG.md) · [Roadmap](research/PUBLICATION-ROADMAP.md) · [PUB-CORE-01 toolkit](components/publication/TOOLKIT.md). Six external repositories, 11 publication assets, four archived SciencePlots presets. Three actual Python unit tests passed (PNG/SVG dimensions, mosaic, style scope). Still experimental.
+
+## Library v0.4 draft — agent-ready retrieval
+
+[Agent tool workflow](docs/AGENT_TOOL_WORKFLOW.md) · [Thuan modules]( sources/thuan-electrochemistry/modules/README.md) · [Independent numerical core](components/electrochemistry/README.md) · [Plotting toolkit](components/plotting/README.md).
+
+```bash
+python tools/get_tool.py --wp WP3
+python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
+```
+
+14 exact original ESM modules, 6 shared duplicates consolidated; 22 Node checks and 23 Python tests passed locally (including 3 retrieval tests on a real-source fixture). 63 collaborator source groups and 24 external reference groups. No production-ready claim; use individual method-specific validation gates. The prior graph and publication components remain intact.

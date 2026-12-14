@@ -55,3 +55,7 @@ See [EXTERNAL-CATALOG.md](research/EXTERNAL-CATALOG.md) for 13 additional refere
 ## Publication figure registry
 
 [Publication source catalog](research/PUBLICATION-CATALOG.md), IDs PUB01–PUB11. Search via `python tools/find_tool.py --external publication`. Experimental [PUB-CORE-01](components/publication/TOOLKIT.md).
+
+## Extracted tool layer (v0.4 draft)
+
+[26 Thuan tool groups mapped to 14 ESM modules](sources/thuan-electrochemistry/modules/INDEX.json), including PLOT-TH-01 (Charts). [KPA-NUMERIC-01](components/electrochemistry/README.md) and [KPA-OVERLAY-01](components/plotting/README.md) are independently written, tested candidates. [Agent retrieval](docs/AGENT_TOOL_WORKFLOW.md) supports WP and tool ID with hash verification and reference dependency bundling.

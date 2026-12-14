@@ -1,5 +1,5 @@
 {
-  "version": "0.3.0-draft",
+  "version": "0.4.0-draft",
   "date": "2026-12-14",
   "release_ready": false,
   "source_groups": [
@@ -13,7 +13,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "121-162",
         "symbols": "numFrom; detectDec",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "PORT",
@@ -21,7 +22,11 @@
       "tests_required": [
         "Q01"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP02",
@@ -33,7 +38,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "188-212",
         "symbols": "splitLine; textToAoa; decodeText",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "PORT",
@@ -42,7 +48,11 @@
         "Q01",
         "Q02"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP03",
@@ -54,7 +64,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "163-181,213-250,276-280,796-838",
         "symbols": "looksHorizontal; readPasted; aoaToCols; bestSheet; importDialog",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -62,7 +73,11 @@
       "tests_required": [
         "Q02"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP04",
@@ -74,7 +89,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "251-275,344-358",
         "symbols": "autoXY; xGroups; setXYPairs; seriesFromSelection",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -82,7 +98,11 @@
       "tests_required": [
         "Q03"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP05",
@@ -94,7 +114,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "588-638,646-693,696-748",
         "symbols": "renderSheet; startEdit; commitEdit; sheetKey; sheetPaste; repasteFlipped; transposeBook",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -103,7 +124,11 @@
         "Q02",
         "Q04"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP06",
@@ -115,7 +140,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "749-784",
         "symbols": "sheetCopy; selectedCols; setDesig; addColumn; deleteColumns",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -124,7 +150,11 @@
         "Q03",
         "Q04"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP07",
@@ -136,7 +166,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "513-558,563-585",
         "symbols": "renderExplorer; renderTabs; openWin; closeWin; showActive; deleteObj; duplicateGraph",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -144,7 +175,11 @@
       "tests_required": [
         "Q05"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP08",
@@ -156,7 +191,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "108-115,332-358",
         "symbols": "newBook; newGraph; seriesFromSelection",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -165,7 +201,11 @@
         "Q03",
         "Q05"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP09",
@@ -177,7 +217,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
         "lines": "781-788,897-908,909-983",
         "symbols": "_build; _bbox_img; _union; render_graph",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "86d158dad60f72b1d516710ff12f722371f847f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -188,7 +229,11 @@
         "Q08",
         "Q09"
       ],
-      "adapted_component": "components/graph-interaction/geometry.mjs"
+      "adapted_component": "components/graph-interaction/geometry.mjs",
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP10",
@@ -200,7 +245,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "975-990,1055-1072",
         "symbols": "buildGraphWin; drawHits; hitAt; localXY",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -209,7 +255,11 @@
         "Q06",
         "Q07"
       ],
-      "adapted_component": "components/graph-interaction/geometry.mjs"
+      "adapted_component": "components/graph-interaction/geometry.mjs",
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP11",
@@ -221,7 +271,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1073-1084",
         "symbols": "pxToData; graphHover",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -230,7 +281,11 @@
         "Q06",
         "Q10"
       ],
-      "adapted_component": "components/graph-interaction/geometry.mjs"
+      "adapted_component": "components/graph-interaction/geometry.mjs",
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP12",
@@ -242,7 +297,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1085-1129",
         "symbols": "graphMouseDown; startDrag",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -251,7 +307,11 @@
         "Q08",
         "Q11"
       ],
-      "adapted_component": "components/graph-interaction/geometry.mjs"
+      "adapted_component": "components/graph-interaction/geometry.mjs",
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP13",
@@ -263,7 +323,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1130-1148,1173-1177",
         "symbols": "startRubber; rescale",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -272,7 +333,11 @@
         "Q08",
         "Q10"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP14",
@@ -284,7 +349,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "991-1025,1026-1053",
         "symbols": "gV; setZoom; zoomFit; renderGraph",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -294,7 +360,11 @@
         "Q09",
         "Q12"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP15",
@@ -306,7 +376,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1149-1172",
         "symbols": "graphDblClick; graphContext",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -315,7 +386,11 @@
         "Q07",
         "Q13"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP16",
@@ -327,7 +402,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1208-1266,1308-1358",
         "symbols": "dialog; axisDialog; legendDialog",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -336,7 +412,11 @@
         "Q06",
         "Q13"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP17",
@@ -348,7 +428,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1359-1397,1462-1478",
         "symbols": "titleDialog; textDialog; pageDialog; sampleLabelDialog",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -357,7 +438,11 @@
         "Q11",
         "Q13"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP18",
@@ -369,7 +454,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1506-1596",
         "symbols": "plotDetails",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -378,7 +464,11 @@
         "Q07",
         "Q08"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP19",
@@ -390,7 +480,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1597-1621,315-331",
         "symbols": "styleOf; applyStyle; copyFormat; saveTemplate; palColors",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "PORT",
@@ -399,7 +490,11 @@
         "Q08",
         "Q14"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP20",
@@ -411,7 +506,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "68-104,1178-1207",
         "symbols": "snapshot; mutate; afterChange; undo; redo; autosave; deleteSelected; nudge",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -421,7 +517,11 @@
         "Q11",
         "Q12"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP21",
@@ -433,7 +533,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
         "lines": "715-764,842-895",
         "symbols": "_apply_legend; _draw text and reference lines",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "86d158dad60f72b1d516710ff12f722371f847f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -443,7 +544,11 @@
         "Q11",
         "Q15"
       ],
-      "adapted_component": "components/graph-interaction/geometry.mjs"
+      "adapted_component": "components/graph-interaction/geometry.mjs",
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP23",
@@ -455,7 +560,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
         "lines": "354-427",
         "symbols": "_fit_series",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "86d158dad60f72b1d516710ff12f722371f847f6"
       },
       "status": "HOLD",
       "recommended_action": "HOLD",
@@ -464,7 +570,10 @@
         "Q08",
         "Q16"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP5"
+      ]
     },
     {
       "id": "SP24",
@@ -476,7 +585,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1705-1716",
         "symbols": "showResults / res2book",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -484,7 +594,11 @@
       "tests_required": [
         "Q17"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP25",
@@ -496,7 +610,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "940-974",
         "symbols": "doUnstack; formulaDialog",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -504,7 +619,11 @@
       "tests_required": [
         "Q18"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP26",
@@ -516,7 +635,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
         "lines": "108-164",
         "symbols": "set_column_values; unstack",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "86d158dad60f72b1d516710ff12f722371f847f6"
       },
       "status": "HOLD",
       "recommended_action": "HOLD",
@@ -524,7 +644,11 @@
       "tests_required": [
         "Q18"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP2"
+      ]
     },
     {
       "id": "SP27",
@@ -536,7 +660,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
         "lines": "319-337,208-307",
         "symbols": "_area_fill; _plot_xy",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "86d158dad60f72b1d516710ff12f722371f847f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -544,7 +669,11 @@
       "tests_required": [
         "Q19"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP28",
@@ -556,7 +685,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
         "lines": "1107-1222",
         "symbols": "spectra",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "04b864caee5f7515d1060f2ddc87a50bab8e5351"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -565,7 +695,11 @@
         "Q08",
         "Q20"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP29",
@@ -577,7 +711,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
         "lines": "1649-1694",
         "symbols": "panel",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "04b864caee5f7515d1060f2ddc87a50bab8e5351"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -586,7 +721,11 @@
         "Q15",
         "Q21"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP30",
@@ -598,7 +737,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/studio.py",
         "lines": "984-1024",
         "symbols": "export_graph; export_panel",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "86d158dad60f72b1d516710ff12f722371f847f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -608,7 +748,11 @@
         "Q15",
         "Q21"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP31",
@@ -620,7 +764,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/app.js",
         "lines": "1641-1656,1672-1682",
         "symbols": "download; exportDialog; copyImage",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6"
       },
       "status": "ARCHIVED",
       "recommended_action": "PORT",
@@ -629,7 +774,11 @@
         "Q15",
         "Q22"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP32",
@@ -641,7 +790,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/glue.py",
         "lines": "129-156",
         "symbols": "_code",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "d75ff9cc7cbb22455fcb7d00cc85243f8810cd2d"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -650,7 +800,11 @@
         "Q17",
         "Q21"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ]
     },
     {
       "id": "SP33",
@@ -662,7 +816,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
         "lines": "351-408,554-668,693-832",
         "symbols": "line; _fit_line; _summary; bar; histogram; box",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "04b864caee5f7515d1060f2ddc87a50bab8e5351"
       },
       "status": "HOLD",
       "recommended_action": "HOLD",
@@ -670,7 +825,10 @@
       "tests_required": [
         "Q23"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP5"
+      ]
     },
     {
       "id": "SP34",
@@ -682,7 +840,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
         "lines": "425-505,833-1020",
         "symbols": "pca; _conf_ellipse; heatmap",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "04b864caee5f7515d1060f2ddc87a50bab8e5351"
       },
       "status": "HOLD",
       "recommended_action": "HOLD",
@@ -690,7 +849,10 @@
       "tests_required": [
         "Q24"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP5"
+      ]
     },
     {
       "id": "SP35",
@@ -702,7 +864,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
         "lines": "1233-1459",
         "symbols": "_echem; lsv; tafel; cv; cdl; nyquist",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "04b864caee5f7515d1060f2ddc87a50bab8e5351"
       },
       "status": "HOLD",
       "recommended_action": "HOLD",
@@ -710,7 +873,10 @@
       "tests_required": [
         "Q25"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP7"
+      ]
     },
     {
       "id": "SP36",
@@ -722,7 +888,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
         "lines": "1460-1604",
         "symbols": "_bet_area; bet; tauc",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "04b864caee5f7515d1060f2ddc87a50bab8e5351"
       },
       "status": "HOLD",
       "recommended_action": "HOLD",
@@ -730,7 +897,10 @@
       "tests_required": [
         "Q26"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP9"
+      ]
     },
     {
       "id": "SP37",
@@ -742,7 +912,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/docs/sw.js",
         "lines": "1-36",
         "symbols": "service worker; version cache",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "c5c71029659f15fd36f3b64179ca71eec43acb11"
       },
       "status": "HOLD",
       "recommended_action": "HOLD",
@@ -750,7 +921,10 @@
       "tests_required": [
         "Q27"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP8"
+      ]
     },
     {
       "id": "SP38",
@@ -762,7 +936,8 @@
         "local_path": "sources/phong-sciplot/original/sciplot/build_docs.py",
         "lines": "1-24",
         "symbols": "content hash; build synchronization",
-        "license": "MIT"
+        "license": "MIT",
+        "git_blob_sha": "de8f9633b53cfeb511b7911e6ca0a5bde647c4dc"
       },
       "status": "ARCHIVED",
       "recommended_action": "ADAPT",
@@ -770,7 +945,10 @@
       "tests_required": [
         "Q22"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "work_packages": [
+        "WP8"
+      ]
     },
     {
       "id": "IMP-03",
@@ -790,13 +968,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected",
       "tests_required": [
         "TH-IMP-03: Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Instr.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "IMP-04",
@@ -816,13 +998,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Multiple modules; unknown columns; external calibration; binary fixture parity",
       "tests_required": [
         "TH-IMP-04: Multiple modules; unknown columns; external calibration; binary fixture parity"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Mpr.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "IMP-05",
@@ -842,13 +1028,18 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Multisheet; cached formulas; Unicode; archive limits",
       "tests_required": [
         "TH-IMP-05: Multisheet; cached formulas; Unicode; archive limits"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/XLSXIO.mjs",
+        "sources/thuan-electrochemistry/modules/Dunn.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "IMP-06",
@@ -868,13 +1059,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Ambiguous date formats, invalid dates and timezone",
       "tests_required": [
         "TH-IMP-06: Ambiguous date formats, invalid dates and timezone"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Instr.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "EIS-01",
@@ -894,13 +1089,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/orient.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Preserve acquisition order; positive frequency; partial-frequency warning; distinguish estimate and fit",
       "tests_required": [
         "TH-EIS-01: Preserve acquisition order; positive frequency; partial-frequency warning; distinguish estimate and fit"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Memb.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "EIS-02",
@@ -921,13 +1120,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Analytical RC; CPE n=1; Warburg asymptotes; invalid topology and DC",
       "tests_required": [
         "TH-EIS-02: Analytical RC; CPE n=1; Warburg asymptotes; invalid topology and DC"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Memb.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "EIS-03",
@@ -948,13 +1151,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "RC recovery; rank deficiency; residual weighting; unknown covariance not zero",
       "tests_required": [
         "TH-EIS-03: RC recovery; rank deficiency; residual weighting; unknown covariance not zero"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Memb.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "COND-01",
@@ -974,13 +1181,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/conductivity.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Through/in-plane geometry; explicit uncertainty",
       "tests_required": [
         "TH-COND-01: Through/in-plane geometry; explicit uncertainty"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Memb.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "COND-02",
@@ -1000,13 +1211,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Slow ramp rejection; minimum hold; temperature span and drift",
       "tests_required": [
         "TH-COND-02: Slow ramp rejection; minimum hold; temperature span and drift"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Memb.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "COND-03",
@@ -1027,13 +1242,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Known Ea; consistent likelihood and observations; VTF identifiability",
       "tests_required": [
         "TH-COND-03: Known Ea; consistent likelihood and observations; VTF identifiability"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Memb.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "CV-01",
@@ -1053,13 +1272,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/cycles.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Shared turning vertex; metadata priority; sparse cycle recovery; no silent substitution",
       "tests_required": [
         "TH-CV-01: Shared turning vertex; metadata priority; sparse cycle recovery; no silent substitution"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Dunn.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "CV-02",
@@ -1079,13 +1302,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Duplicate potentials; no extrapolation; explicit gap and coverage",
       "tests_required": [
         "TH-CV-02: Duplicate potentials; no extrapolation; explicit gap and coverage"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Dunn.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "CV-03",
@@ -1105,13 +1332,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/dunn.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Known signed coefficients; distinct positive rates; residual not diffusion",
       "tests_required": [
         "TH-CV-03: Known signed coefficients; distinct positive rates; residual not diffusion"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Dunn.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "CV-04",
@@ -1132,13 +1363,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/dunn.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Integration coverage; valid extrapolation; qtotal>=qouter; uncertainty",
       "tests_required": [
         "TH-CV-04: Integration coverage; valid extrapolation; qtotal>=qouter; uncertainty"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Dunn.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "CV-05",
@@ -1159,13 +1394,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Gaussian/FWHM; gap rejection; individual peak limits",
       "tests_required": [
         "TH-CV-05: Gaussian/FWHM; gap rejection; individual peak limits"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Kin.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "CV-06",
@@ -1185,13 +1424,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Known D and k0; regime assumptions; independent literature reference",
       "tests_required": [
         "TH-CV-06: Known D and k0; regime assumptions; independent literature reference"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Kin.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "GCD-01",
@@ -1211,13 +1454,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Rest, CC-CV, variable current and metadata cycles",
       "tests_required": [
         "TH-GCD-01: Rest, CC-CV, variable current and metadata cycles"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/GCD.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "GCD-02",
@@ -1237,13 +1484,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/gcd_integration.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Ideal capacitance; variable I,V integral 17/6 J; switching and ESR conventions",
       "tests_required": [
         "TH-GCD-02: Ideal capacitance; variable I,V integral 17/6 J; switching and ESR conventions"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/GCD.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "CAT-02",
@@ -1263,13 +1514,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Known slopes; explicit cycle/direction/range; multiple crossings",
       "tests_required": [
         "TH-CAT-02: Known slopes; explicit cycle/direction/range; multiple crossings"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/EC.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "CAT-03",
@@ -1289,13 +1544,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/electrolyzer.js",
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "2 V FE=1 gives 53.18 kWh/kg; FE bounds and gas reference conditions",
       "tests_required": [
         "TH-CAT-03: 2 V FE=1 gives 53.18 kWh/kg; FE bounds and gas reference conditions"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/EC.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "RFB-01",
@@ -1315,13 +1574,17 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "SOC and mass balance; CE/VE/EE; real cell fixtures",
       "tests_required": [
         "TH-RFB-01: SOC and mass balance; CE/VE/EE; real cell fixtures"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/RFB.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "SIG-01",
@@ -1341,13 +1604,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/lockin.js",
         "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Harmonic amplitudes, phase, THD; zero signal and irregular samples",
       "tests_required": [
         "TH-SIG-01: Harmonic amplitudes, phase, THD; zero signal and irregular samples"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Piezo.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "SIG-02",
@@ -1367,13 +1634,17 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/alignment.js",
         "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Known shift; repeated pulses; distinguish clock offset and physical delay",
       "tests_required": [
         "TH-SIG-02: Known shift; repeated pulses; distinguish clock offset and physical delay"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Piezo.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "SIG-03",
@@ -1393,13 +1664,18 @@
         "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/convolution.js",
         "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Analytical convolution; monotonic time; AICc and missing event",
       "tests_required": [
         "TH-SIG-03: Analytical convolution; monotonic time; AICc and missing event"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Piezo.mjs",
+        "sources/thuan-electrochemistry/modules/PzGlobal.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     },
     {
       "id": "SIM-01",
@@ -1419,13 +1695,49 @@
         "legacy_excerpt_path": null,
         "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
       },
-      "status": "ARCHIVED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Conservation; mesh/time refinement; identifiability",
       "tests_required": [
         "TH-SIM-01: Conservation; mesh/time refinement; identifiability"
       ],
-      "adapted_component": null
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/PzSim.mjs",
+        "sources/thuan-electrochemistry/modules/PzFit.mjs",
+        "sources/thuan-electrochemistry/modules/Piezo.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
+    },
+    {
+      "id": "PLOT-TH-01",
+      "category": "plotting",
+      "work_packages": [
+        "WP1",
+        "WP8"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "5272–5603",
+        "symbols": "Charts.draw; stackedBars; extent; fmtNum; niceTicks",
+        "license": "Authorized public reference; no general software license asserted",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
+      },
+      "status": "EXTRACTED",
+      "recommended_action": "HOLD",
+      "requirements": "Validate DOM/SVG interaction, explicit linear/log scale and gap handling; preserve raw coordinates and dataset identity.",
+      "tests_required": [
+        "Known-answer ticks; browser rendering and hit-test; SVG export fidelity"
+      ],
+      "adapted_component": null,
+      "reference_modules": [
+        "sources/thuan-electrochemistry/modules/Charts.mjs"
+      ],
+      "reference_test": "tests/thuan_modules.test.mjs"
     }
   ],
   "components": [
@@ -1490,14 +1802,112 @@
       },
       "test": "tests/test_publication.py",
       "source": "components/publication/PUBLICATION-SOURCE.json"
+    },
+    {
+      "id": "TH-REF-V3",
+      "path": "sources/thuan-electrochemistry/modules/index.mjs",
+      "state": "EXTRACTED",
+      "source_groups": [
+        "IMP-03",
+        "IMP-04",
+        "IMP-05",
+        "IMP-06",
+        "EIS-01",
+        "EIS-02",
+        "EIS-03",
+        "COND-01",
+        "COND-02",
+        "COND-03",
+        "CV-01",
+        "CV-02",
+        "CV-03",
+        "CV-04",
+        "CV-05",
+        "CV-06",
+        "GCD-01",
+        "GCD-02",
+        "CAT-02",
+        "CAT-03",
+        "RFB-01",
+        "SIG-01",
+        "SIG-02",
+        "SIG-03",
+        "SIM-01",
+        "PLOT-TH-01"
+      ],
+      "scope": "14 exact source IIFEs with ESM wrappers; 26 catalogue groups; not full app; production HOLD",
+      "evidence": {
+        "environment": "Node.js 22.16.0",
+        "tests_passed": 22,
+        "module_imports": 14,
+        "real_instrument_fixtures": "NOT_RUN",
+        "dom_read_draw": "NOT_RUN",
+        "scientific_validation": "PARTIAL_REFERENCE_ONLY"
+      },
+      "test": "tests/thuan_modules.test.mjs",
+      "source": "sources/thuan-electrochemistry/modules/INDEX.json",
+      "production_ready": false
+    },
+    {
+      "id": "KPA-NUMERIC-01",
+      "path": "components/electrochemistry/core.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP01",
+        "SP02",
+        "IMP-03",
+        "COND-01",
+        "COND-03",
+        "EIS-02",
+        "EIS-03",
+        "CV-03",
+        "CV-04",
+        "GCD-02",
+        "CAT-03"
+      ],
+      "scope": "Independent numerical primitives; not full method workflows",
+      "evidence": {
+        "environment": "Python 3.13.5, NumPy 2.3.5, pytest 9.0.2",
+        "tests_passed": 18,
+        "real_data": "NOT_RUN",
+        "independent_review": "NOT_RUN"
+      },
+      "test": "tests/test_electrochemistry_core.py",
+      "source": "components/electrochemistry/CORE-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "KPA-OVERLAY-01",
+      "path": "components/plotting/overlay.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP18",
+        "SP27",
+        "SP28",
+        "SP35",
+        "PLOT-TH-01"
+      ],
+      "scope": "Ordered XY overlay, no conversion/aggregation, SVG text preservation; not an interactive renderer",
+      "evidence": {
+        "environment": "Python 3.13.5, Matplotlib Agg",
+        "tests_passed": 2,
+        "svg_export": "PASS",
+        "pdf_tiff_png": "NOT_RUN",
+        "visual_qa": "NOT_RUN"
+      },
+      "test": "tests/test_overlay.py",
+      "source": "components/plotting/OVERLAY-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
-    "state": "FULL_ORIGINALS_ARCHIVED",
+    "state": "FULL_ORIGINALS_AND_EXTRACTED_MODULES",
     "publication_authorization": "Project owner explicitly authorized public publication on 2026-12-14.",
-    "reason": "Both directly uploaded HTML originals preserved byte-for-byte; Git blob hashes match the local uploads. Source availability gate resolved. General software license, independent scientific validation and adaptation remain separate gates.",
+    "reason": "Originals byte-verified; 14 ESM extracts, 6 identical duplicates consolidated; analytical reference benchmarks executed. Production reuse rights, method-specific validation and consumer approval still pending.",
     "path": "sources/thuan-electrochemistry/SOURCE.json",
-    "release_ready": false
+    "release_ready": false,
+    "module_index": "sources/thuan-electrochemistry/modules/INDEX.json",
+    "reference_test": "tests/thuan_modules.test.mjs"
   },
   "external_sources": [
     {

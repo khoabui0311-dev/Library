@@ -1,0 +1,19 @@
+{
+  "id": "KPA-OVERLAY-01",
+  "author": "KPA independent implementation",
+  "source": "Developer Kit v0.1 overlay seed, adapted API returns path, Figure and Axes",
+  "git_blob_sha": "c30ffa2760cddee0d2ccf5465d667d2cbb024a91",
+  "status": "TESTED; not production-ready",
+  "dependencies": [
+    "numpy",
+    "matplotlib"
+  ],
+  "tests_passed": 2,
+  "test": "tests/test_overlay.py",
+  "limitations": [
+    "No interactive editing",
+    "No automatic unit conversion",
+    "No aggregation or sorting",
+    "Only SVG export exercised"
+  ]
+}

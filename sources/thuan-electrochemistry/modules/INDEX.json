@@ -314,6 +314,16 @@
       "PzSim",
       "PzFit",
       "Piezo"
+    ],
+    "PLOT-TH-01": [
+      "Charts"
     ]
+  },
+  "evidence": {
+    "node": "22.16.0",
+    "test": "tests/thuan_modules.test.mjs",
+    "tests_passed": 22,
+    "scope": "Analytical known answers and known defects; not scientific release",
+    "source_module_hashes_verified": 14
   }
 }
