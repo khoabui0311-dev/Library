@@ -95,7 +95,8 @@ def main():
         if a.wp:
             if a.bundle or a.verify:
                 p.error('--bundle and --verify require --id')
-            groups = load(ROOT, 'MANIFEST.json')['source_groups']
+            manifest = load(ROOT, 'MANIFEST.json')
+            groups = manifest['source_groups'] + manifest.get('external_sources', [])
             result = [{'id': g['id'], 'status': g['status'], 'category': g['category'], 'symbols': g['source']['symbols']} for g in groups if a.wp.upper() in g.get('work_packages', [])]
         else:
             result = resolve(a.id, verify=a.verify or bool(a.bundle))
