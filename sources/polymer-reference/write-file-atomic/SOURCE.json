@@ -1,0 +1,24 @@
+{
+  "id": "PL06",
+  "repository": "npm/write-file-atomic",
+  "commit": "23e111d95367e1d987c1b4d7823791eaaf6b21df",
+  "files": [
+    {
+      "path": "lib/index.js",
+      "local_path": "sources/polymer-reference/write-file-atomic/lib/index.js",
+      "upstream_blob": "d470cdd18de8c370eb245db765ccd4aa7c6fc2c9",
+      "library_blob": "d470cdd18de8c370eb245db765ccd4aa7c6fc2c9",
+      "match": true
+    },
+    {
+      "path": "LICENSE.md",
+      "local_path": "sources/polymer-reference/write-file-atomic/LICENSE.md",
+      "upstream_blob": "95e65a7706e0e9702fa110e3e59fcf001cda2daa",
+      "library_blob": "95e65a7706e0e9702fa110e3e59fcf001cda2daa",
+      "match": true
+    }
+  ],
+  "status": "ARCHIVED",
+  "production_ready": false,
+  "limitations": "Partial reference module; imports Node built-ins and signal-exit. Not a full npm package; atomic replacement is not a full database transaction or exclusive create."
+}
