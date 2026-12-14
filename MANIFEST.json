@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-draft",
+  "version": "0.2.0-draft",
   "date": "2026-12-14",
   "release_ready": false,
   "source_groups": [
@@ -771,6 +771,611 @@
         "Q22"
       ],
       "adapted_component": null
+    },
+    {
+      "id": "IMP-03",
+      "category": "data-io",
+      "work_packages": [
+        "WP1"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Instr; parseRows; decodeText; unitFactor",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected",
+      "tests_required": [
+        "TH-IMP-03: Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "IMP-04",
+      "category": "data-io",
+      "work_packages": [
+        "WP1"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Mpr.parse; modules; COLS; FLAGS",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Multiple modules; unknown columns; external calibration; binary fixture parity",
+      "tests_required": [
+        "TH-IMP-04: Multiple modules; unknown columns; external calibration; binary fixture parity"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "IMP-05",
+      "category": "data-io",
+      "work_packages": [
+        "WP1"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "XLSXIO; Dunn.parseText",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Multisheet; cached formulas; Unicode; archive limits",
+      "tests_required": [
+        "TH-IMP-05: Multisheet; cached formulas; Unicode; archive limits"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "IMP-06",
+      "category": "data-io",
+      "work_packages": [
+        "WP1"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Instr.startOf; Instr.hms",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Ambiguous date formats, invalid dates and timezone",
+      "tests_required": [
+        "TH-IMP-06: Ambiguous date formats, invalid dates and timezone"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "EIS-01",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP3"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": "sources/thuan-electrochemistry/excerpts/orient.js",
+        "lines": "unverified — indexed passage",
+        "symbols": "Memb.orient; windowed; inductance; hfIntercept; findArc",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "EXTRACTED",
+      "recommended_action": "HOLD",
+      "requirements": "Preserve acquisition order; positive frequency; partial-frequency warning; distinguish estimate and fit",
+      "tests_required": [
+        "TH-EIS-01: Preserve acquisition order; positive frequency; partial-frequency warning; distinguish estimate and fit"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "EIS-02",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP3",
+        "WP7"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "zElem; zCircuit; circuitParams; parseCircuit; circuitText",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Analytical RC; CPE n=1; Warburg asymptotes; invalid topology and DC",
+      "tests_required": [
+        "TH-EIS-02: Analytical RC; CPE n=1; Warburg asymptotes; invalid topology and DC"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "EIS-03",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP3",
+        "WP7"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "fitCustom; fitCircuit; circuitGuess; lm; solve; invert",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "RC recovery; rank deficiency; residual weighting; unknown covariance not zero",
+      "tests_required": [
+        "TH-EIS-03: RC recovery; rank deficiency; residual weighting; unknown covariance not zero"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "COND-01",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP3"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": "sources/thuan-electrochemistry/excerpts/conductivity.js",
+        "lines": "unverified — indexed passage",
+        "symbols": "Memb.sigma; geoRel",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "EXTRACTED",
+      "recommended_action": "HOLD",
+      "requirements": "Through/in-plane geometry; explicit uncertainty",
+      "tests_required": [
+        "TH-COND-01: Through/in-plane geometry; explicit uncertainty"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "COND-02",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP3"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Memb.steps; plateaus; windowStats",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Slow ramp rejection; minimum hold; temperature span and drift",
+      "tests_required": [
+        "TH-COND-02: Slow ramp rejection; minimum hold; temperature span and drift"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "COND-03",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP3",
+        "WP7"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Memb.arrhenius; vtf; linfit",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Known Ea; consistent likelihood and observations; VTF identifiability",
+      "tests_required": [
+        "TH-COND-03: Known Ea; consistent likelihood and observations; VTF identifiability"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "CV-01",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP4"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": "sources/thuan-electrochemistry/excerpts/cycles.js",
+        "lines": "unverified — indexed passage",
+        "symbols": "Dunn.segments; findCycles; cycleInfo; pickCycles",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "EXTRACTED",
+      "recommended_action": "HOLD",
+      "requirements": "Shared turning vertex; metadata priority; sparse cycle recovery; no silent substitution",
+      "tests_required": [
+        "TH-CV-01: Shared turning vertex; metadata priority; sparse cycle recovery; no silent substitution"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "CV-02",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP4"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Dunn.makePiece; interpPiece; interpBranch; buildGrid",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Duplicate potentials; no extrapolation; explicit gap and coverage",
+      "tests_required": [
+        "TH-CV-02: Duplicate potentials; no extrapolation; explicit gap and coverage"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "CV-03",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP4"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": "sources/thuan-electrochemistry/excerpts/dunn.js",
+        "lines": "unverified — indexed passage",
+        "symbols": "Dunn.fitPoint; fitAll; bValue; autoRange; linearityScore; contributions",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "EXTRACTED",
+      "recommended_action": "HOLD",
+      "requirements": "Known signed coefficients; distinct positive rates; residual not diffusion",
+      "tests_required": [
+        "TH-CV-03: Known signed coefficients; distinct positive rates; residual not diffusion"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "CV-04",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP4",
+        "WP7"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": "sources/thuan-electrochemistry/excerpts/dunn.js",
+        "lines": "unverified — indexed passage",
+        "symbols": "Dunn.charges; autoLinear; trapz; sweepIntegrals",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "EXTRACTED",
+      "recommended_action": "HOLD",
+      "requirements": "Integration coverage; valid extrapolation; qtotal>=qouter; uncertainty",
+      "tests_required": [
+        "TH-CV-04: Integration coverage; valid extrapolation; qtotal>=qouter; uncertainty"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "CV-05",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP4",
+        "WP7"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Kin.sweep; describe; findPeak; peakAt",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Gaussian/FWHM; gap rejection; individual peak limits",
+      "tests_required": [
+        "TH-CV-05: Gaussian/FWHM; gap rejection; individual peak limits"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "CV-06",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP7"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Kin.analyze; psiOf; k0Irrev; modelQuasi; modelRev",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Known D and k0; regime assumptions; independent literature reference",
+      "tests_required": [
+        "TH-CV-06: Known D and k0; regime assumptions; independent literature reference"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "GCD-01",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP6"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "GCD.build; refineByCurrent; pick",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Rest, CC-CV, variable current and metadata cycles",
+      "tests_required": [
+        "TH-GCD-01: Rest, CC-CV, variable current and metadata cycles"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "GCD-02",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP6"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": "sources/thuan-electrochemistry/excerpts/gcd_integration.js",
+        "lines": "unverified — indexed passage",
+        "symbols": "GCD.cycleMetrics; integ",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "EXTRACTED",
+      "recommended_action": "HOLD",
+      "requirements": "Ideal capacitance; variable I,V integral 17/6 J; switching and ESR conventions",
+      "tests_required": [
+        "TH-GCD-02: Ideal capacitance; variable I,V integral 17/6 J; switching and ESR conventions"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "CAT-02",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP7"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "EC.branch; tafel; atCurrent; atOverpotential; cdl",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Known slopes; explicit cycle/direction/range; multiple crossings",
+      "tests_required": [
+        "TH-CAT-02: Known slopes; explicit cycle/direction/range; multiple crossings"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "CAT-03",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP9"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": "sources/thuan-electrochemistry/excerpts/electrolyzer.js",
+        "lines": "unverified — indexed passage",
+        "symbols": "EC.kWhPerKg; ErevT; ErevWater; feedMol; cell; drift",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "EXTRACTED",
+      "recommended_action": "HOLD",
+      "requirements": "2 V FE=1 gives 53.18 kWh/kg; FE bounds and gas reference conditions",
+      "tests_required": [
+        "TH-CAT-03: 2 V FE=1 gives 53.18 kWh/kg; FE bounds and gas reference conditions"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "RFB-01",
+      "category": "electrochemistry",
+      "work_packages": [
+        "WP9"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "electrochemical-analysis V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "RFB; self-discharge",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "SOC and mass balance; CE/VE/EE; real cell fixtures",
+      "tests_required": [
+        "TH-RFB-01: SOC and mass balance; CE/VE/EE; real cell fixtures"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SIG-01",
+      "category": "signal-processing",
+      "work_packages": [
+        "WP9"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "piezoionic-analysis-simulation V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "lockin; mainFreq; fft; lsq",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Harmonic amplitudes, phase, THD; zero signal and irregular samples",
+      "tests_required": [
+        "TH-SIG-01: Harmonic amplitudes, phase, THD; zero signal and irregular samples"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SIG-02",
+      "category": "signal-processing",
+      "work_packages": [
+        "WP9"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "piezoionic-analysis-simulation V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "alignShift; noiseOf; interp",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Known shift; repeated pulses; distinguish clock offset and physical delay",
+      "tests_required": [
+        "TH-SIG-02: Known shift; repeated pulses; distinguish clock offset and physical delay"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SIG-03",
+      "category": "signal-processing",
+      "work_packages": [
+        "WP9"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "piezoionic-analysis-simulation V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "Piezo.fitResponse; PzGlobal.filt; PzGlobal",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Analytical convolution; monotonic time; AICc and missing event",
+      "tests_required": [
+        "TH-SIG-03: Analytical convolution; monotonic time; AICc and missing event"
+      ],
+      "adapted_component": null
+    },
+    {
+      "id": "SIM-01",
+      "category": "simulation",
+      "work_packages": [
+        "WP9"
+      ],
+      "source": {
+        "author": "Thuan PHAM",
+        "repository": null,
+        "commit": null,
+        "path": "piezoionic-analysis-simulation V3.html",
+        "local_path": null,
+        "lines": "unverified — indexed passage",
+        "symbols": "PzSim; PzFit; fitPol; simCV",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+      },
+      "status": "DISCOVERED",
+      "recommended_action": "HOLD",
+      "requirements": "Conservation; mesh/time refinement; identifiability",
+      "tests_required": [
+        "TH-SIM-01: Conservation; mesh/time refinement; identifiability"
+      ],
+      "adapted_component": null
     }
   ],
   "components": [
@@ -798,7 +1403,10 @@
     }
   ],
   "additional_sources": {
-    "state": "HOLD",
-    "reason": "Redistribution rights and exact source provenance not confirmed; no files or private source details published."
+    "state": "PARTIAL_EXCERPTS",
+    "publication_authorization": "Project owner explicitly authorized public publication on 2026-12-14.",
+    "reason": "Full original HTML bytes and precise source locations unavailable; no blanket license or production authorization asserted.",
+    "path": "sources/thuan-electrochemistry/SOURCE.json",
+    "release_ready": false
   }
 }

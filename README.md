@@ -9,18 +9,23 @@ A public, versioned collection of source references, extracted utilities, techni
 - [Development roadmap](ROADMAP.md)
 - [Validation policy](VALIDATION.md)
 - [SciPlotStudio source archive](sources/phong-sciplot/README.md)
+- [Thuan electrochemistry and piezoionic reference](sources/thuan-electrochemistry/README.md)
 - [Graph interaction geometry](components/graph-interaction/README.md)
 
 ## Initial state (2026-12-14)
 
-- 12 upstream files archived with Git blob identity verified against a pinned public SciPlotStudio commit.
+- 16 upstream files archived with Git blob identity verified against a pinned public SciPlotStudio commit.
 - 37 upstream source groups cataloged. Archive is a partial reference snapshot, not an installed application.
 - One experimental, dependency-free graph geometry component; 30 isolated JavaScript assertions passed in the authoring environment. Node test script supplied, not yet run under Node or browser.
 - No production-ready components yet. Scientific methods and complete GUI remain unvalidated.
-- Additional electrochemistry/simulation sources are not published until redistribution rights and provenance are confirmed.
+- Thuan PHAM reference excerpts published with project-owner authorization; see the partial source record. No full HTML originals or production license are asserted.
 
 ## Layout
 
 `sources/` immutable licensed upstream references; `components/` isolated adapted modules; `tests/` reproducible checks; `fixtures/` synthetic inputs; `examples/` runnable examples; `licenses/` license policy. No proprietary application code, private research data, secrets, or restricted sources.
 
 Upstream SciPlotStudio is by Lê Hoài Phong, under MIT. This repository is independent; see [license policy](licenses/README.md). No blanket license is asserted for all future contributions.
+
+## Tool retrieval
+
+`python tools/find_tool.py --id CV-03` or `python tools/find_tool.py --id IMP-04` searches the unified manifest. 37 SciPlot groups and 25 Thuan groups are catalogued; the latter are partial references, not 25 runnable modules.

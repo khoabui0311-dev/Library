@@ -1,0 +1,67 @@
+{
+  "author": "Thuan PHAM",
+  "affiliation": "LPPI, CY Cergy Paris Université",
+  "original_files": [
+    "electrochemical-analysis V3.html",
+    "piezoionic-analysis-simulation V3.html"
+  ],
+  "original_hashes": null,
+  "full_originals_archived": false,
+  "publication_authorization": "Project owner confirmed permission for public publication in conversation, 2026-12-14.",
+  "license": "No general open-source or commercial license asserted; production reuse requires scope of rights and validation.",
+  "extraction": "Transcribed code from indexed passages, not byte-verified originals; headers and isolated harness dependencies added.",
+  "files": [
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/conductivity.js",
+      "source_file": "electrochemical-analysis V3.html",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/cycles.js",
+      "source_file": "electrochemical-analysis V3.html",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/dunn.js",
+      "source_file": "electrochemical-analysis V3.html",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/electrolyzer.js",
+      "source_file": "electrochemical-analysis V3.html",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/gcd_integration.js",
+      "source_file": "electrochemical-analysis V3.html",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/orient.js",
+      "source_file": "electrochemical-analysis V3.html",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    }
+  ],
+  "validation": {
+    "environment": "JavaScript authoring isolate",
+    "checks": [
+      "conductivity",
+      "sparse cycle limitation",
+      "dense cycle",
+      "Dunn k1 k2",
+      "Dunn 2 point limitation",
+      "missing intervals limitation",
+      "hydrogen energy",
+      "invalid FE limitation",
+      "partial frequency limitation",
+      "GCD trapezoid"
+    ],
+    "meaning": "Expected behavior, including known limitations; not production certification"
+  }
+}

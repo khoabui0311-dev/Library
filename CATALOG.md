@@ -43,3 +43,7 @@
 | SP38 | distribution | [sciplot/build_docs.py:1-24](sources/phong-sciplot/original/sciplot/build_docs.py#L1) — content hash; build synchronization | ARCHIVED | ADAPT |
 
 See MANIFEST.json for required adaptation and validation. No private project paths or code are included.
+
+## Additional source catalogue
+
+[Thuan PHAM: 25 indexed source groups](sources/thuan-electrochemistry/CATALOG.md). Six transcribed reference excerpts are published with explicit project-owner authorization. All remain on HOLD for production; source bytes and full dependencies are incomplete. Search both catalogues via MANIFEST.json.
