@@ -42,7 +42,7 @@ Both original HTML files are now byte-verified and available in [sources/thuan-e
 
 ## Publication figure research
 
-[Publication catalog](research/PUBLICATION-CATALOG.md) · [Roadmap](research/PUBLICATION-ROADMAP.md) · [PUB-CORE-01 toolkit](components/publication/TOOLKIT.md). Six external repositories, 11 publication assets, four archived SciencePlots presets. Three actual Python unit tests passed (PNG/SVG dimensions, mosaic, style scope). Still experimental.
+[Publication catalog](research/PUBLICATION-CATALOG.md) · [Roadmap](research/PUBLICATION-ROADMAP.md) · [PUB-CORE-01 toolkit](components/publication/TOOLKIT.md). Fourteen external repositories, 19 publication asset groups (PUB01–PUB19), four archived SciencePlots presets. PUB12–PUB19 are pinned discovery references; no implementation code imported from these eight sources. Three actual Python unit tests passed (PNG/SVG dimensions, mosaic, style scope). Still experimental.
 
 ## Library v0.4 draft — agent-ready retrieval
 
