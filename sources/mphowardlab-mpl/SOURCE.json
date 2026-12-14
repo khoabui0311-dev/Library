@@ -1,0 +1,44 @@
+{
+  "repository": "mphowardlab/mphowardlab-mpl",
+  "commit": "596aa0c8184c6391ce23e79c8e2798d7849deeeb",
+  "license": "BSD-3-Clause",
+  "status": "ARCHIVED",
+  "files": [
+    {
+      "upstream_path": "LICENSE",
+      "local_path": "sources/mphowardlab-mpl/original/LICENSE",
+      "git_blob_sha": "f0d58fef653fd9ecab4d3e118dbcd1d1aa6df78e",
+      "commit": "4423b8385aebc6d15de0b073cc7da7bfab0f22ec"
+    },
+    {
+      "upstream_path": "stylelib/mphowardlab.mplstyle",
+      "local_path": "sources/mphowardlab-mpl/original/stylelib/mphowardlab.mplstyle",
+      "git_blob_sha": "569ba62f30b993f789e3e8b0c0fa2f709e28ef7c",
+      "commit": "1f811883a0f3b30bf653bdb5af2627c17e552101"
+    },
+    {
+      "upstream_path": "stylelib/acs.mplstyle",
+      "local_path": "sources/mphowardlab-mpl/original/stylelib/acs.mplstyle",
+      "git_blob_sha": "294546e6f0f7d96a01d4828623fadbf40d51b05c",
+      "commit": "7875b88267d8dc7d77f7b4413efe0360e5586117"
+    },
+    {
+      "upstream_path": "stylelib/acs-tall.mplstyle",
+      "local_path": "sources/mphowardlab-mpl/original/stylelib/acs-tall.mplstyle",
+      "git_blob_sha": "452bfabbe86ff5803656f82d24e153d6d92f77eb",
+      "commit": "992c397e604de345fc155b1ef2be1a3351b0f941"
+    },
+    {
+      "upstream_path": "stylelib/acs-wide.mplstyle",
+      "local_path": "sources/mphowardlab-mpl/original/stylelib/acs-wide.mplstyle",
+      "git_blob_sha": "80725c4bc6546de932d6bffe0059554930547e62",
+      "commit": "7e07fdac70eda1adec87d1bf5bd1924f041c98ed"
+    }
+  ],
+  "limitations": [
+    "Reference styles, not journal-certified",
+    "Base uses tight cropping and global style mutation if loaded with style.use",
+    "Actual Arial availability must be checked; 600 DPI is not a universal submission rule",
+    "No fonts archived; do not install globally"
+  ]
+}
