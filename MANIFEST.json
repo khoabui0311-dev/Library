@@ -1400,6 +1400,24 @@
       },
       "test": "tests/geometry.test.mjs",
       "source": "components/graph-interaction/SOURCE.json"
+    },
+    {
+      "id": "GI-PICK-01",
+      "path": "components/graph-interaction/curve-picking.mjs",
+      "state": "EXTRACTED",
+      "source_groups": [
+        "EXT01"
+      ],
+      "scope": "Screen-space polyline and measured vertex picking; no renderer integration",
+      "evidence": {
+        "environment": "JavaScript authoring isolate",
+        "assertions_passed": 21,
+        "node": "NOT_RUN",
+        "browser": "NOT_RUN",
+        "scientific_validation": "NOT_RUN"
+      },
+      "test": "tests/curve-picking.test.mjs",
+      "source": "components/graph-interaction/PICKING-SOURCE.json"
     }
   ],
   "additional_sources": {
@@ -1408,5 +1426,307 @@
     "reason": "Full original HTML bytes and precise source locations unavailable; no blanket license or production authorization asserted.",
     "path": "sources/thuan-electrochemistry/SOURCE.json",
     "release_ready": false
-  }
+  },
+  "external_sources": [
+    {
+      "id": "EXT01",
+      "category": "graph-interaction",
+      "status": "RESEARCHED",
+      "recommended_action": "ADAPT",
+      "source": {
+        "repository": "anntzer/mplcursors",
+        "commit": "566963caa0c527825e735c9146c9fae129ac898c",
+        "path": "src/mplcursors/_pick_info.py",
+        "lines": "205-258,277-317",
+        "symbols": "_compute_projection_pick; compute_pick(Line2D)",
+        "git_blob_sha": "c9d9b34270ed4c9b70829fd8bc871d6bfe4d7476",
+        "license": "Zlib",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "21c23f7d91dcf7b95d57c2ec8c949685124e6ba7",
+        "url": "https://github.com/anntzer/mplcursors/blob/566963caa0c527825e735c9146c9fae129ac898c/src/mplcursors/_pick_info.py#L205"
+      },
+      "requirements": "Screen-space point/segment picking. Return stable series and source row identity separately from interpolated target; no bridge over gaps; project in correct axes. Upstream supports more artist types than initial adapter.",
+      "tests_required": [
+        "T01"
+      ],
+      "work_package": "A01"
+    },
+    {
+      "id": "EXT02",
+      "category": "graph-interaction",
+      "status": "RESEARCHED",
+      "recommended_action": "ADAPT",
+      "source": {
+        "repository": "pyqtgraph/pyqtgraph",
+        "commit": "3fbfd734ce866b1084b472ed14989929ff8a96a6",
+        "path": "pyqtgraph/graphicsItems/LinearRegionItem.py",
+        "lines": "138-164,179-212,282-343",
+        "symbols": "getRegion; setRegion; setBounds; lineMoved; mouseDragEvent; mouseClickEvent",
+        "git_blob_sha": "ce26f97c9f539903cc89ec3218fb063954a470be",
+        "license": "MIT",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "3536a97b4d087d2325ab3627729a89e6eeb764d3",
+        "url": "https://github.com/pyqtgraph/pyqtgraph/blob/3fbfd734ce866b1084b472ed14989929ff8a96a6/pyqtgraph/graphicsItems/LinearRegionItem.py#L138"
+      },
+      "requirements": "Separate transient changes and finished gesture. Define clamp/cross policy explicitly, cancel restores start. Qt signals and item coordinates are not browser APIs.",
+      "tests_required": [
+        "T02"
+      ],
+      "work_package": "A02"
+    },
+    {
+      "id": "EXT03",
+      "category": "graph-interaction",
+      "status": "RESEARCHED",
+      "recommended_action": "ADAPT",
+      "source": {
+        "repository": "pyqtgraph/pyqtgraph",
+        "commit": "3fbfd734ce866b1084b472ed14989929ff8a96a6",
+        "path": "pyqtgraph/graphicsItems/InfiniteLine.py",
+        "lines": "122-131,226-282,404-435",
+        "symbols": "setBounds; setPos; value; setValue; mouseDragEvent; mouseClickEvent",
+        "git_blob_sha": "9ded69c7e3462eee31ac73e189a72359a2c87000",
+        "license": "MIT",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "3536a97b4d087d2325ab3627729a89e6eeb764d3",
+        "url": "https://github.com/pyqtgraph/pyqtgraph/blob/3fbfd734ce866b1084b472ed14989929ff8a96a6/pyqtgraph/graphicsItems/InfiniteLine.py#L122"
+      },
+      "requirements": "Data-anchored draggable vertical/horizontal line. Separate preview and commit, use axis-specific transforms; do not introduce Qt into React.",
+      "tests_required": [
+        "T02"
+      ],
+      "work_package": "A02"
+    },
+    {
+      "id": "EXT04",
+      "category": "workbook",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "glideapps/glide-data-grid",
+        "commit": "0875d78cc41535a39f8b417ff88ce1ebe129c363",
+        "path": "packages/core/API.md",
+        "lines": "543-580,951-958,1118-1168",
+        "symbols": "DataEditor getCellContent; getCellsForSelection; onGridSelectionChange; onCellsEdited; onPaste",
+        "git_blob_sha": "18295976f240cc36134df8a73a633c8010f2ec02",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "cc5d8d6947262c6d79e6cb4de9154686f3bb6589",
+        "url": "https://github.com/glideapps/glide-data-grid/blob/0875d78cc41535a39f8b417ff88ce1ebe129c363/packages/core/API.md#L543"
+      },
+      "requirements": "Adapter only: existing dataset owns data, stable columns/rows, block paste single transaction, no silent rounding; verify React compatibility, keyboard and accessibility. Test 100k rows and clipboard; no claim of performance yet.",
+      "tests_required": [
+        "T03"
+      ],
+      "work_package": "A03"
+    },
+    {
+      "id": "EXT05",
+      "category": "spectroscopy",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "derb12/pybaselines",
+        "commit": "c3016d4cbd7eeea6eeb1f1ca8067faf8565da9ac",
+        "path": "pybaselines/whittaker.py",
+        "lines": "22-99,1012-1074",
+        "symbols": "_Whittaker.asls; asls",
+        "git_blob_sha": "04dd3b6c8a704e4a6d4f494373bc28e8c20ef60f",
+        "license": "BSD-3-Clause",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "948456f88dc562789b03b028f0dd03c647f0caab",
+        "url": "https://github.com/derb12/pybaselines/blob/c3016d4cbd7eeea6eeb1f1ca8067faf8565da9ac/pybaselines/whittaker.py#L22"
+      },
+      "requirements": "Explicit lambda, p, iteration limit, convergence metadata, x sampling and baseline sign. Preserve raw y, report corrected values and residual; no automatic chemistry interpretation.",
+      "tests_required": [
+        "T04"
+      ],
+      "work_package": "A04"
+    },
+    {
+      "id": "EXT06",
+      "category": "spectroscopy",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "derb12/pybaselines",
+        "commit": "c3016d4cbd7eeea6eeb1f1ca8067faf8565da9ac",
+        "path": "pybaselines/whittaker.py",
+        "lines": "202-341,1139-1243",
+        "symbols": "_Whittaker.airpls; _Whittaker.arpls; airpls; arpls",
+        "git_blob_sha": "04dd3b6c8a704e4a6d4f494373bc28e8c20ef60f",
+        "license": "BSD-3-Clause",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "948456f88dc562789b03b028f0dd03c647f0caab",
+        "url": "https://github.com/derb12/pybaselines/blob/c3016d4cbd7eeea6eeb1f1ca8067faf8565da9ac/pybaselines/whittaker.py#L202"
+      },
+      "requirements": "Compare airPLS/arPLS/AsLS on same known baseline; convergence and peak area bias measured. Reject nonfinite or unsuitable spacing unless explicit resampling policy.",
+      "tests_required": [
+        "T04"
+      ],
+      "work_package": "A04"
+    },
+    {
+      "id": "EXT07",
+      "category": "data-io",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "ixdat/ixdat",
+        "commit": "7ebf6c141e6ef3167080373e32f8a057da8d7100",
+        "path": "src/ixdat/readers/biologic.py",
+        "lines": "148-316",
+        "symbols": "BiologicReader.read; series_list_from_mpt; _process_header_line; _process_data_line",
+        "git_blob_sha": "8a5745a363351acbc7690bd61fc1832a514ad0fc",
+        "license": "MIT",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "e606b079fe7d568ac62dfe55dabda9483291c8d5",
+        "url": "https://github.com/ixdat/ixdat/blob/7ebf6c141e6ef3167080373e32f8a057da8d7100/src/ixdat/readers/biologic.py#L148"
+      },
+      "requirements": "MPT reader reference; retain original bytes, cycle/loop, time, raw headers and units. Compare fixture against instrument export.",
+      "tests_required": [
+        "T05"
+      ],
+      "work_package": "A05"
+    },
+    {
+      "id": "EXT08",
+      "category": "data-io",
+      "status": "RESEARCHED",
+      "recommended_action": "HOLD",
+      "source": {
+        "repository": "ixdat/ixdat",
+        "commit": "7ebf6c141e6ef3167080373e32f8a057da8d7100",
+        "path": "src/ixdat/readers/biologic.py",
+        "lines": "317-437",
+        "symbols": "series_list_from_mpr; series_list_from_mpr_galvani; series_list_from_mpr_eclabfiles",
+        "git_blob_sha": "8a5745a363351acbc7690bd61fc1832a514ad0fc",
+        "license": "MIT",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "e606b079fe7d568ac62dfe55dabda9483291c8d5",
+        "url": "https://github.com/ixdat/ixdat/blob/7ebf6c141e6ef3167080373e32f8a057da8d7100/src/ixdat/readers/biologic.py#L317"
+      },
+      "requirements": "MPR delegates to galvani/eclabfiles; their licenses, parser coverage and fallback behavior need independent review. Do not silently substitute reader or assert universal MPR support.",
+      "tests_required": [
+        "T05"
+      ],
+      "work_package": "A05"
+    },
+    {
+      "id": "EXT09",
+      "category": "electrochemistry",
+      "status": "RESEARCHED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "ixdat/ixdat",
+        "commit": "7ebf6c141e6ef3167080373e32f8a057da8d7100",
+        "path": "src/ixdat/techniques/ec.py",
+        "lines": "185-274",
+        "symbols": "calibrate_RE; normalize_current; correct_ohmic_drop; raw_potential; raw_current; U; J",
+        "git_blob_sha": "6b80ec6cd7d873aae0cc7329e4107bf3c9ddf385",
+        "license": "MIT",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "e606b079fe7d568ac62dfe55dabda9483291c8d5",
+        "url": "https://github.com/ixdat/ixdat/blob/7ebf6c141e6ef3167080373e32f8a057da8d7100/src/ixdat/techniques/ec.py#L185"
+      },
+      "requirements": "Explicit calibration layers; no double reference conversion, area normalization or iR correction. Confirm sign conventions and units against independent oracles before adopting.",
+      "tests_required": [
+        "T06"
+      ],
+      "work_package": "A05"
+    },
+    {
+      "id": "EXT10",
+      "category": "electrochemistry",
+      "status": "RESEARCHED",
+      "recommended_action": "HOLD",
+      "source": {
+        "repository": "ECSHackWeek/impedance.py",
+        "commit": "e175ad2b2ce66006423038480cc8ce4d899d7886",
+        "path": "impedance/models/circuits/fitting.py",
+        "lines": "28-218,219-248",
+        "symbols": "set_default_bounds; circuit_fit; wrapCircuit",
+        "git_blob_sha": "5fe1c30065c8b84c30b26e1a5a72187182c2085a",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "2baf91c37f19b52c7780294ec27b8b08578d4617",
+        "url": "https://github.com/ECSHackWeek/impedance.py/blob/e175ad2b2ce66006423038480cc8ce4d899d7886/impedance/models/circuits/fitting.py#L28"
+      },
+      "requirements": "wrapCircuit evaluates generated expression with eval. Do not expose arbitrary user circuit text; require a strict grammar/allowlist or safe AST and security review. Verify residual convention, weighting and fit bounds.",
+      "tests_required": [
+        "T07"
+      ],
+      "work_package": "A06"
+    },
+    {
+      "id": "EXT11",
+      "category": "electrochemistry",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "ECSHackWeek/impedance.py",
+        "commit": "e175ad2b2ce66006423038480cc8ce4d899d7886",
+        "path": "impedance/validation.py",
+        "lines": "6-111,112-265,266-311",
+        "symbols": "linKK; get_tc_distribution; fit_linKK; eval_linKK; residuals_linKK; calc_mu",
+        "git_blob_sha": "ad9d2e688a1986c97637f7cf8ac5c6465ab4024d",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "2baf91c37f19b52c7780294ec27b8b08578d4617",
+        "url": "https://github.com/ECSHackWeek/impedance.py/blob/e175ad2b2ce66006423038480cc8ce4d899d7886/impedance/validation.py#L6"
+      },
+      "requirements": "Lin-KK consistency screen, not proof circuit model is correct. Record frequency order, impedance sign, fit type, residuals and model order; test synthetic RC and corrupted fixture.",
+      "tests_required": [
+        "T07"
+      ],
+      "work_package": "A06"
+    },
+    {
+      "id": "EXT12",
+      "category": "units",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "hgrecco/pint",
+        "commit": "bbbb2451b8ffc5d65f6a1ae90f5e2b7ca7aa2703",
+        "path": "pint/registry.py",
+        "lines": "62-107",
+        "symbols": "Quantity",
+        "git_blob_sha": "4ec3e43b7e72de293f560afb6c88be0fe574fa03",
+        "license": "BSD-style (3 conditions; see full license)",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "49aec52e352cb22ac004957001830297944c6a0f",
+        "url": "https://github.com/hgrecco/pint/blob/bbbb2451b8ffc5d65f6a1ae90f5e2b7ca7aa2703/pint/registry.py#L62"
+      },
+      "requirements": "Use public UnitRegistry/Quantity API from compatible released version, not private registry internals or branch head. Explicit scientific quantity mapping still required (E vs G, current vs current density); validate offset temperatures and case sensitive units.",
+      "tests_required": [
+        "T08"
+      ],
+      "work_package": "A07"
+    },
+    {
+      "id": "EXT13",
+      "category": "statistics",
+      "status": "RESEARCHED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "lmfit/lmfit-py",
+        "commit": "7e3070c2c6cee5325d846c19972594431b9c81e0",
+        "path": "lmfit/confidence.py",
+        "lines": "17-41,57-151,165-393,394-492",
+        "symbols": "f_compare; conf_interval; ConfidenceInterval; conf_interval2d",
+        "git_blob_sha": "79ff42a2d7b4b0ff8ca3c06a73d7addd9fdfd187",
+        "license": "BSD-3-Clause with additional notices",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "136006a3521beb5399472e78b24bc83c1c7d8516",
+        "url": "https://github.com/lmfit/lmfit-py/blob/7e3070c2c6cee5325d846c19972594431b9c81e0/lmfit/confidence.py#L17"
+      },
+      "requirements": "Explicit confidence calculation (re-optimization) separate from graph render; profile likelihood assumptions, boundary and identifiability diagnostics. Preserve primary saved fit.",
+      "tests_required": [
+        "T09"
+      ],
+      "work_package": "A08"
+    }
+  ],
+  "external_intake_revision": "0.2.0-draft"
 }

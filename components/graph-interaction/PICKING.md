@@ -1,0 +1,5 @@
+# GI-PICK-01 — experimental curve picking
+
+Call nearestCurve({x,y}, [{id,visible,points:[{x,y,rowId,breakBefore,visible}, null, ...]}], {mode:"point"|"segment",radius:6}). Input is projected and clipped CSS-pixel geometry, not raw scientific coordinates. Returns nearest measured vertex with rowId, or interior segment with rowId:null and source endpoints/fraction. Missing/nonfinite points and breakBefore interrupt paths. Equal-distance ties resolve first candidate; UI must later offer ambiguity handling. No extrapolation. Source row IDs must remain valid; caller must preserve gaps and avoid presenting decimated segment endpoints as complete raw data. Only polylines, no steps/splines/error bars/marker shapes; O(N) scan, no browser benchmark. 
+
+21 assertions passed in JS authoring isolate. Node/browser/independent review NOT_RUN. Run: node tests/curve-picking.test.mjs. License: [upstream Zlib notice](../../sources/external/mplcursors/LICENSE.txt); altered JS implementation, not upstream copy. See PICKING-SOURCE.json.

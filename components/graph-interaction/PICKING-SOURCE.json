@@ -1,0 +1,25 @@
+{
+  "id": "GI-PICK-01",
+  "upstream": {
+    "repository": "anntzer/mplcursors",
+    "commit": "566963caa0c527825e735c9146c9fae129ac898c",
+    "path": "src/mplcursors/_pick_info.py",
+    "lines": "205-258,277-317",
+    "symbols": "_compute_projection_pick; compute_pick(Line2D)",
+    "git_blob_sha": "c9d9b34270ed4c9b70829fd8bc871d6bfe4d7476",
+    "license": "Zlib",
+    "license_path": "LICENSE.txt",
+    "license_git_blob_sha": "21c23f7d91dcf7b95d57c2ec8c949685124e6ba7",
+    "url": "https://github.com/anntzer/mplcursors/blob/566963caa0c527825e735c9146c9fae129ac898c/src/mplcursors/_pick_info.py#L205"
+  },
+  "modifications": [
+    "independent JS implementation of screen projection concept",
+    "stable series and source-row identity",
+    "separate measured point/segment semantics",
+    "null gaps and explicit breaks",
+    "full-precision screen coordinate"
+  ],
+  "state": "EXTRACTED",
+  "assertions": 21,
+  "limitations": "No browser/Node benchmark, no raw projection or clip, no scientific validation."
+}

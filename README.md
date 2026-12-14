@@ -29,3 +29,9 @@ Upstream SciPlotStudio is by Lê Hoài Phong, under MIT. This repository is inde
 ## Tool retrieval
 
 `python tools/find_tool.py --id CV-03` or `python tools/find_tool.py --id IMP-04` searches the unified manifest. 37 SciPlot groups and 25 Thuan groups are catalogued; the latter are partial references, not 25 runnable modules.
+
+## External tool research (2026-12-14)
+
+[External source catalog](research/EXTERNAL-CATALOG.md) · [Intake work packages and test scenarios](research/EXTERNAL-ROADMAP.md) · [Internal-source intake policy](research/INTERNAL-INTAKE.md).
+
+13 source groups across 8 public upstream repositories indexed at exact commits. New experimental curve-picking component: [GI-PICK-01](components/graph-interaction/PICKING.md). No external dependency is yet approved for production.
