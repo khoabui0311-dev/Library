@@ -2751,8 +2751,333 @@
       ],
       "work_package": "PUB-TOOLKIT",
       "roadmap": "P01/P02/P06"
+    },
+    {
+      "id": "PL01",
+      "category": "polymer-science",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "HugoMVale/polykin",
+        "commit": "1c23553a6e8723c73d1c6f800749087f6f71007c",
+        "path": "src/polykin/stepgrowth/solutions.py",
+        "lines": "module source inspected; dependency closure pending",
+        "symbols": "Case_1, Case_3…Case_11, Flory_Af, Stockmayer, Miller_1, Miller_2",
+        "git_blob_sha": "fcc6d88b2d01e6cac6d60044724c7ca5034ecf2f",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "330b1e368e53d8d95053264ce78a32f85a473c96",
+        "url": "https://github.com/HugoMVale/polykin/blob/1c23553a6e8723c73d1c6f800749087f6f71007c/src/polykin/stepgrowth/solutions.py"
+      },
+      "requirements": "Independent pre-gel molar-mass oracle; normalize conversion basis and precursor/byproduct mass; respect model domains.",
+      "tests_required": [
+        "Compare A2+B2, A2+B3, unequal stoichiometry, mixtures, boundary near gel; do not infer post-gel elastic density."
+      ],
+      "work_packages": [
+        "PL-WP6"
+      ],
+      "work_package": "PL-WP6",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL02",
+      "category": "solver",
+      "status": "DISCOVERED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "mljs/matrix",
+        "commit": "da8f1f605ba315613f53de179cdb960b1bef5747",
+        "path": "src/dc/svd.js",
+        "lines": "module source inspected; dependency closure pending",
+        "symbols": "SingularValueDecomposition",
+        "git_blob_sha": "6b78606c7819fb8d9fb07a6c89b09a211d230386",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "4db90ab89db9b341a8d98ef167f6b109b1281a15",
+        "url": "https://github.com/mljs/matrix/blob/da8f1f605ba315613f53de179cdb960b1bef5747/src/dc/svd.js"
+      },
+      "requirements": "Rank/conditioning diagnostic and independent dense linear algebra check; do not replace exact constraints with approximate least squares silently.",
+      "tests_required": [
+        "Mixed-scale rows, permutation invariance, singular/near-singular systems, per-row residuals, positivity and zero denominator."
+      ],
+      "work_packages": [
+        "PL-WP1"
+      ],
+      "work_package": "PL-WP1",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL03",
+      "category": "chemistry",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "bjodah/chempy",
+        "commit": "862f3a1193ceae9631fc27d10d7b32abb73dcffe",
+        "path": "chempy/chemistry.py",
+        "lines": "module source inspected; dependency closure pending",
+        "symbols": "Substance, Reaction, balance_stoichiometry (module review required)",
+        "git_blob_sha": "b955ff7322ac84e6e8fd8d14fc564e5dc1a8d040",
+        "license": "BSD-style (inspect full license)",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "2cfe7cc240a791714680bae14f753b4ff5192935",
+        "url": "https://github.com/bjodah/chempy/blob/862f3a1193ceae9631fc27d10d7b32abb73dcffe/chempy/chemistry.py"
+      },
+      "requirements": "Independent elemental/mass/charge balance; not a polymer functionality or reaction selectivity engine.",
+      "tests_required": [
+        "Verify water, methanol, ethanol, HCl equivalents; molecular formula and charge conservation; distinguish net chemistry from mechanism."
+      ],
+      "work_packages": [
+        "PL-WP4"
+      ],
+      "work_package": "PL-WP4",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL04",
+      "category": "data-io",
+      "status": "DISCOVERED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "mholt/PapaParse",
+        "commit": "86676d17883ea5a9d21142449be1a987f22ef80e",
+        "path": "papaparse.js",
+        "lines": "module source inspected; dependency closure pending",
+        "symbols": "Papa.parse, Papa.unparse",
+        "git_blob_sha": "f03252fdaaa939d6115d4e2add8568febb5d06d3",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "12f5b3503d99c72a03b654ac1b7ac51d6c408a05",
+        "url": "https://github.com/mholt/PapaParse/blob/86676d17883ea5a9d21142449be1a987f22ef80e/papaparse.js"
+      },
+      "requirements": "CSV syntax and streaming only; define own versioned chemical schema, preserve absent/zero/false and all scientific metadata.",
+      "tests_required": [
+        "Round-trip EW basis, count kind, grade linkage, functionality, multiline Unicode, commas, quotes, spreadsheet formula injection."
+      ],
+      "work_packages": [
+        "PL-WP2"
+      ],
+      "work_package": "PL-WP2",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL05",
+      "category": "network-topology",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "keten-group/topon",
+        "commit": "24c2a1783a9e3e64ee2c86199a16d3133689bd2a",
+        "path": "README.md",
+        "lines": "README discovery; implementation review pending",
+        "symbols": "graph-first topology generation; connectivity descriptors; LAMMPS export (README discovery)",
+        "git_blob_sha": "49a43e1198a7063e38a453ca1f6287f581daf652",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "414ab0583460ac547a7d95fe2240d222de5841e9",
+        "url": "https://github.com/keten-group/topon/blob/24c2a1783a9e3e64ee2c86199a16d3133689bd2a/README.md"
+      },
+      "requirements": "Research network topology, cycles and connectivity; prescribed graph is NOT a reaction-kinetic or equilibrium prediction.",
+      "tests_required": [
+        "Synthetic graph with known components/cycle rank; finite-size convergence; no claim graph prescription predicts actual gel fraction."
+      ],
+      "work_packages": [
+        "PL-WP6"
+      ],
+      "work_package": "PL-WP6",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL06",
+      "category": "storage",
+      "status": "DISCOVERED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "npm/write-file-atomic",
+        "commit": "23e111d95367e1d987c1b4d7823791eaaf6b21df",
+        "path": "lib/index.js",
+        "lines": "module source inspected; dependency closure pending",
+        "symbols": "writeFile, writeFileSync, cleanupOnExit",
+        "git_blob_sha": "d470cdd18de8c370eb245db765ccd4aa7c6fc2c9",
+        "license": "ISC-style",
+        "license_path": "LICENSE.md",
+        "license_git_blob_sha": "95e65a7706e0e9702fa110e3e59fcf001cda2daa",
+        "url": "https://github.com/npm/write-file-atomic/blob/23e111d95367e1d987c1b4d7823791eaaf6b21df/lib/index.js"
+      },
+      "requirements": "Reference for temp-write/fsync/rename/cleanup; atomic replacement alone is not exclusive creation, distributed locking or crash durability.",
+      "tests_required": [
+        "Inject failure at each write stage; recovery; Windows/NTFS, exFAT, power-loss limits; no overwrite of a competing writer."
+      ],
+      "work_packages": [
+        "PL-WP5"
+      ],
+      "work_package": "PL-WP5",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL07",
+      "category": "storage",
+      "status": "DISCOVERED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "dexie/Dexie.js",
+        "commit": "c293506814563ee55b5b2f5075370f271c7af87e",
+        "path": "README.md",
+        "lines": "README discovery; implementation review pending",
+        "symbols": "IndexedDB schema, transactions and migrations (README discovery)",
+        "git_blob_sha": "35a2fed726d484c8c5f2c9e5fe6f9818d5bc2fe4",
+        "license": "Apache-2.0",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "e06d2081865a766a8668acc12878f98b27fc9ea0",
+        "url": "https://github.com/dexie/Dexie.js/blob/c293506814563ee55b5b2f5075370f271c7af87e/README.md"
+      },
+      "requirements": "Browser storage alternative to single localStorage JSON; offline core only, no cloud services by default.",
+      "tests_required": [
+        "10k records, transactional migration, failed quota/write, future schema refuses, rollback, persistence across reload; never destroy original."
+      ],
+      "work_packages": [
+        "PL-WP5"
+      ],
+      "work_package": "PL-WP5",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL08",
+      "category": "chemistry",
+      "status": "DISCOVERED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "chemistry/chemical-libraries",
+        "commit": "2c9e490937782cafe884821001eac3e7deb4a7a6",
+        "path": "README.md",
+        "lines": "README discovery; implementation review pending",
+        "symbols": "@chemistry/formula; formula parsing and molecular weight (README discovery)",
+        "git_blob_sha": "cd0195b39cf39349707cb20705ede7aad510d1ea",
+        "license": "MIT",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "87abeef1f81c19c1718dcb5d74363b77a0f85d8c",
+        "url": "https://github.com/chemistry/chemical-libraries/blob/2c9e490937782cafe884821001eac3e7deb4a7a6/README.md"
+      },
+      "requirements": "Lightweight browser formula parser and molar-mass check; explicit average vs exact isotope mass.",
+      "tests_required": [
+        "Hydrates, salts, parentheses, charge, isotope handling, malformed formulas; no invented MW for commercial oligomer."
+      ],
+      "work_packages": [
+        "PL-WP2"
+      ],
+      "work_package": "PL-WP2",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL09",
+      "category": "chemistry",
+      "status": "DISCOVERED",
+      "recommended_action": "DEPENDENCY_CANDIDATE",
+      "source": {
+        "repository": "cheminfo/openchemlib-js",
+        "commit": "bed6742a45061b610634e820e52b486b5bb2c301",
+        "path": "README.md",
+        "lines": "README discovery; implementation review pending",
+        "symbols": "Molecule, structure/reaction manipulation (README discovery)",
+        "git_blob_sha": "4ef7c11ce5b6978c1de4ee36e614969903b3a8e1",
+        "license": "BSD-style (inspect full license)",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "a6d997b5f07f836a32cac9a3fc470eb147e24c94",
+        "url": "https://github.com/cheminfo/openchemlib-js/blob/bed6742a45061b610634e820e52b486b5bb2c301/README.md"
+      },
+      "requirements": "Offline structural identity and functional-group substructure candidate; user confirms reaction-specific sites.",
+      "tests_required": [
+        "DETA/TREN/IPDA, blocked amines, terminal/internal alkynes, overlapping diol motifs; never infer commercial grade distribution from ideal structure."
+      ],
+      "work_packages": [
+        "PL-WP4"
+      ],
+      "work_package": "PL-WP4",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL10",
+      "category": "polymer-chemistry",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "PEJpOhno/SMiPoly",
+        "commit": "98dc07569b5882b770af3342cc3b20b5e0b56ac9",
+        "path": "README.md",
+        "lines": "README discovery; implementation review pending",
+        "symbols": "monomer classification and polymer repeat-unit generation (README discovery)",
+        "git_blob_sha": "e9635a6eb1abb6a599ec433a5e130242fef61614",
+        "license": "BSD-3-Clause",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "1cb34311a3bcdae2892bb626ff697e3f2489be51",
+        "url": "https://github.com/PEJpOhno/SMiPoly/blob/98dc07569b5882b770af3342cc3b20b5e0b56ac9/README.md"
+      },
+      "requirements": "Study explicit structural polymerization rules; repeat unit generation is not conversion or network statistics.",
+      "tests_required": [
+        "Reaction SMARTS review, positives/negatives, leaving group balance, ambiguous multifunctional monomers."
+      ],
+      "work_packages": [
+        "PL-WP4"
+      ],
+      "work_package": "PL-WP4",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL11",
+      "category": "optimization",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "experimental-design/bofire",
+        "commit": "a05bf6d7e549b3a953ea4022297a72d7fe1059d4",
+        "path": "README.md",
+        "lines": "README discovery; implementation review pending",
+        "symbols": "constrained experimental design and Bayesian optimization (README discovery)",
+        "git_blob_sha": "a7b02cb621ef6b4099a5c54fa4960c3b57362489",
+        "license": "BSD-3-Clause",
+        "license_path": "LICENSE",
+        "license_git_blob_sha": "fd6e9bbd0e5b6815cced5b453f6e51e4c26c1def",
+        "url": "https://github.com/experimental-design/bofire/blob/a05bf6d7e549b3a953ea4022297a72d7fe1059d4/README.md"
+      },
+      "requirements": "Future experiment design; separate measured response data from theoretical properties, uncertainty and feasibility.",
+      "tests_required": [
+        "Synthetic constrained mixture domain, repeat experiments, uncertainty calibration, infeasible suggestions rejected."
+      ],
+      "work_packages": [
+        "PL-WP8"
+      ],
+      "work_package": "PL-WP8",
+      "roadmap": "POLYLAB-INTAKE"
+    },
+    {
+      "id": "PL12",
+      "category": "solver",
+      "status": "DISCOVERED",
+      "recommended_action": "REFERENCE",
+      "source": {
+        "repository": "pemason437-svg/Elemental-Blend-Solver",
+        "commit": "f0750db2ef6a721949ec6d681cb05dc2e7a54031",
+        "path": "README.md",
+        "lines": "README discovery; implementation review pending",
+        "symbols": "browser NNLS; elemental blend diagnostics (README discovery)",
+        "git_blob_sha": "cb6b50ddb74fa33af13d80a7432628c83c6ef96f",
+        "license": "MIT",
+        "license_path": "LICENSE.txt",
+        "license_git_blob_sha": "58d2da4ec11ed2e40ed39215bb96d6b3a45acf6f",
+        "url": "https://github.com/pemason437-svg/Elemental-Blend-Solver/blob/f0750db2ef6a721949ec6d681cb05dc2e7a54031/README.md"
+      },
+      "requirements": "Useful workflow for nonnegative inverse blending and residual diagnostics; not exact stoichiometric solver.",
+      "tests_required": [
+        "Known feasible/infeasible blends; rank deficiency; residual reporting and uncertainty; no silent approximation."
+      ],
+      "work_packages": [
+        "PL-WP1"
+      ],
+      "work_package": "PL-WP1",
+      "roadmap": "POLYLAB-INTAKE"
     }
   ],
   "external_intake_revision": "0.2.0-draft",
-  "publication_intake_revision": "0.3.0-draft"
+  "publication_intake_revision": "0.3.0-draft",
+  "polylab_intake_revision": "0.1.0-draft"
 }
