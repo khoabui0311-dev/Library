@@ -56,3 +56,7 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 14 exact original ESM modules, 6 shared duplicates consolidated; 22 Node checks and 23 Python tests passed locally (including 3 retrieval tests on a real-source fixture). 63 collaborator source groups and 24 external reference groups. No production-ready claim; use individual method-specific validation gates. The prior graph and publication components remain intact.
 
 [Source-level audit P08](research/PUBLICATION-SOURCE-AUDIT.md) · [ACS style archive](sources/mphowardlab-mpl/SOURCE.json) · [cnsplots archive](sources/cnsplots/SOURCE.json). Ten additional original files, all verified by Git blob identity; not runnable components.
+
+## Polymer formulation and scientific validation research
+
+[PolyLab source catalog](research/POLYLAB-CATALOG.md) — 12 pinned upstream reference groups (PL01–PL12) with source/license blob identities, adoption constraints and required tests. Retrieve with `python tools/get_tool.py --id PL01` or `python tools/get_tool.py --wp PL-WP6`. No production dependency approved. Additional discovery queue remains unpinned.
