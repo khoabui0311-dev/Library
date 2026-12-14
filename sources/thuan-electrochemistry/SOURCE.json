@@ -46,6 +46,34 @@
       "source_file": "electrochemical-analysis V3.html",
       "type": "transcribed excerpt",
       "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/lockin.js",
+      "source_file": "piezoionic-analysis-simulation V3.html",
+      "symbols": "lsq, invert, lockin (fin and mean supplied by harness)",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/convolution.js",
+      "source_file": "piezoionic-analysis-simulation V3.html",
+      "symbols": "PzGlobal.filt",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/alignment.js",
+      "source_file": "piezoionic-analysis-simulation V3.html",
+      "symbols": "Piezo.alignShift (dtOf, interp, fin, mean, sd, fft, sumsq are required source dependencies)",
+      "type": "transcribed excerpt",
+      "original_line_range": null
+    },
+    {
+      "path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
+      "source_file": "electrochemical-analysis V3.html",
+      "symbols": "Instr.parseRows, startOf; decodeText (num is a required source dependency)",
+      "type": "transcribed excerpt",
+      "original_line_range": null
     }
   ],
   "validation": {
@@ -62,6 +90,13 @@
       "partial frequency limitation",
       "GCD trapezoid"
     ],
-    "meaning": "Expected behavior, including known limitations; not production certification"
+    "meaning": "Expected behavior, including known limitations; not production certification",
+    "additional_checks": [
+      "lock-in fundamental, phase, harmonics and THD",
+      "zero signal THD undefined",
+      "linear-ramp exponential convolution",
+      "parseRows skips cycle-named sheet (known behavior)",
+      "ambiguous timestamp interpreted as month/day"
+    ]
   }
 }

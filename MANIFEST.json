@@ -783,12 +783,12 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
+        "local_path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
         "lines": "unverified — indexed passage",
         "symbols": "Instr; parseRows; decodeText; unitFactor",
         "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
       },
-      "status": "DISCOVERED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected",
       "tests_required": [
@@ -855,12 +855,12 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
+        "local_path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
         "lines": "unverified — indexed passage",
         "symbols": "Instr.startOf; Instr.hms",
         "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
       },
-      "status": "DISCOVERED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Ambiguous date formats, invalid dates and timezone",
       "tests_required": [
@@ -1292,12 +1292,12 @@
         "repository": null,
         "commit": null,
         "path": "piezoionic-analysis-simulation V3.html",
-        "local_path": null,
+        "local_path": "sources/thuan-electrochemistry/excerpts/lockin.js",
         "lines": "unverified — indexed passage",
         "symbols": "lockin; mainFreq; fft; lsq",
         "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
       },
-      "status": "DISCOVERED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Harmonic amplitudes, phase, THD; zero signal and irregular samples",
       "tests_required": [
@@ -1316,12 +1316,12 @@
         "repository": null,
         "commit": null,
         "path": "piezoionic-analysis-simulation V3.html",
-        "local_path": null,
+        "local_path": "sources/thuan-electrochemistry/excerpts/alignment.js",
         "lines": "unverified — indexed passage",
         "symbols": "alignShift; noiseOf; interp",
         "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
       },
-      "status": "DISCOVERED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Known shift; repeated pulses; distinguish clock offset and physical delay",
       "tests_required": [
@@ -1340,12 +1340,12 @@
         "repository": null,
         "commit": null,
         "path": "piezoionic-analysis-simulation V3.html",
-        "local_path": null,
+        "local_path": "sources/thuan-electrochemistry/excerpts/convolution.js",
         "lines": "unverified — indexed passage",
         "symbols": "Piezo.fitResponse; PzGlobal.filt; PzGlobal",
         "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
       },
-      "status": "DISCOVERED",
+      "status": "EXTRACTED",
       "recommended_action": "HOLD",
       "requirements": "Analytical convolution; monotonic time; AICc and missing event",
       "tests_required": [

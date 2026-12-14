@@ -1,13 +1,13 @@
 # Thuan source groups — partial reference
 
-EXTRACTED means at least one source excerpt is present, not that all listed symbols are available. DISCOVERED means indexed source identified but not yet archived. Every group is HOLD for production integration.
+EXTRACTED means at least one source excerpt is present, not that every listed symbol is available. DISCOVERED means indexed source identified but not yet archived. Every group is HOLD for production integration.
 
 | ID | WP | Source symbols | Local excerpt | Acceptance requirement |
 |---|---|---|---|---|
-| IMP-03 | WP1 | Instr; parseRows; decodeText; unitFactor | Not staged | Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected |
+| IMP-03 | WP1 | Instr; parseRows; decodeText; unitFactor | [import_tables.js](excerpts/import_tables.js) | Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected |
 | IMP-04 | WP1 | Mpr.parse; modules; COLS; FLAGS | Not staged | Multiple modules; unknown columns; external calibration; binary fixture parity |
 | IMP-05 | WP1 | XLSXIO; Dunn.parseText | Not staged | Multisheet; cached formulas; Unicode; archive limits |
-| IMP-06 | WP1 | Instr.startOf; Instr.hms | Not staged | Ambiguous date formats, invalid dates and timezone |
+| IMP-06 | WP1 | Instr.startOf; Instr.hms | [import_tables.js](excerpts/import_tables.js) | Ambiguous date formats, invalid dates and timezone |
 | EIS-01 | WP3 | Memb.orient; windowed; inductance; hfIntercept; findArc | [orient.js](excerpts/orient.js) | Preserve acquisition order; positive frequency; partial-frequency warning; distinguish estimate and fit |
 | EIS-02 | WP3 WP7 | zElem; zCircuit; circuitParams; parseCircuit; circuitText | Not staged | Analytical RC; CPE n=1; Warburg asymptotes; invalid topology and DC |
 | EIS-03 | WP3 WP7 | fitCustom; fitCircuit; circuitGuess; lm; solve; invert | Not staged | RC recovery; rank deficiency; residual weighting; unknown covariance not zero |
@@ -25,7 +25,7 @@ EXTRACTED means at least one source excerpt is present, not that all listed symb
 | CAT-02 | WP7 | EC.branch; tafel; atCurrent; atOverpotential; cdl | Not staged | Known slopes; explicit cycle/direction/range; multiple crossings |
 | CAT-03 | WP9 | EC.kWhPerKg; ErevT; ErevWater; feedMol; cell; drift | [electrolyzer.js](excerpts/electrolyzer.js) | 2 V FE=1 gives 53.18 kWh/kg; FE bounds and gas reference conditions |
 | RFB-01 | WP9 | RFB; self-discharge | Not staged | SOC and mass balance; CE/VE/EE; real cell fixtures |
-| SIG-01 | WP9 | lockin; mainFreq; fft; lsq | Not staged | Harmonic amplitudes, phase, THD; zero signal and irregular samples |
-| SIG-02 | WP9 | alignShift; noiseOf; interp | Not staged | Known shift; repeated pulses; distinguish clock offset and physical delay |
-| SIG-03 | WP9 | Piezo.fitResponse; PzGlobal.filt; PzGlobal | Not staged | Analytical convolution; monotonic time; AICc and missing event |
+| SIG-01 | WP9 | lockin; mainFreq; fft; lsq | [lockin.js](excerpts/lockin.js) | Harmonic amplitudes, phase, THD; zero signal and irregular samples |
+| SIG-02 | WP9 | alignShift; noiseOf; interp | [alignment.js](excerpts/alignment.js) | Known shift; repeated pulses; distinguish clock offset and physical delay |
+| SIG-03 | WP9 | Piezo.fitResponse; PzGlobal.filt; PzGlobal | [convolution.js](excerpts/convolution.js) | Analytical convolution; monotonic time; AICc and missing event |
 | SIM-01 | WP9 | PzSim; PzFit; fitPol; simCV | Not staged | Conservation; mesh/time refinement; identifiability |
