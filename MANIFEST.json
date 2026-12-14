@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-draft",
+  "version": "0.3.0-draft",
   "date": "2026-12-14",
   "release_ready": false,
   "source_groups": [
@@ -783,12 +783,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Instr 2793–3170; decodeText 5702",
         "symbols": "Instr; parseRows; decodeText; unitFactor",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected",
       "tests_required": [
@@ -807,12 +809,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Mpr 3182–3405",
         "symbols": "Mpr.parse; modules; COLS; FLAGS",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Multiple modules; unknown columns; external calibration; binary fixture parity",
       "tests_required": [
@@ -831,12 +835,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "XLSXIO 1986–2221; Dunn 2223–2784",
         "symbols": "XLSXIO; Dunn.parseText",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Multisheet; cached formulas; Unicode; archive limits",
       "tests_required": [
@@ -855,12 +861,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
-        "lines": "unverified — indexed passage",
-        "symbols": "Instr.startOf; Instr.hms",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Instr 2793–3170; hms 2804; startOf 2901",
+        "symbols": "Instr.startOf; Instr.hms (startOf is internal)",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/import_tables.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Ambiguous date formats, invalid dates and timezone",
       "tests_required": [
@@ -879,12 +887,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/orient.js",
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Memb 4426–5270; orient 4583; windowed 4596; inductance 4602; hfIntercept 4610; findArc 4630",
         "symbols": "Memb.orient; windowed; inductance; hfIntercept; findArc",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/orient.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Preserve acquisition order; positive frequency; partial-frequency warning; distinguish estimate and fit",
       "tests_required": [
@@ -904,12 +914,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Memb 4426–5270; circuitText 4797; parseCircuit 4802; circuitParams 4843; zElem 4859; zCircuit 4874",
         "symbols": "zElem; zCircuit; circuitParams; parseCircuit; circuitText",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Analytical RC; CPE n=1; Warburg asymptotes; invalid topology and DC",
       "tests_required": [
@@ -929,12 +941,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Memb 4426–5270; lm 4515; solve 4560; invert 4575; fitCircuit 4718; circuitGuess 4886; fitCustom 4926",
         "symbols": "fitCustom; fitCircuit; circuitGuess; lm; solve; invert",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "RC recovery; rank deficiency; residual weighting; unknown covariance not zero",
       "tests_required": [
@@ -953,12 +967,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/conductivity.js",
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Memb 4426–5270; sigma 4988; geoRel 4994",
         "symbols": "Memb.sigma; geoRel",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/conductivity.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Through/in-plane geometry; explicit uncertainty",
       "tests_required": [
@@ -977,12 +993,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Memb 4426–5270; windowStats 5005; steps 5016; plateaus 5026",
         "symbols": "Memb.steps; plateaus; windowStats",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Slow ramp rejection; minimum hold; temperature span and drift",
       "tests_required": [
@@ -1002,12 +1020,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Memb 4426–5270; linfit 4477; arrhenius 5070; vtf 5082",
         "symbols": "Memb.arrhenius; vtf; linfit",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Known Ea; consistent likelihood and observations; VTF identifiability",
       "tests_required": [
@@ -1026,12 +1046,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/cycles.js",
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Dunn 2223–2784; segments 2471; findCycles 2526; cycleInfo 2542; pickCycles 2547",
         "symbols": "Dunn.segments; findCycles; cycleInfo; pickCycles",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/cycles.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Shared turning vertex; metadata priority; sparse cycle recovery; no silent substitution",
       "tests_required": [
@@ -1050,12 +1072,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Dunn 2223–2784; makePiece 2500; interpPiece 2506; interpBranch 2517; buildGrid 2588",
         "symbols": "Dunn.makePiece; interpPiece; interpBranch; buildGrid",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Duplicate potentials; no extrapolation; explicit gap and coverage",
       "tests_required": [
@@ -1074,12 +1098,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/dunn.js",
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Dunn 2223–2784; fitPoint 2627; bValue 2639; fitAll 2653; linearityScore 2673; autoRange 2689; contributions 2721",
         "symbols": "Dunn.fitPoint; fitAll; bValue; autoRange; linearityScore; contributions",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/dunn.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Known signed coefficients; distinct positive rates; residual not diffusion",
       "tests_required": [
@@ -1099,12 +1125,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/dunn.js",
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Dunn 2223–2784; trapz 2713; charges 2734; autoLinear 2747; sweepIntegrals 2770",
         "symbols": "Dunn.charges; autoLinear; trapz; sweepIntegrals",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/dunn.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Integration coverage; valid extrapolation; qtotal>=qouter; uncertainty",
       "tests_required": [
@@ -1124,12 +1152,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Kin 3407–3860; sweep 3452; describe 3466; findPeak 3494; peakAt 3517",
         "symbols": "Kin.sweep; describe; findPeak; peakAt",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Gaussian/FWHM; gap rejection; individual peak limits",
       "tests_required": [
@@ -1148,12 +1178,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
-        "symbols": "Kin.analyze; psiOf; k0Irrev; modelQuasi; modelRev",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "Kin 3407–3860; k0Irrev 3543; psiOf 3548; analyze 3554; exported models at 3858",
+        "symbols": "Kin.analyze; psiOf; k0Irrev; MODELS; MODEL_SETS",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Known D and k0; regime assumptions; independent literature reference",
       "tests_required": [
@@ -1172,12 +1204,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "GCD 3862–4020; build 3887; refineByCurrent 3915; pick 4010",
         "symbols": "GCD.build; refineByCurrent; pick",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Rest, CC-CV, variable current and metadata cycles",
       "tests_required": [
@@ -1196,12 +1230,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/gcd_integration.js",
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "GCD 3862–4020; integ 3932; cycleMetrics 3941",
         "symbols": "GCD.cycleMetrics; integ",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/gcd_integration.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Ideal capacitance; variable I,V integral 17/6 J; switching and ESR conventions",
       "tests_required": [
@@ -1220,12 +1256,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "EC 4229–4419; branch 4255; atCurrent 4262; atOverpotential 4274; tafel 4280; cdl 4311",
         "symbols": "EC.branch; tafel; atCurrent; atOverpotential; cdl",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Known slopes; explicit cycle/direction/range; multiple crossings",
       "tests_required": [
@@ -1244,12 +1282,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/electrolyzer.js",
-        "lines": "unverified — indexed passage",
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "EC 4229–4419; drift 4329; cell 4343; exports 4417",
         "symbols": "EC.kWhPerKg; ErevT; ErevWater; feedMol; cell; drift",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/electrolyzer.js",
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "2 V FE=1 gives 53.18 kWh/kg; FE bounds and gas reference conditions",
       "tests_required": [
@@ -1268,12 +1308,14 @@
         "repository": null,
         "commit": null,
         "path": "electrochemical-analysis V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
-        "symbols": "RFB; self-discharge",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "local_path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+        "lines": "RFB 4022–4227; exports 4225",
+        "symbols": "RFB.polarization; nernst; selfDischarge; cyclingRun",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "SOC and mass balance; CE/VE/EE; real cell fixtures",
       "tests_required": [
@@ -1292,12 +1334,14 @@
         "repository": null,
         "commit": null,
         "path": "piezoionic-analysis-simulation V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/lockin.js",
-        "lines": "unverified — indexed passage",
-        "symbols": "lockin; mainFreq; fft; lsq",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "local_path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+        "lines": "Piezo 4079–5427; lsq 4281; fft 4698; mainFreq 4727; lockin 4745",
+        "symbols": "Piezo.lockin; mainFreq; fft; lsq",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/lockin.js",
+        "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Harmonic amplitudes, phase, THD; zero signal and irregular samples",
       "tests_required": [
@@ -1316,12 +1360,14 @@
         "repository": null,
         "commit": null,
         "path": "piezoionic-analysis-simulation V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/alignment.js",
-        "lines": "unverified — indexed passage",
-        "symbols": "alignShift; noiseOf; interp",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "local_path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+        "lines": "Piezo 4079–5427; interp 4236; noiseOf 4274; alignShift 4819",
+        "symbols": "Piezo.alignShift; noiseOf; interp",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/alignment.js",
+        "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Known shift; repeated pulses; distinguish clock offset and physical delay",
       "tests_required": [
@@ -1340,12 +1386,14 @@
         "repository": null,
         "commit": null,
         "path": "piezoionic-analysis-simulation V3.html",
-        "local_path": "sources/thuan-electrochemistry/excerpts/convolution.js",
-        "lines": "unverified — indexed passage",
-        "symbols": "Piezo.fitResponse; PzGlobal.filt; PzGlobal",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "local_path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+        "lines": "Piezo.fitResponse 4615; Piezo 4079–5427; PzGlobal 5440–5684; filt 5445",
+        "symbols": "Piezo.fitResponse; PzGlobal.filt; fitRecording",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": "sources/thuan-electrochemistry/excerpts/convolution.js",
+        "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
       },
-      "status": "EXTRACTED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Analytical convolution; monotonic time; AICc and missing event",
       "tests_required": [
@@ -1364,12 +1412,14 @@
         "repository": null,
         "commit": null,
         "path": "piezoionic-analysis-simulation V3.html",
-        "local_path": null,
-        "lines": "unverified — indexed passage",
-        "symbols": "PzSim; PzFit; fitPol; simCV",
-        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted"
+        "local_path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+        "lines": "PzSim 5714–6654; PzFit 8992–9342; Piezo.fitPol 5088; Piezo.simCV 5345",
+        "symbols": "PzSim; PzFit; Piezo.fitPol; Piezo.simCV",
+        "license": "Public reference publication authorized by project owner 2026-12-14; no general software license asserted",
+        "legacy_excerpt_path": null,
+        "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
       },
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "HOLD",
       "requirements": "Conservation; mesh/time refinement; identifiability",
       "tests_required": [
@@ -1421,9 +1471,9 @@
     }
   ],
   "additional_sources": {
-    "state": "PARTIAL_EXCERPTS",
+    "state": "FULL_ORIGINALS_ARCHIVED",
     "publication_authorization": "Project owner explicitly authorized public publication on 2026-12-14.",
-    "reason": "Full original HTML bytes and precise source locations unavailable; no blanket license or production authorization asserted.",
+    "reason": "Both directly uploaded HTML originals preserved byte-for-byte; Git blob hashes match the local uploads. Source availability gate resolved. General software license, independent scientific validation and adaptation remain separate gates.",
     "path": "sources/thuan-electrochemistry/SOURCE.json",
     "release_ready": false
   },

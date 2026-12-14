@@ -46,7 +46,7 @@ See MANIFEST.json for required adaptation and validation. No private project pat
 
 ## Additional source catalogue
 
-[Thuan PHAM: 25 indexed source groups](sources/thuan-electrochemistry/CATALOG.md). 10 transcribed reference excerpts are published with explicit project-owner authorization. All remain on HOLD for production; source bytes and full dependencies are incomplete. Search both catalogues via MANIFEST.json.
+[Thuan PHAM: 25 source groups, both originals archived](sources/thuan-electrochemistry/CATALOG.md). Exact original hashes and module ranges are recorded; legacy excerpts are retained for historical probes. All methods remain HOLD for production integration. Search both catalogues via MANIFEST.json.
 
 ## External registry
 

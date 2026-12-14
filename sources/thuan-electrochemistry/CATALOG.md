@@ -1,31 +1,31 @@
-# Thuan source groups — partial reference
+# Thuan source groups — original source archive
 
-EXTRACTED means at least one source excerpt is present, not that every listed symbol is available. DISCOVERED means indexed source identified but not yet archived. Every group is HOLD for production integration.
+All 25 groups map to exact archived HTML originals and module ranges. ARCHIVED means the original is available, not a production-ready tool. All remain HOLD pending validation and reuse-rights scope.
 
-| ID | WP | Source symbols | Local excerpt | Acceptance requirement |
+| ID | WP | Source symbols | Original source location | Acceptance requirement |
 |---|---|---|---|---|
-| IMP-03 | WP1 | Instr; parseRows; decodeText; unitFactor | [import_tables.js](excerpts/import_tables.js) | Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected |
-| IMP-04 | WP1 | Mpr.parse; modules; COLS; FLAGS | Not staged | Multiple modules; unknown columns; external calibration; binary fixture parity |
-| IMP-05 | WP1 | XLSXIO; Dunn.parseText | Not staged | Multisheet; cached formulas; Unicode; archive limits |
-| IMP-06 | WP1 | Instr.startOf; Instr.hms | [import_tables.js](excerpts/import_tables.js) | Ambiguous date formats, invalid dates and timezone |
-| EIS-01 | WP3 | Memb.orient; windowed; inductance; hfIntercept; findArc | [orient.js](excerpts/orient.js) | Preserve acquisition order; positive frequency; partial-frequency warning; distinguish estimate and fit |
-| EIS-02 | WP3 WP7 | zElem; zCircuit; circuitParams; parseCircuit; circuitText | Not staged | Analytical RC; CPE n=1; Warburg asymptotes; invalid topology and DC |
-| EIS-03 | WP3 WP7 | fitCustom; fitCircuit; circuitGuess; lm; solve; invert | Not staged | RC recovery; rank deficiency; residual weighting; unknown covariance not zero |
-| COND-01 | WP3 | Memb.sigma; geoRel | [conductivity.js](excerpts/conductivity.js) | Through/in-plane geometry; explicit uncertainty |
-| COND-02 | WP3 | Memb.steps; plateaus; windowStats | Not staged | Slow ramp rejection; minimum hold; temperature span and drift |
-| COND-03 | WP3 WP7 | Memb.arrhenius; vtf; linfit | Not staged | Known Ea; consistent likelihood and observations; VTF identifiability |
-| CV-01 | WP4 | Dunn.segments; findCycles; cycleInfo; pickCycles | [cycles.js](excerpts/cycles.js) | Shared turning vertex; metadata priority; sparse cycle recovery; no silent substitution |
-| CV-02 | WP4 | Dunn.makePiece; interpPiece; interpBranch; buildGrid | Not staged | Duplicate potentials; no extrapolation; explicit gap and coverage |
-| CV-03 | WP4 | Dunn.fitPoint; fitAll; bValue; autoRange; linearityScore; contributions | [dunn.js](excerpts/dunn.js) | Known signed coefficients; distinct positive rates; residual not diffusion |
-| CV-04 | WP4 WP7 | Dunn.charges; autoLinear; trapz; sweepIntegrals | [dunn.js](excerpts/dunn.js) | Integration coverage; valid extrapolation; qtotal>=qouter; uncertainty |
-| CV-05 | WP4 WP7 | Kin.sweep; describe; findPeak; peakAt | Not staged | Gaussian/FWHM; gap rejection; individual peak limits |
-| CV-06 | WP7 | Kin.analyze; psiOf; k0Irrev; modelQuasi; modelRev | Not staged | Known D and k0; regime assumptions; independent literature reference |
-| GCD-01 | WP6 | GCD.build; refineByCurrent; pick | Not staged | Rest, CC-CV, variable current and metadata cycles |
-| GCD-02 | WP6 | GCD.cycleMetrics; integ | [gcd_integration.js](excerpts/gcd_integration.js) | Ideal capacitance; variable I,V integral 17/6 J; switching and ESR conventions |
-| CAT-02 | WP7 | EC.branch; tafel; atCurrent; atOverpotential; cdl | Not staged | Known slopes; explicit cycle/direction/range; multiple crossings |
-| CAT-03 | WP9 | EC.kWhPerKg; ErevT; ErevWater; feedMol; cell; drift | [electrolyzer.js](excerpts/electrolyzer.js) | 2 V FE=1 gives 53.18 kWh/kg; FE bounds and gas reference conditions |
-| RFB-01 | WP9 | RFB; self-discharge | Not staged | SOC and mass balance; CE/VE/EE; real cell fixtures |
-| SIG-01 | WP9 | lockin; mainFreq; fft; lsq | [lockin.js](excerpts/lockin.js) | Harmonic amplitudes, phase, THD; zero signal and irregular samples |
-| SIG-02 | WP9 | alignShift; noiseOf; interp | [alignment.js](excerpts/alignment.js) | Known shift; repeated pulses; distinguish clock offset and physical delay |
-| SIG-03 | WP9 | Piezo.fitResponse; PzGlobal.filt; PzGlobal | [convolution.js](excerpts/convolution.js) | Analytical convolution; monotonic time; AICc and missing event |
-| SIM-01 | WP9 | PzSim; PzFit; fitPol; simCV | Not staged | Conservation; mesh/time refinement; identifiability |
+| IMP-03 | WP1 | Instr; parseRows; decodeText; unitFactor | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Instr 2793–3170; decodeText 5702 | Explicit units, all rows accounted for, instrument fixtures and contradictory units rejected |
+| IMP-04 | WP1 | Mpr.parse; modules; COLS; FLAGS | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Mpr 3182–3405 | Multiple modules; unknown columns; external calibration; binary fixture parity |
+| IMP-05 | WP1 | XLSXIO; Dunn.parseText | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — XLSXIO 1986–2221; Dunn 2223–2784 | Multisheet; cached formulas; Unicode; archive limits |
+| IMP-06 | WP1 | Instr.startOf; Instr.hms (startOf is internal) | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Instr 2793–3170; hms 2804; startOf 2901 | Ambiguous date formats, invalid dates and timezone |
+| EIS-01 | WP3 | Memb.orient; windowed; inductance; hfIntercept; findArc | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Memb 4426–5270; orient 4583; windowed 4596; inductance 4602; hfIntercept 4610; findArc 4630 | Preserve acquisition order; positive frequency; partial-frequency warning; distinguish estimate and fit |
+| EIS-02 | WP3 WP7 | zElem; zCircuit; circuitParams; parseCircuit; circuitText | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Memb 4426–5270; circuitText 4797; parseCircuit 4802; circuitParams 4843; zElem 4859; zCircuit 4874 | Analytical RC; CPE n=1; Warburg asymptotes; invalid topology and DC |
+| EIS-03 | WP3 WP7 | fitCustom; fitCircuit; circuitGuess; lm; solve; invert | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Memb 4426–5270; lm 4515; solve 4560; invert 4575; fitCircuit 4718; circuitGuess 4886; fitCustom 4926 | RC recovery; rank deficiency; residual weighting; unknown covariance not zero |
+| COND-01 | WP3 | Memb.sigma; geoRel | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Memb 4426–5270; sigma 4988; geoRel 4994 | Through/in-plane geometry; explicit uncertainty |
+| COND-02 | WP3 | Memb.steps; plateaus; windowStats | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Memb 4426–5270; windowStats 5005; steps 5016; plateaus 5026 | Slow ramp rejection; minimum hold; temperature span and drift |
+| COND-03 | WP3 WP7 | Memb.arrhenius; vtf; linfit | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Memb 4426–5270; linfit 4477; arrhenius 5070; vtf 5082 | Known Ea; consistent likelihood and observations; VTF identifiability |
+| CV-01 | WP4 | Dunn.segments; findCycles; cycleInfo; pickCycles | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Dunn 2223–2784; segments 2471; findCycles 2526; cycleInfo 2542; pickCycles 2547 | Shared turning vertex; metadata priority; sparse cycle recovery; no silent substitution |
+| CV-02 | WP4 | Dunn.makePiece; interpPiece; interpBranch; buildGrid | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Dunn 2223–2784; makePiece 2500; interpPiece 2506; interpBranch 2517; buildGrid 2588 | Duplicate potentials; no extrapolation; explicit gap and coverage |
+| CV-03 | WP4 | Dunn.fitPoint; fitAll; bValue; autoRange; linearityScore; contributions | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Dunn 2223–2784; fitPoint 2627; bValue 2639; fitAll 2653; linearityScore 2673; autoRange 2689; contributions 2721 | Known signed coefficients; distinct positive rates; residual not diffusion |
+| CV-04 | WP4 WP7 | Dunn.charges; autoLinear; trapz; sweepIntegrals | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Dunn 2223–2784; trapz 2713; charges 2734; autoLinear 2747; sweepIntegrals 2770 | Integration coverage; valid extrapolation; qtotal>=qouter; uncertainty |
+| CV-05 | WP4 WP7 | Kin.sweep; describe; findPeak; peakAt | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Kin 3407–3860; sweep 3452; describe 3466; findPeak 3494; peakAt 3517 | Gaussian/FWHM; gap rejection; individual peak limits |
+| CV-06 | WP7 | Kin.analyze; psiOf; k0Irrev; MODELS; MODEL_SETS | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — Kin 3407–3860; k0Irrev 3543; psiOf 3548; analyze 3554; exported models at 3858 | Known D and k0; regime assumptions; independent literature reference |
+| GCD-01 | WP6 | GCD.build; refineByCurrent; pick | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — GCD 3862–4020; build 3887; refineByCurrent 3915; pick 4010 | Rest, CC-CV, variable current and metadata cycles |
+| GCD-02 | WP6 | GCD.cycleMetrics; integ | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — GCD 3862–4020; integ 3932; cycleMetrics 3941 | Ideal capacitance; variable I,V integral 17/6 J; switching and ESR conventions |
+| CAT-02 | WP7 | EC.branch; tafel; atCurrent; atOverpotential; cdl | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — EC 4229–4419; branch 4255; atCurrent 4262; atOverpotential 4274; tafel 4280; cdl 4311 | Known slopes; explicit cycle/direction/range; multiple crossings |
+| CAT-03 | WP9 | EC.kWhPerKg; ErevT; ErevWater; feedMol; cell; drift | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — EC 4229–4419; drift 4329; cell 4343; exports 4417 | 2 V FE=1 gives 53.18 kWh/kg; FE bounds and gas reference conditions |
+| RFB-01 | WP9 | RFB.polarization; nernst; selfDischarge; cyclingRun | [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) — RFB 4022–4227; exports 4225 | SOC and mass balance; CE/VE/EE; real cell fixtures |
+| SIG-01 | WP9 | Piezo.lockin; mainFreq; fft; lsq | [piezoionic-analysis-simulation V3.html](original/piezoionic-analysis-simulation%20V3.html) — Piezo 4079–5427; lsq 4281; fft 4698; mainFreq 4727; lockin 4745 | Harmonic amplitudes, phase, THD; zero signal and irregular samples |
+| SIG-02 | WP9 | Piezo.alignShift; noiseOf; interp | [piezoionic-analysis-simulation V3.html](original/piezoionic-analysis-simulation%20V3.html) — Piezo 4079–5427; interp 4236; noiseOf 4274; alignShift 4819 | Known shift; repeated pulses; distinguish clock offset and physical delay |
+| SIG-03 | WP9 | Piezo.fitResponse; PzGlobal.filt; fitRecording | [piezoionic-analysis-simulation V3.html](original/piezoionic-analysis-simulation%20V3.html) — Piezo.fitResponse 4615; Piezo 4079–5427; PzGlobal 5440–5684; filt 5445 | Analytical convolution; monotonic time; AICc and missing event |
+| SIM-01 | WP9 | PzSim; PzFit; Piezo.fitPol; Piezo.simCV | [piezoionic-analysis-simulation V3.html](original/piezoionic-analysis-simulation%20V3.html) — PzSim 5714–6654; PzFit 8992–9342; Piezo.fitPol 5088; Piezo.simCV 5345 | Conservation; mesh/time refinement; identifiability |

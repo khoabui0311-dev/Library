@@ -1,13 +1,13 @@
-# Thuan PHAM — electrochemistry and piezoionic analysis reference
+# Thuan PHAM — original electrochemistry and piezoionic source
 
-Original project materials: electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html. Public reference publication was explicitly authorized by the project owner on 2026-12-14. Attribution is retained. No blanket open-source or commercial-use license is asserted.
+**Full original source archived, 2026-12-14.** The two files were uploaded directly by the project owner. Both Git blob hashes match the exact uploaded bytes. Attribution and embedded notices are retained. The owner previously authorized public publication; no blanket open-source or commercial license is asserted.
 
-## State: PARTIAL
-10 transcribed excerpts from indexed source passages are present. Full original HTML byte access was unavailable; these are not exact complete source archives. No complete instrument reader, equivalent circuit fitter, kinetics workflow, piezoionic or multiphysics solver is represented as available here. Do not execute arbitrary original HTML or import these excerpts into production. Resolve helper dependencies and independently validate each candidate. The original source has known limitations; the reference probes reproduce some intentionally.
+| Original | Bytes | SHA-256 |
+|---|---:|---|
+| [electrochemical-analysis V3.html](original/electrochemical-analysis%20V3.html) | 1757641 | `cf372570e21ceccd68b1be36cefabb149b0d307b451406a92bd4e10abdbcc3f3` |
+| [piezoionic-analysis-simulation V3.html](original/piezoionic-analysis-simulation%20V3.html) | 1782762 | `2810af5d508a1bbc2e55b53af9cd4ec1676a090d15b20541ee3b41a32364e225` |
 
-- [Source record](SOURCE.json)
-- [Tool catalogue](CATALOG.md)
-- [Reference behavior checks](../../tests/thuan_reference.test.cjs)
-- [Additional excerpt checks](../../tests/thuan_additional_reference.test.cjs)
+## Agent retrieval
+Read [CATALOG.md](CATALOG.md) for all 25 source groups, [MODULE_INDEX.json](MODULE_INDEX.json) for exact module ranges, and [SOURCE.json](SOURCE.json) for provenance. Use the original HTML as the authoritative source. Existing excerpts and their tests remain historical reference probes; do not treat them as byte-identical originals. ARCHIVED indicates source availability only; every group remains HOLD for production integration pending rights scope, dependency review and independent scientific validation. Do not copy entire apps or execute untrusted HTML as a library.
 
-Full-source intake requires the original two HTML files, source SHA-256, attribution, rights scope, dependency inventory and a new review commit. No experimental datasets or private measurement logs are published.
+Verify originals from this directory: `sha256sum -c SHA256SUMS`. Do not modify the archived files. Use separate adapters for KPA implementation.

@@ -5,11 +5,22 @@
     "electrochemical-analysis V3.html",
     "piezoionic-analysis-simulation V3.html"
   ],
-  "original_hashes": null,
-  "full_originals_archived": false,
+  "original_hashes": [
+    {
+      "name": "electrochemical-analysis V3.html",
+      "sha256": "cf372570e21ceccd68b1be36cefabb149b0d307b451406a92bd4e10abdbcc3f3",
+      "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d"
+    },
+    {
+      "name": "piezoionic-analysis-simulation V3.html",
+      "sha256": "2810af5d508a1bbc2e55b53af9cd4ec1676a090d15b20541ee3b41a32364e225",
+      "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469"
+    }
+  ],
+  "full_originals_archived": true,
   "publication_authorization": "Project owner confirmed permission for public publication in conversation, 2026-12-14.",
   "license": "No general open-source or commercial license asserted; production reuse requires scope of rights and validation.",
-  "extraction": "Transcribed code from indexed passages, not byte-verified originals; headers and isolated harness dependencies added.",
+  "extraction": "Originals preserved byte-for-byte. Legacy excerpts are historical transcriptions, not authoritative source. Prefer originals and module line ranges. Embedded third-party assets and notices are retained; no standalone font redistribution or new license is asserted.",
   "files": [
     {
       "path": "sources/thuan-electrochemistry/excerpts/conductivity.js",
@@ -98,5 +109,145 @@
       "parseRows skips cycle-named sheet (known behavior)",
       "ambiguous timestamp interpreted as month/day"
     ]
-  }
+  },
+  "originals": [
+    {
+      "name": "electrochemical-analysis V3.html",
+      "size_bytes": 1757641,
+      "sha256": "cf372570e21ceccd68b1be36cefabb149b0d307b451406a92bd4e10abdbcc3f3",
+      "git_blob_sha": "88a5c1f20a3cfe79ba3f3640f038caf3074d294d",
+      "lines": 13370,
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html"
+    },
+    {
+      "name": "piezoionic-analysis-simulation V3.html",
+      "size_bytes": 1782762,
+      "sha256": "2810af5d508a1bbc2e55b53af9cd4ec1676a090d15b20541ee3b41a32364e225",
+      "git_blob_sha": "21066270d3bd87b38d883bd10f1c91894f4f6469",
+      "lines": 11263,
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html"
+    }
+  ],
+  "modules": [
+    {
+      "symbol": "XLSXIO",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 1986,
+      "end_line": 2221
+    },
+    {
+      "symbol": "Dunn",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 2223,
+      "end_line": 2784
+    },
+    {
+      "symbol": "Instr",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 2793,
+      "end_line": 3170
+    },
+    {
+      "symbol": "Mpr",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 3182,
+      "end_line": 3405
+    },
+    {
+      "symbol": "Kin",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 3407,
+      "end_line": 3860
+    },
+    {
+      "symbol": "GCD",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 3862,
+      "end_line": 4020
+    },
+    {
+      "symbol": "RFB",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 4022,
+      "end_line": 4227
+    },
+    {
+      "symbol": "EC",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 4229,
+      "end_line": 4419
+    },
+    {
+      "symbol": "Memb",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 4426,
+      "end_line": 5270
+    },
+    {
+      "symbol": "Charts",
+      "path": "sources/thuan-electrochemistry/original/electrochemical-analysis V3.html",
+      "start_line": 5272,
+      "end_line": 5603
+    },
+    {
+      "symbol": "XLSXIO",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 1459,
+      "end_line": 1694
+    },
+    {
+      "symbol": "Dunn",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 1696,
+      "end_line": 2257
+    },
+    {
+      "symbol": "Instr",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 2266,
+      "end_line": 2643
+    },
+    {
+      "symbol": "Mpr",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 2655,
+      "end_line": 2878
+    },
+    {
+      "symbol": "Memb",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 2885,
+      "end_line": 3729
+    },
+    {
+      "symbol": "Charts",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 3731,
+      "end_line": 4062
+    },
+    {
+      "symbol": "Piezo",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 4079,
+      "end_line": 5427
+    },
+    {
+      "symbol": "PzGlobal",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 5440,
+      "end_line": 5684
+    },
+    {
+      "symbol": "PzSim",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 5714,
+      "end_line": 6654
+    },
+    {
+      "symbol": "PzFit",
+      "path": "sources/thuan-electrochemistry/original/piezoionic-analysis-simulation V3.html",
+      "start_line": 8992,
+      "end_line": 9342
+    }
+  ]
 }

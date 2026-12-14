@@ -18,7 +18,7 @@ A public, versioned collection of source references, extracted utilities, techni
 - 37 upstream source groups cataloged. Archive is a partial reference snapshot, not an installed application.
 - One experimental, dependency-free graph geometry component; 30 isolated JavaScript assertions passed in the authoring environment. Node test script supplied, not yet run under Node or browser.
 - No production-ready components yet. Scientific methods and complete GUI remain unvalidated.
-- Thuan PHAM reference excerpts published with project-owner authorization; see the partial source record. No full HTML originals or production license are asserted.
+- Both Thuan PHAM HTML originals archived with project-owner authorization and verified Git blob hashes. See the full source record; no production license is asserted.
 
 ## Layout
 
@@ -28,10 +28,14 @@ Upstream SciPlotStudio is by Lê Hoài Phong, under MIT. This repository is inde
 
 ## Tool retrieval
 
-`python tools/find_tool.py --id CV-03` or `python tools/find_tool.py --id IMP-04` searches the unified manifest. 37 SciPlot groups and 25 Thuan groups are catalogued; the latter are partial references, not 25 runnable modules.
+`python tools/find_tool.py --id CV-03` or `python tools/find_tool.py --id IMP-04` searches the unified manifest. 37 SciPlot groups and 25 Thuan groups are catalogued; the latter map to complete original HTML sources and are not 25 validated runnable modules.
 
 ## External tool research (2026-12-14)
 
 [External source catalog](research/EXTERNAL-CATALOG.md) · [Intake work packages and test scenarios](research/EXTERNAL-ROADMAP.md) · [Internal-source intake policy](research/INTERNAL-INTAKE.md).
 
 13 source groups across 8 public upstream repositories indexed at exact commits. New experimental curve-picking component: [GI-PICK-01](components/graph-interaction/PICKING.md). No external dependency is yet approved for production.
+
+## Full Thuan original archive
+
+Both original HTML files are now byte-verified and available in [sources/thuan-electrochemistry/original](sources/thuan-electrochemistry/original). Use [module index](sources/thuan-electrochemistry/MODULE_INDEX.json) and [catalogue](sources/thuan-electrochemistry/CATALOG.md). Source availability does not imply scientific release approval.
