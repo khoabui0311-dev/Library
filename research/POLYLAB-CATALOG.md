@@ -103,3 +103,10 @@
 ## Reuse policy
 
 Use pinned source links and independently reproduce expected values before adopting. Prefer a versioned upstream dependency for large libraries, not wholesale copying. Review transitive licenses, dependency closure and release compatibility. No benchmark or production approval is claimed.
+
+## Byte-verified local source archive
+
+- PL01: [PolyKin analytical solutions](../sources/polymer-reference/polykin/src/polykin/stepgrowth/solutions.py), [source record](../sources/polymer-reference/polykin/SOURCE.json), [MIT license](../sources/polymer-reference/polykin/LICENSE).
+- PL06: [write-file-atomic](../sources/polymer-reference/write-file-atomic/lib/index.js), [source record](../sources/polymer-reference/write-file-atomic/SOURCE.json), [ISC license](../sources/polymer-reference/write-file-atomic/LICENSE.md).
+
+Both source and license blob identities match upstream exactly. These are partial reference archives, not self-contained runnable packages. `python tools/get_tool.py --id PL01 --verify` verifies the original source blob locally. Dependency closure and scientific or filesystem validation remain pending.
