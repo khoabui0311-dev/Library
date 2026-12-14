@@ -62,6 +62,26 @@
       "path": "sciplot/sciplot.py",
       "local_path": "sources/phong-sciplot/original/sciplot/sciplot.py",
       "git_blob_sha": "04b864caee5f7515d1060f2ddc87a50bab8e5351"
+    },
+    {
+      "path": "sciplot/examples/eis_demo.csv",
+      "local_path": "sources/phong-sciplot/original/sciplot/examples/eis_demo.csv",
+      "git_blob_sha": "0c1d2f2048dd2167fb2a5b461105a551668418a6"
+    },
+    {
+      "path": "sciplot/examples/cv_scanrate_demo.csv",
+      "local_path": "sources/phong-sciplot/original/sciplot/examples/cv_scanrate_demo.csv",
+      "git_blob_sha": "1892f2cfefaeda836a1c23bc5edcbbb8446d1ca3"
+    },
+    {
+      "path": "sciplot/examples/lsv_oer_demo.csv",
+      "local_path": "sources/phong-sciplot/original/sciplot/examples/lsv_oer_demo.csv",
+      "git_blob_sha": "fa6132533980d1acc53316c98590ccb3c26203cf"
+    },
+    {
+      "path": "sciplot/examples/cdl_demo.csv",
+      "local_path": "sources/phong-sciplot/original/sciplot/examples/cdl_demo.csv",
+      "git_blob_sha": "aa047a94eb7df7e2d455864c5ee20eb4488aec79"
     }
   ]
 }
