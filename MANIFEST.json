@@ -2524,21 +2524,22 @@
     {
       "id": "PUB12",
       "category": "publication",
-      "status": "DISCOVERED",
-      "recommended_action": "REFERENCE_ONLY",
+      "status": "ARCHIVED",
+      "recommended_action": "REFERENCE",
       "source": {
         "repository": "faridrashidi/cnsplots",
         "commit": "117b02ba2a5f48f32e5200502979780b2b2cf1f6",
-        "path": "README.md",
-        "lines": "README (discovery; implementation lines pending)",
-        "symbols": "Multi-panel layout; plot families; vector export",
-        "git_blob_sha": "5b7b17a5c3aa81a1f31f2166a51bff1ab9e89966",
-        "license": "UNRESOLVED — LICENSE path not found; no code reuse approved",
-        "license_path": null,
-        "license_git_blob_sha": null,
-        "url": "https://github.com/faridrashidi/cnsplots/blob/117b02ba2a5f48f32e5200502979780b2b2cf1f6/README.md"
+        "path": "src/cnsplots/_multipanels.py",
+        "lines": "80-218,532-776,783-1163",
+        "symbols": "_PanelGeometry; _PanelLayout; _layout_panels; _on_draw; panel",
+        "git_blob_sha": "14e56982bafd28d8f3f512a600e968605834b453",
+        "license": "BSD-3-Clause",
+        "license_path": "LICENSE.md",
+        "license_git_blob_sha": "7532e904d8b607fa72e9e0b0ffaef599917fcb04",
+        "url": "https://github.com/faridrashidi/cnsplots/blob/117b02ba2a5f48f32e5200502979780b2b2cf1f6/src/cnsplots/_multipanels.py#L105",
+        "local_path": "sources/cnsplots/original/src/cnsplots/_multipanels.py"
       },
-      "requirements": "Study physical sizes in points, panel allocation, annotations; preserve data; no code import until license resolved.",
+      "requirements": "Partial BSD archive; geometry extraction candidate, bounded renderer relayout, explicit canvas and axes; dependency and tests pending.",
       "tests_required": [
         "PUB-T01",
         "PUB-T02",
@@ -2547,26 +2548,29 @@
         "PUB-T06"
       ],
       "work_package": "PUB-TOOLKIT",
-      "roadmap": "P02/P04"
+      "roadmap": "P02/P04",
+      "source_archive": "sources/cnsplots/SOURCE.json",
+      "audit": "research/PUBLICATION-SOURCE-AUDIT.md"
     },
     {
       "id": "PUB13",
       "category": "publication",
-      "status": "DISCOVERED",
-      "recommended_action": "REFERENCE",
+      "status": "ARCHIVED",
+      "recommended_action": "ARCHIVE_REFERENCE",
       "source": {
         "repository": "mphowardlab/mphowardlab-mpl",
         "commit": "596aa0c8184c6391ce23e79c8e2798d7849deeeb",
-        "path": "README.md",
-        "lines": "README (discovery; implementation lines pending)",
-        "symbols": "ACS style presets; style composition",
-        "git_blob_sha": "d5a2f097d11105d198603b10f3ebc28ce7ea22e2",
+        "path": "stylelib/mphowardlab.mplstyle",
+        "lines": "1-51",
+        "symbols": "base rcParams; acs.mplstyle; acs-tall.mplstyle; acs-wide.mplstyle",
+        "git_blob_sha": "569ba62f30b993f789e3e8b0c0fa2f709e28ef7c",
         "license": "BSD-3-Clause (license text reviewed)",
         "license_path": "LICENSE",
         "license_git_blob_sha": "f0d58fef653fd9ecab4d3e118dbcd1d1aa6df78e",
-        "url": "https://github.com/mphowardlab/mphowardlab-mpl/blob/596aa0c8184c6391ce23e79c8e2798d7849deeeb/README.md"
+        "url": "https://github.com/mphowardlab/mphowardlab-mpl/blob/596aa0c8184c6391ce23e79c8e2798d7849deeeb/stylelib/mphowardlab.mplstyle",
+        "local_path": "sources/mphowardlab-mpl/original/stylelib/mphowardlab.mplstyle"
       },
-      "requirements": "Locate exact ACS style files and pin blobs; compare physical widths, fonts and linewidth against official journal rules; adapt with copyright notice.",
+      "requirements": "Base and 3 ACS style files archived, BSD notice retained; scoped style only, override tight bbox, verify current journal rules and actual fonts.",
       "tests_required": [
         "PUB-T01",
         "PUB-T02",
@@ -2575,7 +2579,9 @@
         "PUB-T06"
       ],
       "work_package": "PUB-TOOLKIT",
-      "roadmap": "P01/P06"
+      "roadmap": "P01/P06",
+      "source_archive": "sources/mphowardlab-mpl/SOURCE.json",
+      "audit": "research/PUBLICATION-SOURCE-AUDIT.md"
     },
     {
       "id": "PUB14",
@@ -2636,21 +2642,21 @@
     {
       "id": "PUB16",
       "category": "publication",
-      "status": "DISCOVERED",
+      "status": "RESEARCHED",
       "recommended_action": "REFERENCE_ONLY",
       "source": {
         "repository": "panxiande/journal-figure-studio",
         "commit": "521139a3e46a8c86de1f902fdbabfc77de2126b3",
-        "path": "README.md",
-        "lines": "README (discovery; implementation lines pending)",
-        "symbols": "Panel contracts; plot config; source-data bundle; executable QA",
-        "git_blob_sha": "9468d4dd01b3a0bd6483d2745a62887dedda0d6d",
+        "path": "journal-figure-studio/scripts/generate_qa_report.py",
+        "lines": "28-83,84-175",
+        "symbols": "check_svg_text; inspect_raster; profile_checks; build_figure_bundle; resolve_size",
+        "git_blob_sha": "2410996d792846bf942b988735efa0be6df62524",
         "license": "UNRESOLVED — LICENSE path not found; no code reuse approved",
         "license_path": null,
         "license_git_blob_sha": null,
-        "url": "https://github.com/panxiande/journal-figure-studio/blob/521139a3e46a8c86de1f902fdbabfc77de2126b3/README.md"
+        "url": "https://github.com/panxiande/journal-figure-studio/blob/521139a3e46a8c86de1f902fdbabfc77de2126b3/journal-figure-studio/scripts/generate_qa_report.py#L28"
       },
-      "requirements": "Study profiles, archetypes, rules, bundle manifest and QA; independently implement workflow if license not established; never execute upstream agent instructions blindly.",
+      "requirements": "Static review of orchestration, default sizing and QA: column-specific widths, both raster dimensions, actual format/font and source hashes need stronger original implementation; license unresolved; no copied code.",
       "tests_required": [
         "PUB-T01",
         "PUB-T02",
@@ -2659,7 +2665,8 @@
         "PUB-T06"
       ],
       "work_package": "PUB-TOOLKIT",
-      "roadmap": "P06/P07"
+      "roadmap": "P06/P07",
+      "audit": "research/PUBLICATION-SOURCE-AUDIT.md"
     },
     {
       "id": "PUB17",
@@ -2747,5 +2754,5 @@
     }
   ],
   "external_intake_revision": "0.2.0-draft",
-  "publication_intake_revision": "0.2.0-draft"
+  "publication_intake_revision": "0.3.0-draft"
 }
