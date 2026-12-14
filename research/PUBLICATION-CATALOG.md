@@ -46,3 +46,6 @@ Eight additional public repositories, pinned README blobs. Repository/README and
 | PUB19 | [jiutongzhao/scientific-plotting-conventions](https://github.com/jiutongzhao/scientific-plotting-conventions/blob/804f3514277c02b014dd806699f9e150b8f56532/README.md) | paper.mplstyle; slides.mplstyle; physical layout conventions | [MIT](https://github.com/jiutongzhao/scientific-plotting-conventions/blob/804f3514277c02b014dd806699f9e150b8f56532/LICENSE) | Review style values, fixed canvas, editable text and publisher diagrams; distinguish recommended styling from binding rules. |
 
 Use [MANIFEST.json](../MANIFEST.json) for exact commits and README/license blob identities. Missing root LICENSE does not prove no license; inspect alternative paths, package metadata and asset-specific terms. Do not copy until resolved. No upstream dependency installed. Never treat a journal-named style as certified compliance.
+
+### P08 update
+[P08 source audit](PUBLICATION-SOURCE-AUDIT.md) supersedes discovery status for PUB12, PUB13 and PUB16. PUB12 BSD-3-Clause verified at LICENSE.md; PUB12/PUB13 ARCHIVED, PUB16 RESEARCHED/REFERENCE_ONLY. Other new sources unchanged. No production approval.
