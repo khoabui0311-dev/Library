@@ -2755,7 +2755,7 @@
     {
       "id": "PL01",
       "category": "polymer-science",
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "REFERENCE",
       "source": {
         "repository": "HugoMVale/polykin",
@@ -2767,7 +2767,9 @@
         "license": "MIT",
         "license_path": "LICENSE",
         "license_git_blob_sha": "330b1e368e53d8d95053264ce78a32f85a473c96",
-        "url": "https://github.com/HugoMVale/polykin/blob/1c23553a6e8723c73d1c6f800749087f6f71007c/src/polykin/stepgrowth/solutions.py"
+        "url": "https://github.com/HugoMVale/polykin/blob/1c23553a6e8723c73d1c6f800749087f6f71007c/src/polykin/stepgrowth/solutions.py",
+        "local_path": "sources/polymer-reference/polykin/src/polykin/stepgrowth/solutions.py",
+        "license_local_path": "sources/polymer-reference/polykin/LICENSE"
       },
       "requirements": "Independent pre-gel molar-mass oracle; normalize conversion basis and precursor/byproduct mass; respect model domains.",
       "tests_required": [
@@ -2777,7 +2779,9 @@
         "PL-WP6"
       ],
       "work_package": "PL-WP6",
-      "roadmap": "POLYLAB-INTAKE"
+      "roadmap": "POLYLAB-INTAKE",
+      "archive_record": "sources/polymer-reference/polykin/SOURCE.json",
+      "archive_scope": "Partial reference module; imports numpy and polykin.utils.typing. Use the installed pinned compatible package for execution. Not a complete Python package."
     },
     {
       "id": "PL02",
@@ -2890,7 +2894,7 @@
     {
       "id": "PL06",
       "category": "storage",
-      "status": "DISCOVERED",
+      "status": "ARCHIVED",
       "recommended_action": "DEPENDENCY_CANDIDATE",
       "source": {
         "repository": "npm/write-file-atomic",
@@ -2902,7 +2906,9 @@
         "license": "ISC-style",
         "license_path": "LICENSE.md",
         "license_git_blob_sha": "95e65a7706e0e9702fa110e3e59fcf001cda2daa",
-        "url": "https://github.com/npm/write-file-atomic/blob/23e111d95367e1d987c1b4d7823791eaaf6b21df/lib/index.js"
+        "url": "https://github.com/npm/write-file-atomic/blob/23e111d95367e1d987c1b4d7823791eaaf6b21df/lib/index.js",
+        "local_path": "sources/polymer-reference/write-file-atomic/lib/index.js",
+        "license_local_path": "sources/polymer-reference/write-file-atomic/LICENSE.md"
       },
       "requirements": "Reference for temp-write/fsync/rename/cleanup; atomic replacement alone is not exclusive creation, distributed locking or crash durability.",
       "tests_required": [
@@ -2912,7 +2918,9 @@
         "PL-WP5"
       ],
       "work_package": "PL-WP5",
-      "roadmap": "POLYLAB-INTAKE"
+      "roadmap": "POLYLAB-INTAKE",
+      "archive_record": "sources/polymer-reference/write-file-atomic/SOURCE.json",
+      "archive_scope": "Partial reference module; imports Node built-ins and signal-exit. Not a full npm package; atomic replacement is not a full database transaction or exclusive create."
     },
     {
       "id": "PL07",
