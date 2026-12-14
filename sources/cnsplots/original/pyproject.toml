@@ -1,0 +1,189 @@
+[project]
+name = "cnsplots"
+version = "0.8.0"
+description = "A comprehensive plotting library for bioinformatics and data visualization"
+readme = "README.md"
+requires-python = ">=3.10,<4.0"
+license = "BSD-3-Clause"
+keywords = ["bioinformatics", "plotting", "visualization"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = [
+  "adjustText",
+  "anndata",
+  "biopython",
+  "comprisk>=0.7,<0.9",
+  "gseapy",
+  "lifelines>=0.30",
+  "lxml",
+  "matplotlib>=3.10",
+  "matplotlib-venn",
+  "natsort",
+  "num2tex",
+  "numpy",
+  "palettable",
+  "pandas",
+  "patsy",
+  "pycomplexheatmap>=1.8.4,<1.9",
+  "scanpy",
+  "scikit-learn",
+  "scipy",
+  "seaborn>=0.13.2",
+  "statannotations>=0.7.2,<0.8",
+  "statsmodels",
+  "upsetplot",
+]
+
+[project.urls]
+Documentation = "https://cnsplots.farid.one"
+Homepage = "https://github.com/faridrashidi/cnsplots"
+Issues = "https://github.com/faridrashidi/cnsplots/issues"
+Repository = "https://github.com/faridrashidi/cnsplots"
+
+[project.scripts]
+cnsplots = "cnsplots._cli:main"
+
+[project.optional-dependencies]
+dev = ["cnsplots[test,docs,lint,notebook,release]"]
+test = [
+  "fastcluster",
+  "pytest",
+  "pytest-cov",
+  "pytest-mpl>=0.19,<0.20",
+  # The documentation extension tests import Sphinx-Gallery and docutils.
+  "sphinx<9; python_version < '3.11'",
+  "sphinx>=9,<9.1; python_version >= '3.11'",
+  "sphinx-gallery",
+]
+docs = [
+  "fastcluster",
+  "glasbey",
+  "furo",
+  "myst-parser",
+  "sphinx<9; python_version < '3.11'",
+  "sphinx>=9,<9.1; python_version >= '3.11'",
+  "sphinx-autodoc-typehints",
+  "sphinx-copybutton",
+  "sphinx-design",
+  "sphinx-gallery",
+  "sphinx-multiversion",
+  "sphinx-sitemap",
+]
+lint = ["cnsplots[test]", "pre-commit", "ty"]
+notebook = ["ipykernel"]
+release = ["bump-my-version"]
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[tool.bumpversion]
+current_version = "0.8.0"
+commit = true
+message = "🔖 Release {new_version}"
+tag = true
+parse = '(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)'
+serialize = ["{major}.{minor}.{patch}"]
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "src/cnsplots/__init__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "uv.lock"
+regex = true
+search = '(?ms)(\[\[package\]\]\nname = "cnsplots"\nversion = )"{current_version}"'
+replace = '\1"{new_version}"'
+
+[tool.codespell]
+skip = ".git,.venv,*.lock"
+ignore-words-list = "thur,whis,fpr,socio-economic"
+
+[tool.coverage.run]
+source = ["cnsplots"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 100
+
+[tool.pytest.ini_options]
+addopts = "--cov=cnsplots --cov-report=term-missing --cov-fail-under=100"
+filterwarnings = [
+  "error",
+  "ignore:Could not find the number of physical cores.*:UserWarning:joblib[.]externals[.]loky[.]backend[.]context",
+  "ignore:Conversion of an array with ndim > 0 to a scalar is deprecated, and will error in future[.] Ensure you extract a single element from your array before performing this operation[.] [(]Deprecated NumPy 1[.]25[.][)]:DeprecationWarning:lifelines[.]plotting",
+  "ignore:vert.*bool will be deprecated in a future version[.] Use orientation.*instead[.]:PendingDeprecationWarning:seaborn[.]categorical",
+  "ignore:vert.*bool was deprecated in Matplotlib 3[.]11 and will be removed in 3[.]13[.] Use orientation.*instead[.]:matplotlib.MatplotlibDeprecationWarning:seaborn[.]categorical",
+  "ignore:Downcasting object dtype arrays on .* is deprecated and will change in a future version[.].*:FutureWarning:upsetplot[.]data",
+  "ignore:A value is trying to be set on a copy of a DataFrame or Series through chained assignment using an inplace method[.]:FutureWarning:upsetplot[.]plotting",
+  "ignore:The default of observed=False is deprecated and will be changed to True in a future version of pandas[.].*:FutureWarning:PyComplexHeatmap[.]clustermap",
+  "ignore:DataFrameGroupBy[.]apply operated on the grouping columns[.].*:FutureWarning:PyComplexHeatmap[.]clustermap",
+  "ignore:The provided callable .* is currently using DataFrameGroupBy[.]mean[.].*:FutureWarning:PyComplexHeatmap[.]dotHeatmap",
+  "ignore:DataFrame[.]applymap has been deprecated[.] Use DataFrame[.]map instead[.]:FutureWarning:PyComplexHeatmap[.]dotHeatmap",
+  "ignore:The previous implementation of stack is deprecated and will be removed in a future version of pandas[.].*:FutureWarning:PyComplexHeatmap[.]dotHeatmap",
+  "ignore:The set_bad function will be deprecated in a future version[.] Use cmap[.]with_extremes[(]bad=[.]{3}[)] or Colormap[(]bad=[.]{3}[)] instead[.]:PendingDeprecationWarning:PyComplexHeatmap[.]utils",
+  "ignore:This figure was using a layout engine that is incompatible with subplots_adjust and/or tight_layout; not calling subplots_adjust[.]:UserWarning:PyComplexHeatmap[.]utils",
+]
+mpl-default-style = "default"
+mpl-deterministic = true
+mpl-generate-summary = "html"
+mpl-hash-library = "tests/mpl310_ft261.json"
+mpl-results-path = "mpl-results"
+mpl-use-full-test-name = true
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.rstcheck]
+report_level = "info"
+ignore_messages = '( No directive entry for.*|Hyperlink target.*|Unknown target name:.*|No (directive|role) entry for "(auto)?(class|method|property|function|func|mod|module)" in module "docutils\.parsers\.rst\.languages\.en"\.)'
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["cnsplots"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+cnsplots = [
+  "py.typed",
+  "_agent_skill/cnsplots/*.md",
+  "_agent_skill/cnsplots/agents/*.yaml",
+  "_agent_skill/cnsplots/references/*.md",
+]
+"cnsplots.datasets" = ["_data/*.csv", "_data/showcase/*.webp"]
+
+[tool.ty.src]
+exclude = ["examples/", "docs/"]
+
+[tool.ty.rules]
+unresolved-import = "error"
+unresolved-attribute = "error"
+possibly-missing-attribute = "error"
