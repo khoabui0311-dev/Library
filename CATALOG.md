@@ -59,3 +59,7 @@ See [EXTERNAL-CATALOG.md](research/EXTERNAL-CATALOG.md) for 13 additional refere
 ## Extracted tool layer (v0.4 draft)
 
 [26 Thuan tool groups mapped to 14 ESM modules](sources/thuan-electrochemistry/modules/INDEX.json), including PLOT-TH-01 (Charts). [KPA-NUMERIC-01](components/electrochemistry/README.md) and [KPA-OVERLAY-01](components/plotting/README.md) are independently written, tested candidates. [Agent retrieval](docs/AGENT_TOOL_WORKFLOW.md) supports WP and tool ID with hash verification and reference dependency bundling.
+
+## Polymer formulation registry
+
+[PL01–PL12: PolyLab research intake](research/POLYLAB-CATALOG.md). Use `python tools/get_tool.py --id PL01` or `--wp PL-WP6`; PL-WP is namespaced separately from the other project work packages.
