@@ -1,0 +1,39 @@
+{
+  "id": "ANA-PEAK-WORKSPACE-01",
+  "date": "2026-12-15",
+  "base": "3e088c6a6c3be501994d5bcde6629d38cc614d41",
+  "reuses": [
+    "ANA-PEAK-AREA-01",
+    "ANA-WORKSPACE-01",
+    "ANA-RESULT-GRAPH-01",
+    "ANA-PROJECT-STORE-01",
+    "GI-RENDER-01"
+  ],
+  "blobs": {
+    "components/workbook/result_graph.py": "afe04142b6eecba698c1a360ad47a89c9e84b230",
+    "components/workbook/analysis_workspace.py": "801fb0a085a4e7af3b244e44d1e20b2d86d617e0",
+    "components/workbook/project_store.py": "08ed70ec11499f9a2846835223bdcda65228e041",
+    "examples/workspace_app.py": "aa247cfde3e5d0e134762074187e3b7f526a708c",
+    "tests/test_peak_workspace.py": "9ed92a41c8cb3016a9a50047142f5e2735fa7021"
+  },
+  "evidence": {
+    "command": "python -m pytest -q tests/test_peak_workspace.py tests/test_analysis_workspace.py tests/test_project_store.py tests/test_workspace_app.py",
+    "passed": 42,
+    "new_tests": 9,
+    "regression_tests": 33,
+    "seconds": 20.82,
+    "environment": "Linux Python 3.13.5, local source subset, actual Matplotlib/SciPy and loopback HTTPServer",
+    "remote_changed_blobs_match": true,
+    "scope": "Known-answer peak and area, derived view rendering and point lineage, mixed OLS/peak project restore with both analysis functions blocked, invalid lineage and real HTTP endpoint.",
+    "browser": "NOT_RUN",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "New /peak-area API, no browser method-selection dialog or annotation/area shading UI yet.",
+    "Frozen results use checksum/lineage checks, not independent numerical recomputation or proof against deliberate coordinated tampering.",
+    "Only complete contiguous strictly monotonic reviewed runs as required by existing peak_area.py; no branch guessing, smoothing, unit conversion or instrument-specific inference.",
+    "New checkpoints with peak/area runs require this or newer method-aware reader; old OLS-only readers reject them. No raw file archive or persistent undo.",
+    "No external source intake or new dependencies. Full repository regression and independent review remain open."
+  ]
+}
