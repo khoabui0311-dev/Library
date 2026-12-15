@@ -31,8 +31,10 @@ Statuses: READY = eligible for owner stream upon claim; BLOCKED = dependency or 
 | ID | Owner | Status | Deliverable / exit gate | Depends |
 |---|---|---|---|---|
 | LIB-M0 | PM | DONE (documented baseline) | Snapshot, cross-roadmap reconciliation, ownership, work protocol | — |
-| LIB-C01 | CORE | READY | Existing reviewed-range browser Peak/Area UI: explicit mode, polarity, baseline endpoints/interior anchors, candidate selection, warnings, frozen result graphs and save/restore; regression proves styling never re-runs analysis; use ANA-PEAK-AREA-01 and ANA-PEAK-WORKSPACE-01; no new numerical engine | M0 |
-| LIB-S01 | SCI | READY | Read-only generic analysis contract gap audit + independent known-answer scientific validation of peak/area and existing mixed-run schema; add isolated scientific tests if necessary (new unique tests file only); signed increasing-X vs acquisition vs polarity area, CV conversion limits, stale receipt, uncertainty limitations; handover gaps to CORE, no duplicate solver/registry/UI | M0 |
+| LIB-C01 | CORE | TESTED-CANDIDATE / REVIEW | Existing reviewed-range browser Peak/Area UI: explicit mode, polarity, baseline endpoints/interior anchors, candidate selection, warnings, frozen result graphs and save/restore; regression proves styling never re-runs analysis; use ANA-PEAK-AREA-01 and ANA-PEAK-WORKSPACE-01; no new numerical engine | M0 |
+| LIB-S01 | SCI | IN PROGRESS | Read-only generic analysis contract gap audit + independent known-answer scientific validation of peak/area and existing mixed-run schema; add isolated scientific tests if necessary (new unique tests file only); signed increasing-X vs acquisition vs polarity area, CV conversion limits, stale receipt, uncertainty limitations; handover gaps to CORE, no duplicate solver/registry/UI | M0 |
+| LIB-C01-Q | CORE | READY | Evidence-only qualification of PR #3 exact candidate; omitted regression tests, native browser HTTP if available, report blockers or defects; no code changes | C01 candidate; [#1](https://github.com/khoabui0311-dev/Library/issues/1) |
+| LIB-C02-PREP | CORE | READY (read-only after C01-Q report) | Reuse inventory, gap/contract map, ordered minimal Figure Studio integration plan and acceptance tests; no implementation | C01-Q report; [#4](https://github.com/khoabui0311-dev/Library/issues/4) |
 | LIB-C02 | CORE | BLOCKED | Interactive Figure Studio P0: same graph renderer/hitbox editor across contexts, panel routing, direct edit and export from frozen graph; browser evidence, reuse GI/PUB candidates and existing source set | C01 + S01 handover; PM READY |
 | LIB-S02 | SCI | BLOCKED | EIS/conductivity method contracts, units and independent oracles; inspect archived TH-REF-V3 and KPA-NUMERIC-01 first; HOLD remains until validation/rights | S01; PM READY |
 | LIB-S03 | SCI | BLOCKED | CV/Dunn: branch/cycle scope, scan-rate units, independent oracles, no conflation of I–E area with charge | S02; PM READY |
@@ -42,6 +44,10 @@ Statuses: READY = eligible for owner stream upon claim; BLOCKED = dependency or 
 | LIB-T01 | PM | BLOCKED | Owner-approved versioned transfer/release; pinned component IDs, consumer acceptance and separate authorization | Q01 |
 
 Independent workstreams may run C01 and S01 in parallel. C01 does not alter numerical methods; S01 does not alter shared UI, store, registry, manifest or existing implementation. Any necessary cross-boundary change is a handover, not unilateral edit. No agent may promote a BLOCKED task to READY on its own.
+
+## PM checkpoint — 2026-12-15 12:30 UTC
+
+PR #3 at ad7ca8dafe366f89d5e6571f35db19b6d9fde723 is clean/mergeable, six scoped files. CORE reports 7 browser + 63 regression tests passing on reconstructed subset; GitHub has zero check runs/status contexts. No independent execution by PM, no merge. CORE next C01-Q then C02-PREP (read-only). SCI S01 claim recorded; finish audit and read-only review of PR #3 scientific contract, no scope expansion in write paths. C02/S02 implementation remains BLOCKED until PM reviews evidence. Readiness in this table and PM issue comments supersedes initial issue body status and original AGENTS launch assignment; historical claims/evidence remain intact.
 
 ## Working protocol (mandatory)
 
