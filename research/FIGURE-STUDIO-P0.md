@@ -65,3 +65,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### Phase 3 / WP3.7 — explicit checkpoint backend
 [GI-WORKSPACE-STORE-01](../components/graph-interaction/WORKSPACE-STORE.md): explicit local versioned JSON checkpoints with data and presentation, validation by actual renderer, atomic replacement and generation conflict checks. 22 tests passed (10 new, 12 app regressions). Restore has fresh view IDs and empty history. Save/Restore UI, dirty state, backup/migration and workbook provenance remain open; no production approval.
+
+### Phase 3 / WP3.7 — lineage-aware scientific checkpoint
+[ANA-PROJECT-STORE-01](../components/workbook/PROJECT-STORE.md) stores graph documents, workbook snapshots/import fingerprints, frozen OLS runs and result-view ownership. 22 focused tests passed (13 new, 9 AnalysisWorkspace regression), using actual CSV import/OLS/Matplotlib and exact pinned dependencies. No refit on restore; raw files still require external archive. New backend on main; integration/checkpoint-ui remains isolated graph-only candidate. Next port its UI and status logic onto current AnalysisWorkspace with ProjectStore; test restart and point lineage through HTTP/browser. No production approval.
