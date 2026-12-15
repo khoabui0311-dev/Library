@@ -68,3 +68,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [PUB-BUNDLE-01](components/publication/BUNDLE.md): experimental figure contract and integrity bundle, 11 passing local tests, source/outputs SHA-256, SVG rerender through PUB-CORE-01. Not production ready.
 
 [GI-RENDER-01](components/graph-interaction/RENDER-BRIDGE.md): experimental same-draw Matplotlib PNG and hitbox bridge, seven tests passed; [interactive source audit](research/FIGURE-STUDIO-SOURCE-AUDIT.md). Browser integration still open.
+
+[GI-DOM-01](components/graph-interaction/DOM-OVERLAY.md): actual Chromium-tested interactive overlay for GI-RENDER-01 (7 tests), direct legend drag and double-click dispatch. Standalone DOM harness only; existing HTTP demo integration still open.
