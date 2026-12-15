@@ -80,3 +80,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 ## Shared interactive graph contract
 
 [All KPA graph contexts](docs/SHARED_GRAPH_CONTRACT.md): ordinary plotting, analysis and publication share the renderer/editor. GI-RANGE-01 adds explicit zoom vs read-only analysis-range proposals to the canonical Figure Studio demo. 3 Node + 28 Python/HTTP/Chromium tests passed locally; no scientific fit or downstream integration claimed.
+
+[GI-FORMAT-01](components/graph-interaction/FORMAT-TRANSFER.md): tested style-only Copy/Paste Format backend, explicit series mapping and atomic undo/redo (19 focused tests); UI and persistent templates not yet implemented.
