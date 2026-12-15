@@ -1942,6 +1942,30 @@
       "test": "tests/test_figure_bundle.py",
       "source": "components/publication/BUNDLE-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "GI-RENDER-01",
+      "path": "components/graph-interaction/render_bridge.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP09",
+        "SP10",
+        "SP11",
+        "SP21"
+      ],
+      "scope": "Same-draw PNG plus explicit stable hitboxes and independent axes metadata; no browser integration",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Pillow 12.3.0",
+        "tests_passed": 7,
+        "command": "PYTHONPATH=components/graph-interaction python -m unittest discover -s tests -p test_render_bridge.py -v",
+        "remote_blob_match": true,
+        "browser": "NOT_RUN",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_render_bridge.py",
+      "source": "components/graph-interaction/RENDER-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
