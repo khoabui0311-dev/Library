@@ -31,12 +31,12 @@ Statuses: READY = eligible for owner stream upon claim; BLOCKED = dependency or 
 | ID | Owner | Status | Deliverable / exit gate | Depends |
 |---|---|---|---|---|
 | LIB-M0 | PM | DONE (documented baseline) | Snapshot, cross-roadmap reconciliation, ownership, work protocol | — |
-| LIB-C01 | CORE | TESTED-CANDIDATE / REVIEW | Existing reviewed-range browser Peak/Area UI: explicit mode, polarity, baseline endpoints/interior anchors, candidate selection, warnings, frozen result graphs and save/restore; regression proves styling never re-runs analysis; use ANA-PEAK-AREA-01 and ANA-PEAK-WORKSPACE-01; no new numerical engine | M0 |
-| LIB-S01 | SCI | IN PROGRESS | Read-only generic analysis contract gap audit + independent known-answer scientific validation of peak/area and existing mixed-run schema; add isolated scientific tests if necessary (new unique tests file only); signed increasing-X vs acquisition vs polarity area, CV conversion limits, stale receipt, uncertainty limitations; handover gaps to CORE, no duplicate solver/registry/UI | M0 |
+| LIB-C01 | CORE | CHANGES REQUIRED (PR #3) | Existing reviewed-range browser Peak/Area UI: explicit mode, polarity, baseline endpoints/interior anchors, candidate selection, warnings, frozen result graphs and save/restore; regression proves styling never re-runs analysis; use ANA-PEAK-AREA-01 and ANA-PEAK-WORKSPACE-01; no new numerical engine | M0 |
+| LIB-S01 | SCI | EVIDENCE SUBMITTED / CHANGES REQUIRED | Read-only generic analysis contract gap audit + independent known-answer scientific validation of peak/area and existing mixed-run schema; add isolated scientific tests if necessary (new unique tests file only); signed increasing-X vs acquisition vs polarity area, CV conversion limits, stale receipt, uncertainty limitations; handover gaps to CORE, no duplicate solver/registry/UI | M0 |
 | LIB-C01-Q | CORE | INCOMPLETE (environment) | Evidence-only qualification of PR #3 exact candidate; omitted regression tests, native browser HTTP if available, report blockers or defects; no code changes | C01 candidate; [#1](https://github.com/khoabui0311-dev/Library/issues/1) |
 | LIB-C02-PREP | CORE | DONE (plan accepted, step 1 scoped) | Reuse inventory, gap/contract map, ordered minimal Figure Studio integration plan and acceptance tests; no implementation | C01-Q report; [#4](https://github.com/khoabui0311-dev/Library/issues/4) |
 | LIB-C02 | CORE | PARTIAL AUTHORIZATION (A only) | Interactive Figure Studio P0; same renderer/editor, frozen export and panel routing | A candidate permitted independently; integration requires C01/S01 acceptance |
-| LIB-C02-A | CORE | READY (isolated candidate) | Shared single-graph Artist Builder and frozen PNG/SVG export; [#5](https://github.com/khoabui0311-dev/Library/issues/5) defines exclusive write scope and tests | PREP; no C01/S01 waiver for merge |
+| LIB-C02-A | CORE | TESTED-CANDIDATE / REVIEW (PR #7) | Shared single-graph Artist Builder and frozen PNG/SVG export; [#5](https://github.com/khoabui0311-dev/Library/issues/5) defines exclusive write scope and tests | PREP; no C01/S01 waiver for merge |
 | LIB-C02-B | CORE | BLOCKED | Composed figure schema, stable panel identity and compatibility | A review + C01/S01 handover + PM approval |
 | LIB-C02-C | CORE | BLOCKED | Panel-scoped interaction, browser workspace and export integration | B acceptance + PM approval |
 | LIB-S02 | SCI | BLOCKED | EIS/conductivity method contracts, units and independent oracles; inspect archived TH-REF-V3 and KPA-NUMERIC-01 first; HOLD remains until validation/rights | S01; PM READY |
@@ -59,6 +59,21 @@ C01-Q is INCOMPLETE: exact checkout unavailable (GitHub DNS failure), native Chr
 ## Scheduled execution — owner authorization 2026-12-15
 
 Three active ChatGPT schedules: CORE Worker, SCI Worker, PM Reviewer; every three hours, nominal starts 18:00, 19:00, 20:00 Europe/Paris on Dec 15 (flexible timing). Manual implementation sessions hand over existing claims to their corresponding scheduled role; do not run concurrently. CORE resumes C02-A #5; SCI resumes S01 #2; PM reviews exact candidates, coordinates readiness and integration only under existing gates. First scheduled run must verify actual GitHub access and execution availability. No bypass of C01-Q or S01 gates, no additional source, scope, consumer work or release. See AGENTS.md. Scheduling is not proof of actual successful execution.
+
+## PM rolling backlog — 2026-12-15 (latest authorization)
+
+Owner requests pre-authorized ordered work rather than waiting after every PR. The following narrow tasks refine existing roadmap scope; they do not waive scientific, native browser, exact-checkout, integration or license gates. This section supersedes earlier task assignments/statuses where inconsistent. Scheduled roles run hourly (nominal CORE :00, SCI :20, PM :40 Europe/Paris). Manual sessions remain handed over.
+
+| Order | Task | Owner | Status | Exit / dependency |
+|---|---|---|---|---|
+| C1 | [LIB-C01-R1 #9](https://github.com/khoabui0311-dev/Library/issues/9) | CORE | READY | Frozen result semantic integrity, exclusive result_graph.py + new tests/evidence; independently review before integration |
+| C2 | [LIB-C01-R2 #10](https://github.com/khoabui0311-dev/Library/issues/10) | CORE | READY conditional | After R1 submission or documented independent blocker; warning/area labels on separate branch from PR #3, no solver changes |
+| S1 | [LIB-S01-R #11](https://github.com/khoabui0311-dev/Library/issues/11) | SCI | READY | Independent read-only scientific/provenance review of PR #7 |
+| S2 | [LIB-S02-PREP #12](https://github.com/khoabui0311-dev/Library/issues/12) | SCI | READY conditional | After S1 report or documented environment blocker; read-only EIS/conductivity contracts and independent known-answer plan, no implementation |
+| S-review | R1/R2 independent review | SCI | READY conditional | Once candidate submitted, review exact head before further planning; no own-code review, no edits, record on PR |
+| P1 | PM evidence review and coordination | PM | READY | Process #6 evidence, #7 and correction PRs; review #8 docs-only toolkit separately; confirm ownership and external qualification path; no merges on missing gates |
+
+Each role chooses the highest eligible task, claims one bounded task per run, checks branch/PR ownership and actual concurrent activity. Submission or a documented blocker allows another independent item on a subsequent run; it does not mark the previous item accepted. If no eligible independent work remains, skip and avoid repeated notifications. No task outside this queue or original roadmap, no implementation of C02-B/C or S02/S03/S04 until existing gates and PM authorization. The current #6 candidate contains evidence-only tests with four reproduced failures (25 pass, 4 strict xfail; --runxfail reproduces failure); #3 requires warning corrections. #7 reports 24 new/41 combined and 15 parity checks from reconstructed subset, not independent acceptance. PR #8 remains docs-only pending review. Exact checkout/native HTTP limitations remain; no new tests claimed by this coordination update. No releases or downstream changes.
 
 ## Working protocol (mandatory)
 
