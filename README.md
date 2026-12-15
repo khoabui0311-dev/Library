@@ -88,3 +88,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 ## Workbook to shared graph
 
 [WB-SNAPSHOT-01 / WB-GRAPH-01](components/workbook/README.md): explicit numeric workbook snapshot, measured series binding, bidirectional row resolution and analysis selection receipt. 13 local tests passed using the existing Matplotlib renderer. No new workbook UI or solver yet.
+
+[GI-WORKSPACE-01](components/graph-interaction/WORKSPACE.md): Phase 3 serialized multi-graph backend, independent histories, view identity, pinned style templates and analysis-range preview; 10 focused actual-renderer tests. No browser workspace or durable graph persistence yet.
