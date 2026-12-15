@@ -32,3 +32,6 @@ Static review findings: upstream pxToData uses primary yscale even for y2 limits
 Do not treat screenshot illustration or JS-only assertions as evidence of actual browser integration. Deliver an executable vertical slice first, not another broad specification or duplicate plotting engine. Defer additional journal profiles/graphical abstracts until GI-P0-01 through GI-P0-05 have evidence. No new UI framework chosen by owner; use minimal framework-neutral prototype where possible and reuse existing application adapter later. No downstream modifications, automation, production release or private data publishing authorized.
 
 Current status: priority/specification saved; existing geometry and picking modules are EXTRACTED with isolated assertions, no actual DOM bridge or browser integration demonstrated. GI-P0-01 next.
+
+### GI-P0-01 progress
+[GI-RENDER-01](../components/graph-interaction/RENDER-BRIDGE.md): narrow same-draw Agg bridge, seven local tests passed; code/test blobs verified. [Deep source audit](FIGURE-STUDIO-SOURCE-AUDIT.md) covers render scheduling, undo/redo, editing and style transfer. GI-P0-01 partial tested; GI-P0-02 browser overlay next, no actual browser tests yet.
