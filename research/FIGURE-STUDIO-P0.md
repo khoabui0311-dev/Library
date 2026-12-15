@@ -74,3 +74,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### Phase 3 / WP3.8 preparation — direct agent retrieval
 [Recipe index](../recipes/README.md) and tools/get_component.py address the adapted-component ID retrieval gap. Nine resolver tests passed on temporary Git repositories; three explicit workflow recipes indexed against the current manifest. Full recipe checkout test, Workbook import/fitting UI, all-repo regression and independent review remain open. No phase-completion or production claim.
+
+### Phase 3 / WP3.8 — explicit secondary Y import
+[ANA-DUAL-IMPORT-01](../examples/DUAL-IMPORT.md) extends existing Workbook UI with optional explicit Y2 mapping, shared X and independent quantities/units. 27 tests passed (5 actual Chromium import-panel tests + 22 existing analysis/store regressions); secondary-series OLS and checkpoint without refit verified. No full app UI regression, independent review or production approval. Owner scope frozen to sources already researched on 14–15 December; no new framework or source intake without approval. Finish qualification and reuse existing advanced-analysis/publication components.
