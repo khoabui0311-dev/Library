@@ -98,3 +98,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 ## Analysis result graph adapter
 
 [ANA-RESULT-GRAPH-01](components/workbook/RESULT-GRAPH.md) — frozen fit/residual graph documents, actual shared Matplotlib rendering, role-aware row mapping and selection integrity; 7 new + 25 regression tests passed locally. Browser integration remains open.
+
+[GI-WORKSPACE-VIEWS-01](components/graph-interaction/WORKSPACE-VIEWS.md): Phase 3 browser view coordinator, shared scheduler and guarded image decode; 14 focused tests including real two-graph Chromium integration. Standalone multi-graph application still open.
