@@ -104,3 +104,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [GI-WORKSPACE-APP-01](examples/WORKSPACE-APP.md): experimental local four-graph app, explicit Copy/Paste Format and versioned templates, independent history, zoom and read-only analysis ranges. 12 focused tests passed; actual Chromium UI via Python callback and HTTP tested separately. Native browser HTTP loading and durable graph persistence remain open.
 
 [GI-WORKSPACE-STORE-01](components/graph-interaction/WORKSPACE-STORE.md): versioned local graph checkpoints, renderer validation and atomic replacement; 22 focused tests including app regression. Explicit backend API, no save/restore UI yet.
+
+[ANA-PROJECT-STORE-01](components/workbook/PROJECT-STORE.md): scientific project checkpoints with workbook and frozen result lineage; 22 focused tests including actual OLS/renderer roundtrip. Raw files external; UI merge pending.
