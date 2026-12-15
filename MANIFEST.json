@@ -1966,6 +1966,33 @@
       "test": "tests/test_render_bridge.py",
       "source": "components/graph-interaction/RENDER-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "GI-DOC-DEMO-01",
+      "path": "components/graph-interaction/figure_document.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP09",
+        "SP10",
+        "SP11",
+        "SP15",
+        "SP16",
+        "SP17",
+        "SP21"
+      ],
+      "scope": "One-panel graph document adapter + local synthetic DMA example; reuses GI-RENDER-01, GI-GEOMETRY-01, GI-PICK-01. Label/title/legend edit transactions; point identity; no scientific processing.",
+      "evidence": {
+        "environment": "Python 3.13.5, Matplotlib 3.10.8 Agg, pytest 9.0.2",
+        "tests_passed": 9,
+        "renderer_tests": 7,
+        "http_api_tests": 2,
+        "browser": "BLOCKED (ERR_BLOCKED_BY_ADMINISTRATOR on localhost); not passed",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_renderer_bridge.py; tests/test_demo_api.py",
+      "source": "components/graph-interaction/DOC-DEMO-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
