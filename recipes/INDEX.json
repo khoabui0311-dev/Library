@@ -31,7 +31,8 @@
         "ANA-WORKBOOK-UI-01",
         "ANA-DUAL-IMPORT-01",
         "ANA-PEAK-AREA-01",
-        "ANA-PEAK-WORKSPACE-01"
+        "ANA-PEAK-WORKSPACE-01",
+        "ANA-PEAK-UI-01"
       ],
       "assets": [
         "AGENTS.md",
@@ -47,7 +48,8 @@
         "examples/figure_demo.html",
         "examples/DUAL-IMPORT.md",
         "tests/test_analysis_ui_browser.py",
-        "components/workbook/PEAK-WORKSPACE.md"
+        "components/workbook/PEAK-WORKSPACE.md",
+        "examples/PEAK-UI.md"
       ],
       "runtime": [
         "Python 3.13 (historically tested)",
@@ -65,13 +67,14 @@
         "python -m pytest -q tests/test_checkpoint_app.py tests/test_project_store.py tests/test_analysis_workspace.py tests/test_workspace_app.py tests/test_workspace_app_browser.py tests/test_workspace_store.py",
         "node --check examples/workspace-app.mjs",
         "python -m pytest -q tests/test_dual_axis_import.py tests/test_analysis_workspace.py tests/test_project_store.py",
-        "python -m pytest -q tests/test_peak_workspace.py tests/test_analysis_workspace.py tests/test_project_store.py tests/test_workspace_app.py"
+        "python -m pytest -q tests/test_peak_workspace.py tests/test_analysis_workspace.py tests/test_project_store.py tests/test_workspace_app.py",
+        "python -m pytest -q tests/test_peak_ui_browser.py tests/test_peak_workspace.py tests/test_analysis_workspace.py tests/test_project_store.py tests/test_workspace_app_browser.py tests/test_dual_axis_import.py"
       ],
       "limits": [
         "No native HTTP browser navigation qualification, raw archive or persistent undo.",
         "Explicit inventory, not automatic dependency or license resolution.",
         "Explicit CSV/XLSX mapping and reviewed OLS UI exist; optional single Y2 series. Full current-checkout regression remains required.",
-        "Peak/area is integrated into the HTTP API and frozen result views; browser measurement controls are not yet integrated."
+        "Peak/area UI supports zero or endpoint baseline, explicit polarity and textual peak row selection; visual candidate picking and area shading not yet implemented."
       ]
     },
     "publication-bundle": {
