@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-15",
+  "version": "0.1.0-draft",
+  "components": [
+    "GI-SCHEDULER-01",
+    "GI-VIEWPORT-01"
+  ],
+  "source": {
+    "reference": "SciPlotStudio by Lê Hoài Phong, MIT",
+    "upstream_commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+    "path": "sciplot/docs/app.js",
+    "lines": "991-1053,1130-1148,1173-1177",
+    "groups": [
+      "SP13",
+      "SP14",
+      "SP20"
+    ]
+  },
+  "files": {
+    "components/graph-interaction/render-scheduler.mjs": "3a3b4f59c9a755367d16397e60ebba7fa8cb1af6",
+    "tests/test_render_scheduler.mjs": "2fe02c166804f32f43d69242327d867fc394cee9",
+    "components/graph-interaction/viewport.mjs": "055490f173c92bf1ae2e15d17c0dbd53e7fd881c",
+    "tests/test_viewport.mjs": "833a42198eb87268e8832d8d6fb917596a9f8e61",
+    "components/graph-interaction/transactions.py": "5c8c43d38699b0004f36780c4c1d43032be1f255",
+    "tests/test_zoom_transaction.py": "0d3fed8641d08649d68a99722734700c297f8cc7"
+  },
+  "dependencies": {
+    "components/graph-interaction/geometry.mjs": "7fa05549c6aca5bfa5736b3f2e5a07bf61e8914e",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf"
+  },
+  "evidence": {
+    "environment": "Linux, Node 22.16.0, Python 3.13.5; existing local Matplotlib and Chromium test environment",
+    "node": {
+      "command": "node --test tests/test_render_scheduler.mjs tests/test_viewport.mjs",
+      "scheduler_passed": 8,
+      "viewport_passed": 7,
+      "total_passed": 15,
+      "elapsed_seconds": 0.175
+    },
+    "python": {
+      "command": "python -m pytest -q tests/test_zoom_transaction.py tests/test_transactions.py tests/test_figure_studio.py tests/test_browser_transactions.py tests/test_browser_overlay.py",
+      "new_zoom_passed": 3,
+      "previous_regression_passed": 25,
+      "total_passed": 28,
+      "elapsed_seconds": 25.81
+    },
+    "changed_git_blobs_verified": 6,
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "Scheduler is isolated Node test with controlled renderer promises; not wired into real multi-graph app, worker or overlay. One renderer in flight globally; hung renderer will block queue; no forced cancellation or timeout. Caller resolves immutable revisions, and checks isCurrent after decoding before synchronous commit. Preview requests only; never coalesce edits.",
+    "Viewport is a pure geometry helper; drag must begin inside axes, clips end, preserves reversed directions and independently maps linear/log Y2. Reset returns the supplied original domain and scale, not a new autoscale. Six CSS pixel threshold and DPI range 50-300 are prototype policies.",
+    "Atomic axis-domains command tested with real Matplotlib and existing browser regressions. New rubber-band pointer UI and scheduler browser tests not implemented. Current graph document still single panel. No persistence, production readiness or independent review."
+  ]
+}
