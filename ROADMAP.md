@@ -16,3 +16,7 @@ The library is independent of consumer projects. This plan is not authorization 
 | LIB-09 | Versioned release | PLANNED | license, reproducible tests, examples, compatibility, release notes, consumer acceptance |
 
 Prioritize isolated reusable utilities before application-specific UI. Avoid refactoring an entire upstream application into a framework. No automated assignment or CI dispatch is authorized here.
+
+## Owner priority — 2026-12-15
+
+**P0: interactive Figure Studio via Matplotlib renderer + JS hitboxes.** [Implementation and acceptance gates](research/FIGURE-STUDIO-P0.md) take precedence for Figure Studio over further journal presets and bundle enhancements. LIB-03/LIB-05 are the next implementation focus. Start GI-P0-01 and reuse SP09–SP21, GI-GEOMETRY-01 and GI-PICK-01. No consumer integration authorized; current status remains prototype/reference.
