@@ -56,3 +56,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### Phase 3 / WP3.1 — multi-graph controller
 [GI-WORKSPACE-01](../components/graph-interaction/WORKSPACE.md) joins existing renderer, separate graph histories, pinned template versions and read-only analysis selections. Ten focused tests passed with actual Matplotlib across synthetic DMA, FTIR, relaxation and CV; six dependency blobs and two new source/test blobs match. Close/reopen is RAM-only, with a new view UUID rejecting old commands. No scheduler/UI or workbook-binding integration, no full regression or production approval. WP3.2 next: one overlay per graph and exact-revision scheduler/decode commit with view-ID guard.
+
+### Phase 3 / WP3.2 — browser workspace view coordination
+[GI-WORKSPACE-VIEWS-01](../components/graph-interaction/WORKSPACE-VIEWS.md) composes existing scheduler, Workspace and separate DOM overlays. Optional overlay commit guard checked after image decode. 14 focused tests passed (4 new Chromium integration, 10 workspace regressions); two real Matplotlib graphs, independent interaction, DPI requests, close/reopen and stale decode tested. Native HTTP app, full regression, transport recovery, mapping UI and durable persistence remain open. Next build the actual multi-graph app and connect template and range controls. No production approval.
