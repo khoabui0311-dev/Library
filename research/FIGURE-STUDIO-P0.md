@@ -44,3 +44,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### GI-P0-04/05 progress — interactive example
 [GI-STUDIO-DEMO-02](../examples/FIGURE-STUDIO.md) connects actual HTML/JS editors, GI-DOM-01, History and Matplotlib through a local HTTP server. Combined 25 tests passed (3 new HTTP, 1 new Chromium UI workflow, 21 regressions). Chromium navigation blocked; app assets loaded directly and test-only fetch adapter forwards to real HTTP. Seven presentation revisions preserved data SHA. One synthetic DMA graph only. Next multi-graph render scheduler, zoom/rescale, style transfer, normal browser smoke, persistence and independent review.
+
+### GI-P0-04/05 progress — scheduler and viewport
+[GI-SCHEDULER-01 / GI-VIEWPORT-01](../components/graph-interaction/SCHEDULER-VIEWPORT.md): 15 Node tests and 28 Python/Chromium tests passed (18 new, 25 regression across two commands). Scheduler tested using controlled promises, not multi-window application. Atomic X/Y/Y2 zoom and original-domain reset tested on actual Matplotlib; no new DOM rubber-band gesture. Next connect scheduler to immutable revision provider and atomic image commit, build zoom pointer mode and multi-graph browser integration. Preview coalescing must never discard durable edits. No production approval.
