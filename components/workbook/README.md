@@ -39,3 +39,7 @@ receipt = confirm(book, graph, command, proposal)
 `python -m pytest -q tests/test_workbook_bridge.py` from repository root: 13/13 passed locally (Python 3.13.5, Matplotlib 3.10.8). Three existing dependency Git blobs matched exactly. The test uses real render packets, but feeds a constructed GI-PICK-01 payload; no new DOM workbook interaction or user-facing analysis confirmed. See SOURCE.json.
 
 Next: CSV/Excel import with explicit mapping, UI table selection/highlight, dataset persistence and a confirmed method-specific analysis run. Add real instrument fixtures and independent validation. No duplicate graph renderer.
+
+## Import and first scientific run
+
+[WB-IMPORT-01 / ANA-OLS-01](IMPORT-FIT.md) connects explicit CSV/XLSX import, the existing measured graph and confirmed selection to generic OLS. 12 new + 13 prior tests passed locally. Results are content-addressed records, not persistent runs or measured curves. Browser workflow and fit overlays remain pending.

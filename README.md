@@ -90,3 +90,7 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [WB-SNAPSHOT-01 / WB-GRAPH-01](components/workbook/README.md): explicit numeric workbook snapshot, measured series binding, bidirectional row resolution and analysis selection receipt. 13 local tests passed using the existing Matplotlib renderer. No new workbook UI or solver yet.
 
 [GI-WORKSPACE-01](components/graph-interaction/WORKSPACE.md): Phase 3 serialized multi-graph backend, independent histories, view identity, pinned style templates and analysis-range preview; 10 focused actual-renderer tests. No browser workspace or durable graph persistence yet.
+
+## First numeric import-to-fit slice
+
+[WB-IMPORT-01 / ANA-OLS-01](components/workbook/IMPORT-FIT.md): explicit CSV/XLSX intake and confirmed generic linear fit with units, standard errors and row-level provenance. 25 local tests (12 new, 13 workbook regressions); API candidate only, no new browser integration or production approval.

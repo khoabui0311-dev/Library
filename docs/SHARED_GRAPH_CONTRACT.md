@@ -35,3 +35,7 @@ Local evidence: 3 Node tests + 28 Python/HTTP/Chromium tests (14 new Python test
 ## Workbook bridge candidate
 
 [WB-SNAPSHOT-01 / WB-GRAPH-01](../components/workbook/README.md) implements a numeric dataset snapshot and explicit X/Y/Y2 bindings to the existing graph document. Actual Agg packet tests establish row-to-projection and measured vertex-to-row mapping, CV acquisition order, masks and selection provenance; the new workbook browser UI is not implemented. Confirmation yields a reviewed selection receipt, not an analysis run. 13 local tests passed. Consumer integration must still satisfy all prior acceptance gates.
+
+## Confirmed generic linear fit candidate
+
+[WB-IMPORT-01 / ANA-OLS-01](../components/workbook/IMPORT-FIT.md) adds explicit CSV/XLSX import and an OLS solver consuming reviewed selection receipts. CSV → existing Matplotlib graph → confirmed fit tested at API level; XLSX intake tested separately. 25 local tests passed including 13 workbook regressions. Fit/residual result roles are recorded but rendering, browser review/run actions, durable storage and consumer adoption remain open. No automatic fit from viewport edits.
