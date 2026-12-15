@@ -1,0 +1,43 @@
+{
+  "id": "GI-DOM-01",
+  "date": "2026-12-15",
+  "source_groups": [
+    "SP10",
+    "SP12",
+    "SP14",
+    "SP15",
+    "SP21"
+  ],
+  "upstream": {
+    "repository": "lephong2810/SciPlotStudio",
+    "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+    "path": "sciplot/docs/app.js",
+    "lines": "975-1177",
+    "license": "MIT"
+  },
+  "implementation": "Original framework-neutral DOM controller reusing GI-GEOMETRY-01; actual Agg packets from GI-RENDER-01. No whole-app copy.",
+  "blobs": {
+    "components/graph-interaction/overlay.mjs": "6ecc1da5b3d66c14cc135b006ad21514887df8b8",
+    "tests/test_browser_overlay.py": "524e9008ee91882081784a565a70b78a259b0f53",
+    "components/graph-interaction/geometry.mjs": "7fa05549c6aca5bfa5736b3f2e5a07bf61e8914e",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Chromium 144.0.7559.96, Playwright, Matplotlib Agg",
+    "command": "python -m pytest -q tests/test_browser_overlay.py",
+    "tests_passed": 7,
+    "elapsed_seconds": 8,
+    "device_scale_factor": 2,
+    "remote_code_and_test_blob_match": true,
+    "browser_harness": "about:blank DOM populated through Playwright set_content; local ES modules imported as data URLs; actual Python Matplotlib PNG and geometry. No localhost HTTP navigation. Pointercancel synthetic event.",
+    "initial_failure": "Test clicked legend-entry text instead of legend whitespace; added routing from entry drag to containing legend, kept double-click entry identity; tested rerender anchor and cancellation.",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limitations": [
+    "Not yet wired into examples/figure_demo.html or HTTP edit API. GI-DOC-DEMO-01 remains separate and its loopback browser smoke test remains blocked in prior evidence.",
+    "Drag callback is a proposed presentation command; test harness applies the legend anchor with Matplotlib and returns next packet. No persistent transaction store, undo, server command validation, editor form or automatic data hash comparison here.",
+    "Caller supplies trusted packets, same-revision request ordering and stable IDs; controller rejects older revisions and superseded decode operations, not a complete render scheduler. Only fixed image/overlay CSS layout; no resize during drag, page-zoom anchoring, multiple graph windows, touch-device, Firefox/Safari or full accessibility test.",
+    "Upper-left anchors only, clipped hitboxes refused for drag, text drag path not separately tested. Direct curve picking is not connected by this module; existing GI-PICK-01 and separate demo remain available. No production approval."
+  ]
+}
