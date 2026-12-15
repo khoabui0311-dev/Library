@@ -2025,7 +2025,12 @@
       },
       "test": "tests/test_browser_overlay.py",
       "source": "components/graph-interaction/DOM-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "workspace_followup": {
+        "component": "GI-WORKSPACE-VIEWS-01",
+        "overlay_blob": "93e54cae0adf6c9481757301e2a0fefbb0fb1f07",
+        "note": "Optional commit guard added; four new integration tests, original overlay suite not rerun here."
+      }
     },
     {
       "id": "GI-TRANSACTION-01",
@@ -2382,6 +2387,32 @@
       },
       "test": "tests/test_result_graph.py",
       "source": "components/workbook/RESULT-GRAPH-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "GI-WORKSPACE-VIEWS-01",
+      "path": "components/graph-interaction/workspace-views.mjs",
+      "state": "TESTED",
+      "source_groups": [
+        "SP10",
+        "SP12",
+        "SP14"
+      ],
+      "scope": "Existing workspace/scheduler/overlay integration; real two-graph Chromium harness, guarded decode and view lifecycle",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Chromium 144.0.7559.96, pytest 9.0.2, Playwright",
+        "command": "PYTHONPATH=components/graph-interaction python -m pytest -q tests/test_workspace_views.py tests/test_workspace.py",
+        "new_browser_tests_passed": 4,
+        "workspace_regression_tests_passed": 10,
+        "total_passed": 14,
+        "elapsed_seconds": 14.69,
+        "remote_changed_blobs_match": true,
+        "browser_harness": "Two actual DOM overlays with synthetic DMA/FTIR, real Matplotlib packets, DPR=2; local JS imported as data URLs in about:blank and Python Workspace called via Playwright. Controlled gates simulate pending preview and delayed completion after real image decode. No native HTTP navigation.",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_workspace_views.py",
+      "source": "components/graph-interaction/WORKSPACE-VIEWS-SOURCE.json",
       "production_ready": false
     }
   ],
