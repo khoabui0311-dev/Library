@@ -20,3 +20,9 @@ Each graph has its own presentation history. Source zoom and cosmetic edits do n
 41 passed (9 new, 32 prior regressions) locally. Both CSV and XLSX flow through the actual shared renderer and fit/residual creation. Tests cover role-aware picking and row projection, style/undo parity, stale views, duplicate run/graph IDs, failed fit atomicity, scoped CV reverse branch, and checkpoint refusal. See ANALYSIS-WORKSPACE-SOURCE.json for exact dependency hashes. No HTTP or Chromium tests for this adapter yet. No downstream changes or production approval.
 
 Next: connect these APIs to the existing multi-graph app (do not duplicate renderer/UI), import and table panel, reviewed Run action and row highlight. Then lineage-aware checkpoint with raw source archival and durable run records.
+
+## Local HTTP extension
+
+The existing `examples/workspace_app.py` now builds AnalysisWorkspace instead of the graph-only Workspace. Existing routes retained; POST `/import` takes `raw_base64` plus import_plot options, `/workbook` takes guarded graph identity, `/fit` takes `command`, `reviewed`, `run_id`, optional `acknowledge_warnings`, `/result` takes `run_id`, `/pick` takes `command`, `pick`, and `/row` takes `command`, `row_id`. Pick/row commands include current graph/view/revision, data SHA and DPI. Import and fit JSON are capped at 2 MiB; other routes retain 64 KiB cap. This is a local trusted-data prototype, not a public upload service.
+
+Two real HTTP tests passed; the combined command `python -m pytest -q tests/test_analysis_workspace_http.py tests/test_analysis_workspace.py tests/test_result_graph.py tests/test_import_fit.py tests/test_workbook_bridge.py` passed 43 tests in 7.93 s. Browser UI unchanged, existing workspace app regression suite and Chromium not rerun here. Do not equate transport verification with a finished GUI.

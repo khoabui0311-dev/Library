@@ -2502,7 +2502,16 @@
       },
       "test": "tests/test_analysis_workspace.py",
       "source": "components/workbook/ANALYSIS-WORKSPACE-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "http_extension": {
+        "path": "examples/workspace_app.py",
+        "test": "tests/test_analysis_workspace_http.py",
+        "new_http_tests_passed": 2,
+        "combined_tests_passed": 43,
+        "elapsed_seconds": 7.93,
+        "scope": "Existing serialized local demo API import/workbook/fit/result/pick/row endpoints; actual loopback HTTP; front-end unchanged",
+        "production_ready": false
+      }
     }
   ],
   "additional_sources": {

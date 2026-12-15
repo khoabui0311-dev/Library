@@ -1,7 +1,8 @@
-"""Local synthetic multi-graph app; one serialized server, not production."""
+"""Local multi-graph and analysis demo; one serialized server, not production."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import json
+import base64
 import math
 import sys
 
@@ -26,17 +27,11 @@ def samples():
 
 
 def build(registry_path):
-    sys.path.insert(0,str(BASE))
-    from workspace import Workspace
+    sys.path[:0]=[str(BASE), str(ROOT/'components'/'workbook'), str(ROOT/'components'/'electrochemistry')]
+    from analysis_workspace import AnalysisWorkspace
     from template_registry import Registry
-    from figure_document import overlay_packet
     registry=Registry(registry_path)
-    def render(doc,dpi):
-        p=overlay_packet(doc,dpi);p.pop('image',None)
-        p['presentation']={'title':doc['title'],'axes':doc['axes'],'series':[
-            {k:s[k] for k in ('id','axis','label','color','linewidth','linestyle') if k in s} for s in doc['series']]}
-        return p
-    w=Workspace(registry,render)
+    w=AnalysisWorkspace(registry)
     for d in samples():w.add(d)
     return w,registry
 
@@ -53,6 +48,14 @@ class API:
         if path=='/preview':return self.w.preview(body,body['dpi'])
         if path=='/edit':return self.w.edit(body)
         if path=='/selection':return self.w.select(body)
+        if path=='/import':
+            raw=base64.b64decode(body['raw_base64'],validate=True)
+            return self.w.import_plot(raw,**{k:v for k,v in body.items() if k!='raw_base64'})
+        if path=='/workbook':return self.w.workbook(body)
+        if path=='/fit':return self.w.fit(body['command'],body['reviewed'],run_id=body['run_id'],acknowledge_warnings=body.get('acknowledge_warnings',False))
+        if path=='/result':return self.w.result(body['run_id'])
+        if path=='/pick':return self.w.pick(body['command'],body['pick'])
+        if path=='/row':return self.w.row(body['command'],body['row_id'])
         if path=='/template/save':
             record,_=self.w.save_template(body,body['name'],body['expected_version'])
             return record
@@ -89,11 +92,12 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,OSError) as exc:self.send_json({'error':str(exc)},409)
     def do_POST(self):
         if not self.local():return self.reply(403,b'Forbidden','text/plain')
-        if self.path not in ('/open','/close','/preview','/edit','/selection','/template/save','/template/get'):return self.reply(404,b'Not found','text/plain')
+        if self.path not in ('/open','/close','/preview','/edit','/selection','/template/save','/template/get','/import','/workbook','/fit','/result','/pick','/row'):return self.reply(404,b'Not found','text/plain')
         if self.headers.get_content_type()!='application/json':return self.reply(415,b'Expected JSON','text/plain')
         try:
             size=int(self.headers.get('Content-Length','0'))
-            if not 0<size<=65536:raise ValueError('Invalid request length')
+            cap=2*1024*1024 if self.path in ('/import','/fit') else 65536
+            if not 0<size<=cap:raise ValueError('Invalid request length')
             result=self.server.api.dispatch(self.path,json.loads(self.rfile.read(size)))
             self.send_json(result)
         except (ValueError,KeyError,TypeError,OverflowError) as exc:self.send_json({'error':str(exc)},409)

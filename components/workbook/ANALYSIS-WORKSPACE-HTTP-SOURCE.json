@@ -1,0 +1,24 @@
+{
+  "baseline": "c4338e70d0f363c01136af46f2ade8a17d3a1879",
+  "files": [
+    {
+      "path": "examples/workspace_app.py",
+      "git_blob_sha": "87424c6a0200145ba95e07c5240e526a9f57892a"
+    },
+    {
+      "path": "tests/test_analysis_workspace_http.py",
+      "git_blob_sha": "e898ceb23511f437c63c1af20b613e06412e5ce4"
+    }
+  ],
+  "command": "python -m pytest -q tests/test_analysis_workspace_http.py tests/test_analysis_workspace.py tests/test_result_graph.py tests/test_import_fit.py tests/test_workbook_bridge.py",
+  "passed": 43,
+  "new_http": 2,
+  "seconds": 7.93,
+  "limitations": [
+    "Existing workspace app browser and full regression not rerun",
+    "No new browser UI",
+    "RAM-only analysis data; graph-only checkpoint refusal remains",
+    "No production approval"
+  ],
+  "production_ready": false
+}
