@@ -1,0 +1,49 @@
+{
+  "id": "GI-TRANSACTION-01",
+  "date": "2026-12-15",
+  "version": "0.1.0-draft",
+  "source_groups": [
+    "SP12",
+    "SP16",
+    "SP18",
+    "SP20",
+    "SP21"
+  ],
+  "upstream": {
+    "repository": "lephong2810/SciPlotStudio",
+    "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+    "path": "sciplot/docs/app.js",
+    "lines": "68-104,1085-1129,1178-1207,1308-1358,1506-1596",
+    "license": "MIT"
+  },
+  "implementation": "Original bounded presentation-only command history, structural copy of changed path, defensive renderer copy; extends existing graph document, no duplicate renderer.",
+  "tested_blobs": {
+    "components/graph-interaction/transactions.py": "88caf6f5860d34d7a7aa11803d65cccc0cb7752b",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966",
+    "components/graph-interaction/geometry.mjs": "7fa05549c6aca5bfa5736b3f2e5a07bf61e8914e",
+    "components/graph-interaction/overlay.mjs": "6ecc1da5b3d66c14cc135b006ad21514887df8b8",
+    "tests/test_transactions.py": "ecfa52aa8d0f2e655e20682b7c7f35ce9ce8eb7d",
+    "tests/test_browser_transactions.py": "92df276857c0c51b5be8de8a087eeb4f7677fba0",
+    "tests/test_browser_overlay.py": "524e9008ee91882081784a565a70b78a259b0f53"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Pillow 12.3.0, Chromium 144.0.7559.96, Playwright, pytest 9.0.2",
+    "command": "python -m pytest -q tests/test_transactions.py tests/test_browser_transactions.py tests/test_browser_overlay.py",
+    "new_python_tests_passed": 13,
+    "new_browser_tests_passed": 1,
+    "prior_overlay_regression_tests_passed": 7,
+    "total_passed": 21,
+    "elapsed_seconds": 14.91,
+    "changed_remote_blobs_match": true,
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "Browser test uses Playwright exposed Python callback, not HTTP app; legacy HTTP demo still uses old edit path and was not changed or rerun.",
+    "Single graph, one panel, single-threaded; in-memory bounded history; no persistence, multi-graph queue or resize-during-drag policy.",
+    "Initial document and renderer input are defensively deep-copied; undo history retains presentation deltas only. No memory/performance benchmark. Series commands resolve stable ID to index at apply time; reorder/add/remove not supported.",
+    "No source/analysis registry authentication; tested data hash covers inline series id/x/y/row IDs. Caller-supplied renderer trusted to accurately render; state isolated even if renderer mutates its copy. No full schema or exhaustive malicious input validation.",
+    "Only label, title, legend anchor, axis domain, series color, linewidth and linestyle commands. No actual curve editor form, text drag, style template, or integrated HTTP UI. Same-environment PNG equality observed, not cross-platform deterministic guarantee."
+  ]
+}
