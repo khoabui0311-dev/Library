@@ -23,7 +23,7 @@ export function attachOverlay({stage, image, layer, onEdit, onMove, onSelect=()=
     const d=drag; drag=null; ghost.style.display='none';
     if(d&&layer.hasPointerCapture(d.pointerId))layer.releasePointerCapture(d.pointerId);
   }
-  async function show(next) {
+  async function show(next, canCommit=()=>true) {
     if(disposed)throw Error('Disposed overlay');
     if(!next||typeof next.graph_id!=='string'||!Number.isInteger(next.revision)||next.revision<0||!Number.isInteger(next.width)||!Number.isInteger(next.height)||next.width<=0||next.height<=0||!Array.isArray(next.axes)||!Array.isArray(next.hits))throw Error('Invalid render packet');
     const latest=pending||packet;
@@ -33,7 +33,7 @@ export function attachOverlay({stage, image, layer, onEdit, onMove, onSelect=()=
     const src='data:image/png;base64,'+next.png;
     try {
       const decoded=new Image(); decoded.src=src; await decoded.decode();
-      if(ticket!==serial||disposed)return false;
+      if(ticket!==serial||disposed||!canCommit())return false;
       if(decoded.naturalWidth!==next.width||decoded.naturalHeight!==next.height)throw Error('Image geometry mismatch');
       cancel(); image.src=src; packet=next; return true;
     } finally {if(ticket===serial)pending=null;}
