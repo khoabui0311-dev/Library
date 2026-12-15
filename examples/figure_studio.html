@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KPA Figure Studio — interactive prototype</title>
+<style>
+body{font:15px system-ui;color:#24313b;max-width:1000px;margin:24px auto;padding:0 12px}h1{font-size:23px;margin-bottom:4px}p{line-height:1.5}button,input,select{font:inherit;padding:5px 8px}button{cursor:pointer}button:disabled{cursor:default}#stage{position:relative;width:min(100%,720px)}#plot{display:block;width:100%}#overlay{position:absolute;inset:0;cursor:crosshair}#editor{border:1px solid #ccd4da;padding:12px;border-radius:6px;margin-top:12px}#fields{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#fields label{display:flex;flex-direction:column;gap:4px}#status{min-height:1.5em}#toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#outline{position:absolute;pointer-events:none;border:1px dashed #2878a8;box-sizing:border-box;display:none}small{color:#596975}
+</style>
+<h1>Figure Studio</h1><small>Matplotlib renderer · Synthetic DMA · Experimental</small>
+<p>Double-click a label, axis tick region, curve or legend entry to edit. Drag the legend to move it. Click a measured point to inspect its source row.</p>
+<div id="toolbar"><button id="undo">Undo</button><button id="redo">Redo</button><label for="target">Object</label><select id="target"></select><button id="editObject">Edit</button></div>
+<div id="stage"><img id="plot" alt="Matplotlib preview"><div id="overlay"><div id="outline"></div></div></div>
+<p id="status" role="status">Loading…</p>
+<form id="editor" hidden><strong id="editTitle"></strong><div id="fields"></div><button id="apply">Apply</button> <button type="button" id="cancel">Cancel</button></form>
+<script type="module" src="./studio.mjs"></script></html>
