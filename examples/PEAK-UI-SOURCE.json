@@ -1,0 +1,46 @@
+{
+  "id": "ANA-PEAK-UI-01",
+  "date": "2026-12-15",
+  "base": "03234fb3b632425b917ee5d929894573a090f8bb",
+  "reuses": [
+    "ANA-WORKBOOK-UI-01",
+    "ANA-PEAK-WORKSPACE-01",
+    "ANA-PEAK-AREA-01"
+  ],
+  "blobs": {
+    "examples/analysis-ui.mjs": "27db41930fb24b1f4284c3d3c260677d8361d672",
+    "examples/workspace-app.mjs": "1c5fda19132cb5378420ad8159fd8ce70ebf26c7",
+    "tests/test_peak_ui_browser.py": "e2cbe3772dca3a68b041dc4ba5c6629b48d83ef5"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8, Chromium/Playwright, Node 22.16.0",
+    "runs": [
+      {
+        "command": "python -m pytest -q tests/test_peak_ui_browser.py tests/test_peak_workspace.py tests/test_analysis_workspace.py tests/test_project_store.py tests/test_workspace_app_browser.py tests/test_dual_axis_import.py",
+        "passed": 41,
+        "seconds": 32.54,
+        "note": "Four new UI tests before fifth was appended."
+      },
+      {
+        "command": "python -m pytest -q tests/test_peak_ui_browser.py::test_original_linear_fit_still_opens_both_views",
+        "passed": 1,
+        "seconds": 3.59
+      }
+    ],
+    "total_passed": 42,
+    "new_tests": 5,
+    "regression_tests": 37,
+    "js_syntax": "PASS (both edited modules)",
+    "remote_changed_blobs_match": true,
+    "browser": "Actual complete app DOM and Matplotlib, existing test harness with Python API callback. Local reconstructed source subset; harness loader reproduced from current remote file, not complete old test suite.",
+    "native_http_navigation": "NOT_VERIFIED",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "Baseline choices in UI: zero or measured endpoints. Existing backend supports interior anchors, not exposed here.",
+    "Multiple peak selection uses explicit measured row ID, not automatic choice or visual peak candidate picker. No interactive shading or FWHM annotations yet.",
+    "Warnings on incomplete or multibranch selections cannot be acknowledged away for peak/area. OLS remains distinct. No smoothing, unit conversion or instrument-specific inference.",
+    "Run summary displayed on source card; underlying run and views persist via existing project store; summary is not automatically rehydrated after reopening. No native HTTP browser navigation or full-repository qualification."
+  ]
+}
