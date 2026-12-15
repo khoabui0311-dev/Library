@@ -11,3 +11,6 @@
 
 ## Mandatory shared graph interaction
 Owner requirement: ordinary workbook plots, scientific-analysis plots and Figure Studio must share the same graph document/renderer/interaction engine. Follow docs/SHARED_GRAPH_CONTRACT.md. Do not deliver a static analysis figure or duplicate graph editor when the shared engine can be reused. Distinguish view/style commands from scientific selection/fit commands; zoom/format never refits. GI-RANGE-01 is a tested candidate, not READY. Consumer integration must prove direct graph edits and traceable analysis selection on real workflow fixtures.
+
+## Component and recipe retrieval
+Use `python tools/get_component.py --id COMPONENT-ID --verify` for adapted components and `python tools/get_component.py --recipe scientific-workspace --verify` for explicit workflow inventories. See [recipes/README.md](recipes/README.md). Continue to use get_tool.py for archived source-group IDs. A pinned-blob check does not replay historical tests or grant approval. Review dependencies, licenses and method-specific validation before consumer integration.
