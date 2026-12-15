@@ -26,6 +26,11 @@ export function mountImportPanel({host,api,onImported,report,begin=()=>true,end=
   const decimal=field(form,'Decimal separator','decimal','text','.', ['.',',']);
   const mapping=el('div');mapping.className='toolbar';form.append(mapping);
   const columns=['X','Y'].map((axis,i)=>({index:field(mapping,axis+' source column (1-based)',axis+'Index','number',i+1),quantity:field(mapping,axis+' quantity',axis+'Quantity','text',''),unit:field(mapping,axis+' unit',axis+'Unit','text','')}));
+  const enableLabel=el('label','Add secondary Y axis '),enableY2=el('input');enableY2.type='checkbox';enableY2.id='enableY2';enableLabel.append(enableY2);form.append(enableLabel);
+  const secondary=el('div');secondary.className='toolbar';form.append(secondary);
+  const y2={index:field(secondary,'Y2 source column (1-based)','Y2Index','number',3),quantity:field(secondary,'Y2 quantity','Y2Quantity','text',''),unit:field(secondary,'Y2 unit','Y2Unit','text','')};
+  function toggleY2(){secondary.hidden=!enableY2.checked;for(const n of Object.values(y2))n.disabled=!enableY2.checked;}
+  enableY2.onchange=toggleY2;toggleY2();
   const hint=el('p','Column numbers are relative to the selected table rectangle. Declare quantities and units; use 1 for dimensionless. No conversion.');hint.className='hint';form.append(hint);
   const submit=el('button','Import & plot');submit.type='submit';form.append(submit);host.append(form);
   function toggle(){const x=format.value==='xlsx';csv.hidden=x;xlsx.hidden=!x;for(const n of csv.querySelectorAll('input,select'))n.disabled=x;for(const n of xlsx.querySelectorAll('input,select'))n.disabled=!x;}
@@ -33,13 +38,16 @@ export function mountImportPanel({host,api,onImported,report,begin=()=>true,end=
   let busy=false,blocked=false;
   form.onsubmit=async e=>{e.preventDefault();if(busy||blocked||!begin())return;busy=true;submit.disabled=true;let committed=false,attempted=false;
     try{const f=file.files[0];if(!f||f.size===0||f.size>1_400_000)throw Error('Select a file up to 1.4 MB (prototype transport limit)');
-      const selectedFormat=format.value,graph_id=value(id),m=columns.map((c,i)=>({index:integer(c.index)-1,id:i?'y':'x',label:value(c.quantity),quantity:value(c.quantity),unit:value(c.unit)}));
-      if(m[0].index===m[1].index)throw Error('Choose distinct X and Y columns');
+      const selectedFormat=format.value,graph_id=value(id),selected=enableY2.checked?[...columns,y2]:columns;
+      const m=selected.map((c,i)=>({index:integer(c.index)-1,id:['x','y','y2'][i],label:value(c.quantity),quantity:value(c.quantity),unit:value(c.unit)}));
+      if(new Set(m.map(c=>c.index)).size!==m.length)throw Error('Choose distinct source columns for X, Y and optional Y2');
+      const bindings=[{id:'measured',x_column:'x',y_column:'y',axis:'y',color:'#236b9b'}];
+      if(enableY2.checked)bindings.push({id:'measured-y2',x_column:'x',y_column:'y2',axis:'y2',color:'#b85c32'});
       const options={header_rows:integer(headers,0),decimal:decimal.value,mapping:m};
       if(selectedFormat==='csv')Object.assign(options,{encoding:encoding.value,delimiter:{semicolon:';',comma:',',tab:'\t'}[delimiter.value]});
       else Object.assign(options,{sheet:value(sheet),bounds:bounds.map(n=>integer(n))});
       const raw_base64=encode(new Uint8Array(await f.arrayBuffer()));attempted=true;
-      const result=await api('/import',{raw_base64,format:selectedFormat,dataset_id:graph_id,graph_id,options,bindings:[{id:'measured',x_column:'x',y_column:'y',axis:'y',color:'#236b9b'}],title:graph_id});
+      const result=await api('/import',{raw_base64,format:selectedFormat,dataset_id:graph_id,graph_id,options,bindings,title:graph_id});
       committed=true;report('Imported '+graph_id);host.closest('details')?.removeAttribute('open');await onImported(result.graph_id);
     }catch(err){if(attempted&&!committed&&!err.definiteRejection)blocked=true;report((committed?'Import saved; open from graph list. ':blocked?'Import response uncertain; refresh graph list before another import. ': '')+String(err));}
     finally{await end();busy=false;submit.disabled=blocked;}
