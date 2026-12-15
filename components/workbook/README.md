@@ -51,3 +51,7 @@ Next: CSV/Excel import with explicit mapping, UI table selection/highlight, data
 ## Shared analysis workspace
 
 [ANA-WORKSPACE-01](ANALYSIS-WORKSPACE.md) joins import, guarded selection, OLS and fit/residual graph registration to the existing multi-graph Workspace. 41 local tests passed. Browser/HTTP wiring and lineage-aware persistence are pending.
+
+## Browser workflow
+
+[ANA-WORKBOOK-UI-01](../../examples/ANALYSIS-UI.md) connects numeric import, read-only workbook, graph picking, reviewed fit and frozen scientific checkpoint in the existing multi-graph app. 47 local tests passed. No duplicate graph or solver. Pending scientific tools and independent review.

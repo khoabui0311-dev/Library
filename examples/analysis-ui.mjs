@@ -1,0 +1,89 @@
+// Browser adapter for the existing KPA AnalysisWorkspace. No parser, renderer or solver here.
+import {hitTest} from './geometry.mjs';
+import {nearestCurve} from './curve-picking.mjs';
+const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+const identity=p=>({graph_id:p.graph_id,view_id:p.view_id,base_revision:p.revision});
+const context=p=>({...identity(p),dpi:p.dpi,data_sha256:p.data_sha256});
+function field(parent,label,id,type,value,choices){
+  const wrap=el('label',label+' '), n=el(choices?'select':'input');n.id=id;n.setAttribute('aria-label',label);
+  if(choices)for(const v of choices){const o=el('option',v);o.value=v;n.append(o)}else{n.type=type;if(type==='number')n.step='1';}
+  if(value!==undefined)n.value=value;n.required=true;wrap.append(n);parent.append(wrap);return n;
+}
+function integer(n,min=1){const v=n.valueAsNumber;if(!Number.isSafeInteger(v)||v<min)throw Error('Invalid '+n.getAttribute('aria-label'));return v;}
+function value(n){const v=n.value.trim();if(!v)throw Error('Required: '+n.getAttribute('aria-label'));return v;}
+function encode(bytes){let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s);}
+
+export function mountImportPanel({host,api,onImported,report,begin=()=>true,end=()=>{}}){
+  const form=el('form');form.id='importForm';const file=field(form,'File','dataFile','file');file.accept='.csv,.tsv,.txt,.xlsx';
+  const format=field(form,'Format','dataFormat','text','csv',['csv','xlsx']);
+  const id=field(form,'Dataset / graph ID','datasetId','text','');
+  const csv=el('div'),xlsx=el('div');csv.className=xlsx.className='toolbar';form.append(csv,xlsx);
+  const encoding=field(csv,'Encoding','encoding','text','utf-8',['utf-8','utf-8-sig','utf-16','cp1252']);
+  const delimiter=field(csv,'Delimiter','delimiter','text','semicolon',['semicolon','comma','tab']);
+  const sheet=field(xlsx,'Sheet','sheet','text','Sheet1');
+  const bounds=['First row','Last row','First column','Last column'].map((l,i)=>field(xlsx,l,'bound'+i,'number',[1,6,1,2][i]));
+  const headers=field(form,'Header rows','headerRows','number',1);
+  const decimal=field(form,'Decimal separator','decimal','text','.', ['.',',']);
+  const mapping=el('div');mapping.className='toolbar';form.append(mapping);
+  const columns=['X','Y'].map((axis,i)=>({index:field(mapping,axis+' source column (1-based)',axis+'Index','number',i+1),quantity:field(mapping,axis+' quantity',axis+'Quantity','text',''),unit:field(mapping,axis+' unit',axis+'Unit','text','')}));
+  const hint=el('p','Column numbers are relative to the selected table rectangle. Declare quantities and units; use 1 for dimensionless. No conversion.');hint.className='hint';form.append(hint);
+  const submit=el('button','Import & plot');submit.type='submit';form.append(submit);host.append(form);
+  function toggle(){const x=format.value==='xlsx';csv.hidden=x;xlsx.hidden=!x;for(const n of csv.querySelectorAll('input,select'))n.disabled=x;for(const n of xlsx.querySelectorAll('input,select'))n.disabled=!x;}
+  format.onchange=toggle;toggle();file.onchange=()=>{if(file.files[0]?.name.toLowerCase().endsWith('.xlsx'))format.value='xlsx';else format.value='csv';toggle();};
+  let busy=false,blocked=false;
+  form.onsubmit=async e=>{e.preventDefault();if(busy||blocked||!begin())return;busy=true;submit.disabled=true;let committed=false,attempted=false;
+    try{const f=file.files[0];if(!f||f.size===0||f.size>1_400_000)throw Error('Select a file up to 1.4 MB (prototype transport limit)');
+      const selectedFormat=format.value,graph_id=value(id),m=columns.map((c,i)=>({index:integer(c.index)-1,id:i?'y':'x',label:value(c.quantity),quantity:value(c.quantity),unit:value(c.unit)}));
+      if(m[0].index===m[1].index)throw Error('Choose distinct X and Y columns');
+      const options={header_rows:integer(headers,0),decimal:decimal.value,mapping:m};
+      if(selectedFormat==='csv')Object.assign(options,{encoding:encoding.value,delimiter:{semicolon:';',comma:',',tab:'\t'}[delimiter.value]});
+      else Object.assign(options,{sheet:value(sheet),bounds:bounds.map(n=>integer(n))});
+      const raw_base64=encode(new Uint8Array(await f.arrayBuffer()));attempted=true;
+      const result=await api('/import',{raw_base64,format:selectedFormat,dataset_id:graph_id,graph_id,options,bindings:[{id:'measured',x_column:'x',y_column:'y',axis:'y',color:'#236b9b'}],title:graph_id});
+      committed=true;report('Imported '+graph_id);host.closest('details')?.removeAttribute('open');await onImported(result.graph_id);
+    }catch(err){if(attempted&&!committed&&!err.definiteRejection)blocked=true;report((committed?'Import saved; open from graph list. ':blocked?'Import response uncertain; refresh graph list before another import. ': '')+String(err));}
+    finally{await end();busy=false;submit.disabled=blocked;}
+  };
+}
+
+export function pickCurveAt(e,image,p,seriesId=null,mode='point'){
+  const r=image.getBoundingClientRect(),sx=r.width/p.width,sy=r.height/p.height;
+  if(!(sx>0&&sy>0))return null;
+  const point={x:e.clientX-r.left,y:e.clientY-r.top};if(hitTest({x:point.x/sx,y:point.y/sy},p.hits)?.kind!=='plot')return null;
+  const s=p.series.filter(s=>seriesId===null||s.id===seriesId).map(s=>({...s,points:s.points.map(q=>q?{...q,x:q.x*sx,y:q.y*sy}:null)}));
+  return nearestCurve(point,s,{mode,radius:8});
+}
+
+// One panel per graph card; all view changes go through the existing workspace.
+export function attachAnalysisPanel({article,layer,image,current,api,run,report,mode,seriesId,onResults}){
+  if(!['workbook','result'].includes(current()?.context))throw Error('Expected bound graph');
+  const details=el('details'),summary=el('summary','Workbook'),tableHost=el('div'),pager=el('div'),reviewHost=el('section'),resultHost=el('section');
+  details.append(summary,pager,tableHost);details.open=current().context==='workbook';tableHost.className='workbook-scroll';article.append(details,reviewHost,resultHost);
+  let book=null,page=0,selected=null,review=null,markers=[];const pageSize=100;
+  function clearMarkers(){for(const m of markers)m.remove();markers=[];}
+  function paint(points,p){clearMarkers();for(const q of points){if(!q.screen)continue;const m=el('span');m.className='row-marker';m.dataset.role=q.role;m.title=q.role;Object.assign(m.style,{left:100*q.screen.x/p.width+'%',top:100*q.screen.y/p.height+'%'});layer.append(m);markers.push(m);}}
+  function drawTable(){if(!book)return;const start=page*pageSize,end=Math.min(start+pageSize,book.row_ids.length);pager.replaceChildren();
+    const prev=el('button','Previous rows'),next=el('button','Next rows');prev.type=next.type='button';prev.onclick=()=>{if(page>0){page--;drawTable()}};next.onclick=()=>{if(end<book.row_ids.length){page++;drawTable()}};
+    pager.append(prev,el('small',` ${start+1}–${end} / ${book.row_ids.length} `),next);
+    const t=el('table'),head=el('thead'),hr=el('tr');hr.append(el('th','Row ID'));for(const c of book.columns)hr.append(el('th',c.label+' ('+c.unit+')'));head.append(hr);t.append(head);const body=el('tbody');
+    for(let i=start;i<end;i++){const id=book.row_ids[i],tr=el('tr'),td=el('td'),b=el('button',id);b.type='button';b.setAttribute('aria-pressed',String(selected===id));b.onclick=()=>run(()=>selectRow(id));td.append(b);tr.append(td);tr.dataset.row=id;tr.classList.toggle('selected',selected===id);for(const c of book.columns)tr.append(el('td',c.values[i]===null?'—':String(c.values[i])));body.append(tr);}t.append(body);tableHost.replaceChildren(t);
+  }
+  async function load(){const p=current();const r=await api('/workbook',identity(p));if(current()!==p)return;book=r.book;summary.textContent=`Workbook · ${book.dataset_id} · ${book.row_ids.length} rows`;drawTable();}
+  async function selectRow(id){const p=current(),points=await api('/row',{command:context(p),row_id:id});if(current()!==p)return;selected=id;page=Math.floor(book.row_ids.indexOf(id)/pageSize);details.open=true;drawTable();paint(points,p);report('Source row '+id+' · '+points.filter(q=>q.screen).length+' visible vertices');}
+  async function clicked(e){if(mode()!=='pick'||!book)return;const p=current();
+    // Explicit target resolves overlapping measured/derived vertices without guessing.
+    const pick=pickCurveAt(e,image,p,seriesId());if(!pick)return;
+    await run(async()=>{const q=await api('/pick',{command:context(p),pick});if(current()!==p)return;await selectRow(q.source_row_id);report(q.role+' · source row '+q.source_row_id+(q.run_id?' · run '+q.run_id:''));});
+  }
+  layer.addEventListener('click',clicked);
+  function clearReview(){review=null;reviewHost.replaceChildren();}
+  function reset(){clearReview();clearMarkers();selected=null;if(book)drawTable();}
+  function present(command,proposal){clearReview();if(current().context!=='workbook')return;review={command,proposal};
+    const form=el('form');form.className='review-form';form.append(el('strong','Review linear fit'),el('p',`${proposal.row_ids.length} measured rows · ${proposal.runs.length} acquisition run(s) · no fit executed. X range: ${proposal.bounds.join(' to ')} ${proposal.binding.x_unit}`));
+    const rows=el('details');rows.append(el('summary','Selected row IDs'),el('p',proposal.row_ids.join(', ')));form.append(rows);
+    const warnings=proposal.warnings||[];let ack=null;if(warnings.length){form.append(el('p',warnings.join('; ')));const l=el('label','I reviewed these selection warnings ');ack=el('input');ack.type='checkbox';l.append(ack);form.append(l);}
+    const runId=field(form,'Run ID',`run-${current().graph_id}`,'text','run-'+Date.now());const b=el('button','Run linear fit');b.type='submit';form.append(b);reviewHost.append(form);
+    form.onsubmit=e=>{e.preventDefault();if(!review)return;if(ack&&!ack.checked){report('Review and acknowledge selection warnings first');return;}const pending=review;run(async()=>{const out=await api('/fit',{reviewed:pending.proposal,command:pending.command,run_id:value(runId),acknowledge_warnings:!!ack?.checked});clearReview();const r=out.result;resultHost.replaceChildren(el('strong','Run '+r.run_id),el('p',`Slope ${r.parameters.slope} ${r.units.slope.numerator}/${r.units.slope.denominator} · intercept ${r.parameters.intercept} ${r.units.intercept} · R² ${r.statistics.r_squared??'undefined'}`));report('Completed run '+r.run_id+' · '+r.statistics.n+' rows');await onResults(out.graphs);},true);};
+  }
+  return {load,present,clearReview,reset,dispose(){layer.removeEventListener('click',clicked);clearMarkers();clearReview();}};
+}

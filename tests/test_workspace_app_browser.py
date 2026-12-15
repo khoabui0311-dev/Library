@@ -22,29 +22,8 @@ class TrackingAPI(API):
 
 
 def load(page,api):
-    # Native localhost navigation is administrator-blocked in the test environment.
-    # The browser exercises actual app assets against the actual Python API object;
-    # separate HTTP tests exercise the serialized server transport.
-    def forward(path,opts):
-        try:
-            if path=='/graphs':value=api.w.list()
-            elif path=='/templates':value=api.r.list()
-            else:value=api.dispatch(path,json.loads(opts['body']))
-            return dict(code=200,body=json.dumps(value,allow_nan=False))
-        except (ValueError,KeyError,TypeError) as e:
-            return dict(code=409,body=json.dumps({'error':str(e)}))
-    page.expose_function('httpTestAdapter',forward)
-    html=(ROOT/'examples'/'workspace_app.html').read_text().replace('<script type="module" src="./workspace-app.mjs"></script>','')
-    page.set_content(html)
-    page.evaluate("()=>{window.fetch=async(path,opts={})=>{const r=await httpTestAdapter(path,opts);return new Response(r.body,{status:r.code})}}")
-    def mod(code):return 'data:text/javascript;base64,'+base64.b64encode(code.encode()).decode()
-    geo=mod((BASE/'geometry.mjs').read_text())
-    sched=mod((BASE/'render-scheduler.mjs').read_text())
-    deps={name:mod((BASE/(name+'.mjs')).read_text().replace('./geometry.mjs',geo).replace('./render-scheduler.mjs',sched)) for name in ('overlay','range-tool','viewport','workspace-views')}
-    js=(ROOT/'examples'/'workspace-app.mjs').read_text()
-    for name,value in deps.items():js=js.replace('./'+name+'.mjs',value)
-    page.evaluate('async u=>{await import(u)}',mod(js))
-    page.wait_for_selector('#graphs option',state='attached')
+    from test_analysis_ui_browser import load as load_analysis
+    load_analysis(page,api)
     return 'python-callback'
 
 

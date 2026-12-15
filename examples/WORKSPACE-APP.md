@@ -35,3 +35,7 @@ This UI does not yet include all single-graph editor features, direct curve styl
 ## Analysis API extension
 
 The existing server now uses ANA-WORKSPACE-01. It exposes explicit import, workbook, reviewed fit, result, pick and row endpoints (see [contract](../components/workbook/ANALYSIS-WORKSPACE.md)). Two new HTTP tests exercise the actual server, measured and result graphs, frozen results and malformed input/origin rejection. The existing browser frontend remains synthetic-first; import/fit/table UI is still pending. The 2 MiB JSON cap for import and fit is a prototype transport limit. The older evidence above applies to its original baseline; full prior browser regression has not been rerun on this change.
+
+## Unified workbook and scientific checkpoint UI
+
+[ANA-WORKBOOK-UI-01](ANALYSIS-UI.md) merges the prior import/fit UI candidate with the existing scientific checkpoint UI. 47 local tests passed, including 4 actual Chromium workflows via test transport. Save/restore retains frozen runs and graph-to-workbook lineage without solver replay; source raw bytes are not stored. Full native browser, real datasets and independent audit pending.

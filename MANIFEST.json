@@ -2560,6 +2560,45 @@
       },
       "test": "tests/test_checkpoint_app.py",
       "source": "examples/PROJECT-UI-SOURCE.json",
+      "production_ready": false,
+      "followup": {
+        "component": "ANA-WORKBOOK-UI-01",
+        "evidence": "47 tests passed on merged app, including browser save/restore and frozen result selection",
+        "production_ready": false
+      }
+    },
+    {
+      "id": "ANA-WORKBOOK-UI-01",
+      "path": "examples/analysis-ui.mjs",
+      "state": "TESTED",
+      "source_groups": [
+        "SP04",
+        "SP05",
+        "SP06",
+        "SP11",
+        "SP12",
+        "SP13",
+        "SP15",
+        "SP16",
+        "SP18",
+        "SP20",
+        "SP24",
+        "SP27"
+      ],
+      "scope": "Unified local multi-graph app: explicit CSV/XLSX intake, read-only workbook, row pick/project, reviewed OLS, fit/residual views, graph editing and scientific project save/restore; no duplicate renderer or solver.",
+      "evidence": {
+        "command": "python -m pytest -q tests/test_analysis_checkpoint_ui.py tests/test_analysis_ui_browser.py tests/test_workspace_app_browser.py tests/test_analysis_workspace_http.py tests/test_analysis_workspace.py tests/test_result_graph.py tests/test_import_fit.py tests/test_workbook_bridge.py",
+        "passed": 47,
+        "chromium_tests": 4,
+        "elapsed_seconds": 21.83,
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8, SciPy 1.17.0, NumPy 2.3.5, Chromium/Playwright",
+        "browser_transport": "Actual browser DOM gestures and app assets with Python API callback; HTTP transport tested separately",
+        "native_browser_navigation": "NOT_VERIFIED",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_analysis_ui_browser.py; tests/test_analysis_checkpoint_ui.py",
+      "source": "examples/ANALYSIS-UI-SOURCE.json",
       "production_ready": false
     }
   ],

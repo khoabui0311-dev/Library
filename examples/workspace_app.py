@@ -117,7 +117,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/graphs':return self.send_json(api.w.list())
             if self.path=='/templates':return self.send_json(api.r.list())
             files={'/':(ROOT/'examples'/'workspace_app.html','text/html'),
-                   '/workspace-app.mjs':(ROOT/'examples'/'workspace-app.mjs','text/javascript')}
+                   '/workspace-app.mjs':(ROOT/'examples'/'workspace-app.mjs','text/javascript'),
+                   '/analysis-ui.mjs':(ROOT/'examples'/'analysis-ui.mjs','text/javascript')}
             for name in ('geometry','overlay','render-scheduler','workspace-views','range-tool','viewport','curve-picking'):
                 files['/'+name+'.mjs']=(BASE/(name+'.mjs'),'text/javascript')
             if self.path not in files:return self.reply(404,b'Not found','text/plain')
