@@ -106,3 +106,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [GI-WORKSPACE-STORE-01](components/graph-interaction/WORKSPACE-STORE.md): versioned local graph checkpoints, renderer validation and atomic replacement; 22 focused tests including app regression. Explicit backend API, no save/restore UI yet.
 
 [ANA-PROJECT-STORE-01](components/workbook/PROJECT-STORE.md): scientific project checkpoints with workbook and frozen result lineage; 22 focused tests including actual OLS/renderer roundtrip. Raw files external; UI merge pending.
+
+[ANA-PROJECT-UI-01](examples/PROJECT-UI.md): unified scientific project Save/Restore controls backed by AnalysisWorkspace and ProjectStore. 49 focused tests across two runs; retains import/workbook/fit/result/pick/row API. Supersedes the graph-only checkpoint UI candidate; experimental, no independent release approval.
