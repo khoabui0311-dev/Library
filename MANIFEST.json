@@ -2053,7 +2053,12 @@
       },
       "test": "tests/test_transactions.py; tests/test_browser_transactions.py",
       "source": "components/graph-interaction/TRANSACTION-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "followup": {
+        "component": "GI-VIEWPORT-01",
+        "transactions_blob": "5c8c43d38699b0004f36780c4c1d43032be1f255",
+        "note": "Extended axis-domains transaction; 28 Python/Chromium tests passed in combined regression."
+      }
     },
     {
       "id": "GI-STUDIO-DEMO-02",
@@ -2099,6 +2104,43 @@
         "scope": "Direct axis tick edit, measured curve editing, exact legend anchor, style/history, redo branch invalidation, no-op/stale handling, Host/Origin checks and Escape draft cancellation; no new renderer or duplicate demo",
         "production_ready": false
       }
+    },
+    {
+      "id": "GI-SCHEDULER-01",
+      "path": "components/graph-interaction/render-scheduler.mjs",
+      "state": "TESTED",
+      "source_groups": [
+        "SP14"
+      ],
+      "scope": "Fair single-worker preview scheduling with per-graph latest pending, lifetime tokens and DPI-aware requests; Node unit tests only",
+      "evidence": {
+        "tests_passed": 8,
+        "environment": "Node 22.16.0",
+        "browser": "NOT_RUN",
+        "independent_review": "NOT_RUN"
+      },
+      "test": "tests/test_render_scheduler.mjs",
+      "source": "components/graph-interaction/SCHEDULER-VIEWPORT-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "GI-VIEWPORT-01",
+      "path": "components/graph-interaction/viewport.mjs",
+      "state": "TESTED",
+      "source_groups": [
+        "SP13",
+        "SP20"
+      ],
+      "scope": "Independent axis-domain mapping and atomic zoom/reset transaction, including reversed axes; DOM drag integration not implemented",
+      "evidence": {
+        "node_tests_passed": 7,
+        "python_tests_passed": 3,
+        "regression_tests_passed": 25,
+        "independent_review": "NOT_RUN"
+      },
+      "test": "tests/test_viewport.mjs; tests/test_zoom_transaction.py",
+      "source": "components/graph-interaction/SCHEDULER-VIEWPORT-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
