@@ -108,3 +108,7 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [ANA-PROJECT-STORE-01](components/workbook/PROJECT-STORE.md): scientific project checkpoints with workbook and frozen result lineage; 22 focused tests including actual OLS/renderer roundtrip. Raw files external; UI merge pending.
 
 [ANA-PROJECT-UI-01](examples/PROJECT-UI.md): unified scientific project Save/Restore controls backed by AnalysisWorkspace and ProjectStore. 49 focused tests across two runs; retains import/workbook/fit/result/pick/row API. Supersedes the graph-only checkpoint UI candidate; experimental, no independent release approval.
+
+## Direct component retrieval and workflow recipes
+
+[Recipe index](recipes/README.md): `python tools/get_component.py --id ANA-PROJECT-UI-01 --verify` or `python tools/get_component.py --recipe scientific-workspace --verify`. The resolver passed 9 temporary-Git-repository tests; direct ID and explicit recipe inventories include provenance/test paths and pinned checkout blob checks. Three initial recipes: scientific-workspace, publication-bundle and line-format. The full inventory has not been validated on a complete checkout in this iteration. No new scientific qualification or downstream release.
