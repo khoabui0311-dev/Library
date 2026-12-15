@@ -1898,6 +1898,28 @@
       "test": "tests/test_overlay.py",
       "source": "components/plotting/OVERLAY-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "PUB-PREFLIGHT-01",
+      "path": "components/publication/journal_preflight.py",
+      "state": "TESTED",
+      "source_groups": [
+        "PUB10",
+        "PUB11",
+        "PUB13",
+        "PUB16"
+      ],
+      "scope": "Original limited ACS manuscript preflight; live figure and raster both-axis checks; unsupported profiles UNKNOWN",
+      "evidence": {
+        "environment": "Linux, Matplotlib 3.10.8 Agg, Pillow 12.3.0",
+        "tests_passed": 9,
+        "remote_blob_match": true,
+        "independent_review": "NOT_RUN",
+        "vector_qa": "NOT_RUN"
+      },
+      "test": "tests/test_journal_preflight.py",
+      "source": "components/publication/PREFLIGHT-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
@@ -3086,6 +3108,6 @@
     }
   ],
   "external_intake_revision": "0.2.0-draft",
-  "publication_intake_revision": "0.3.0-draft",
+  "publication_intake_revision": "0.4.0-draft",
   "polylab_intake_revision": "0.1.0-draft"
 }
