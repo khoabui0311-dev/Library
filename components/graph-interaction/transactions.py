@@ -53,13 +53,20 @@ class History:
             return ('title',), _text(v)
         if kind == 'axis-label' and key in self._doc['axes']:
             return ('axes',key,'label'), _text(v)
-        if kind == 'axis-domain' and key in self._doc['axes']:
-            if not isinstance(v,dict) or set(v) != {'limits','scale'}:
-                raise ValueError('Invalid axis domain')
-            lim, scale = v['limits'], v['scale']
-            if not isinstance(lim,list) or len(lim)!=2 or not all(_finite(x) for x in lim) or lim[0]==lim[1] or scale not in ('linear','log') or (scale=='log' and min(lim)<=0):
-                raise ValueError('Invalid axis domain')
-            return ('axes',key), {**self._doc['axes'][key], 'limits':list(lim),'scale':scale}
+        if kind in ('axis-domain', 'axis-domains'):
+            axes = self._doc['axes']
+            def validated(axis, spec):
+                if axis not in axes or not isinstance(spec,dict) or set(spec) != {'limits','scale'}:
+                    raise ValueError('Invalid axis domain')
+                lim, scale = spec['limits'], spec['scale']
+                if not isinstance(lim,list) or len(lim)!=2 or not all(_finite(x) for x in lim) or lim[0]==lim[1] or scale not in ('linear','log') or (scale=='log' and min(lim)<=0):
+                    raise ValueError('Invalid axis domain')
+                return {**axes[axis], 'limits':list(lim),'scale':scale}
+            if kind == 'axis-domain':
+                return ('axes',key), validated(key,v)
+            if key != 'panel-1' or not isinstance(v,dict) or not v:
+                raise ValueError('Invalid panel domain transaction')
+            return ('axes',), {**axes, **{axis:validated(axis,spec) for axis,spec in v.items()}}
         if kind in ('series-label','series-color','series-linewidth','series-linestyle'):
             i = next((i for i,s in enumerate(self._doc['series']) if s['id']==key),None)
             if i is None:
