@@ -1,0 +1,46 @@
+{
+  "id": "GI-WORKSPACE-VIEWS-01",
+  "date": "2026-12-15",
+  "version": "0.1.0-draft",
+  "source_groups": [
+    "SP10",
+    "SP12",
+    "SP14"
+  ],
+  "reuses": [
+    "GI-WORKSPACE-01",
+    "GI-DOM-01",
+    "GI-SCHEDULER-01"
+  ],
+  "blobs": {
+    "components/graph-interaction/workspace-views.mjs": "37e3590cc1f56e577b1e8d3d1637809edba1673a",
+    "components/graph-interaction/overlay.mjs": "93e54cae0adf6c9481757301e2a0fefbb0fb1f07",
+    "tests/test_workspace_views.py": "f87a9d94bd8a0e9b5aacf822e0efabef93613e60"
+  },
+  "verified_dependencies": {
+    "components/graph-interaction/render-scheduler.mjs": "3a3b4f59c9a755367d16397e60ebba7fa8cb1af6",
+    "components/graph-interaction/geometry.mjs": "7fa05549c6aca5bfa5736b3f2e5a07bf61e8914e",
+    "components/graph-interaction/workspace.py": "3ee612a8d616b81370957c48e51f1850ffc276bc",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966",
+    "components/graph-interaction/transactions.py": "ff19b0ecd2b2d66c2b3d40fed2c9953004f016e8",
+    "tests/test_workspace.py": "7a625f7c13b48b811852b536873c2959b211287e"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Chromium 144.0.7559.96, pytest 9.0.2, Playwright",
+    "command": "PYTHONPATH=components/graph-interaction python -m pytest -q tests/test_workspace_views.py tests/test_workspace.py",
+    "new_browser_tests_passed": 4,
+    "workspace_regression_tests_passed": 10,
+    "total_passed": 14,
+    "elapsed_seconds": 14.69,
+    "remote_changed_blobs_match": true,
+    "browser_harness": "Two actual DOM overlays with synthetic DMA/FTIR, real Matplotlib packets, DPR=2; local JS imported as data URLs in about:blank and Python Workspace called via Playwright. Controlled gates simulate pending preview and delayed completion after real image decode. No native HTTP navigation.",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "Reusable browser view coordinator and test harness, not a standalone user-facing multi-graph app or native HTTP integration.",
+    "Caller owns backend open/close, durable edit serialization, stale draft handling, event error reporting and transport recovery. publishEdit accepts committed responses and never submits or coalesces durable edits; if decode fails after backend commit, caller must resync via current revision preview before further editing. Do not rebase delayed edit commands to the latest revision.",
+    "Scheduler serializes previews only; no hung-job timeout or backend cancellation. Viewport/range and template mapping UI not integrated here. No full repo regression, standalone overlay legacy regression, performance benchmark, mobile or independent review."
+  ]
+}
