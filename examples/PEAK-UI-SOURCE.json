@@ -1,0 +1,106 @@
+{
+  "id": "ANA-PEAK-UI-01",
+  "task": "LIB-C01",
+  "owner": "CORE",
+  "base": "eeeca86cbc281a56084bdfe8d93e8bf5627e5552",
+  "prior_candidate": "integration/peak-area-ui@8a201486273bc10360eccc720149b3504f5336ef",
+  "reuses": [
+    "ANA-PEAK-AREA-01",
+    "ANA-PEAK-WORKSPACE-01",
+    "ANA-WORKBOOK-UI-01",
+    "ANA-DUAL-IMPORT-01",
+    "ANA-PROJECT-UI-01",
+    "GI-RANGE-01",
+    "GI-DOM-01",
+    "ANA-PROJECT-STORE-01"
+  ],
+  "scope": "UI only. No scientific primitive, backend schema, root registry or downstream changes. Existing candidate UI and five tests reused without merging historical root changes; added interior anchor and candidate selection UI, plus two new acceptance tests.",
+  "blobs": {
+    "examples/analysis-ui.mjs": "48a57c93123954bb9b193e56a5e9f6f60782f2e5",
+    "examples/workspace-app.mjs": "1c5fda19132cb5378420ad8159fd8ce70ebf26c7",
+    "tests/test_peak_ui_browser.py": "e2cbe3772dca3a68b041dc4ba5c6629b48d83ef5",
+    "tests/test_lib_c01_browser.py": "178bef4a4c74e3b24157c9c22ab7451e6680ddac"
+  },
+  "verified_dependencies": {
+    "components/electrochemistry/core.py": "76cef8994ccde2a466790bb08d866843e661e162",
+    "components/graph-interaction/analysis_selection.py": "42f068e58065cc2229885fee360afa25c0126c98",
+    "components/graph-interaction/curve-picking.mjs": "473d0933b849677f140e3fabd9813f15cca02f62",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+    "components/graph-interaction/format_transfer.py": "93fbded20540b5ea44c471789bc598e30ed069af",
+    "components/graph-interaction/geometry.mjs": "7fa05549c6aca5bfa5736b3f2e5a07bf61e8914e",
+    "components/graph-interaction/overlay.mjs": "93e54cae0adf6c9481757301e2a0fefbb0fb1f07",
+    "components/graph-interaction/range-tool.mjs": "bd43882ac986e2de9c4b3bed2365863aa7bb4ed4",
+    "components/graph-interaction/render-scheduler.mjs": "3a3b4f59c9a755367d16397e60ebba7fa8cb1af6",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966",
+    "components/graph-interaction/template_registry.py": "9e87bc54f6e3f2a31bb4770427b88e07050f6fa2",
+    "components/graph-interaction/transactions.py": "ff19b0ecd2b2d66c2b3d40fed2c9953004f016e8",
+    "components/graph-interaction/viewport.mjs": "055490f173c92bf1ae2e15d17c0dbd53e7fd881c",
+    "components/graph-interaction/workspace-views.mjs": "37e3590cc1f56e577b1e8d3d1637809edba1673a",
+    "components/graph-interaction/workspace.py": "d5f8b251d3e798998eb8c633da86b8c4ce889fb5",
+    "components/graph-interaction/workspace_store.py": "aba0bbbaaf3ffa8c13e17ec4223ee0ab88d223fb",
+    "components/workbook/analysis_bridge.py": "9d1ac897de2d5a6c9bd04911607a1f96cb53d012",
+    "components/workbook/analysis_workspace.py": "801fb0a085a4e7af3b244e44d1e20b2d86d617e0",
+    "components/workbook/linear_fit.py": "0ec8c5fbb6aa84035b8ef770b7a20061d71e917d",
+    "components/workbook/peak_area.py": "b4d10333703b040fb8fc1d1b6d1a4629d5601fc5",
+    "components/workbook/project_store.py": "08ed70ec11499f9a2846835223bdcda65228e041",
+    "components/workbook/result_graph.py": "afe04142b6eecba698c1a360ad47a89c9e84b230",
+    "components/workbook/table_import.py": "d2d7f252cb30a3e2eb418625d9bb266e50497141",
+    "components/workbook/workbook.py": "91b6e99015ecf8a2af470789b13761ebefb3b7c0",
+    "examples/workspace_app.html": "1f85a1c8ddc9d7922630d128c41294cd241a6689",
+    "examples/workspace_app.py": "aa247cfde3e5d0e134762074187e3b7f526a708c"
+  },
+  "verified_regression_blobs": {
+    "tests/test_analysis_workspace.py": "7b1daa0621421652215d8cb91ff2cf324f8d73b6",
+    "tests/test_project_store.py": "b3a33808fdd277c2acf71f3d6db020c24da62a0f",
+    "tests/test_peak_workspace.py": "9ed92a41c8cb3016a9a50047142f5e2735fa7021",
+    "tests/test_workspace_app.py": "cec6e1aba42d818ff08c6d27a3a9df40e799d6e3",
+    "tests/test_workspace_app_browser.py": "bf14417c2134255f4396ab00dce3c96cc5ed9a22",
+    "tests/test_dual_axis_import.py": "664c50ffa0660ace56f147aa4314e11a2de88504",
+    "tests/test_checkpoint_app.py": "d8a7102fc53e758b2418174031f83f090f181e32",
+    "tests/test_workspace_store.py": "d2652e98edd2e5b04869e656dfdca9273ad85c65"
+  },
+  "loader": {
+    "path": "tests/test_analysis_ui_browser.py",
+    "remote_full_sha": "7b63a53f37a53d57bafe2a7cc72f9df401699c6a",
+    "local_exact_prefix_sha": "d375cc0fc976023f5889ca886132599dcbd67422",
+    "note": "Exact prefix through load()/TrackingAPI verified against pinned source; local subset omits that file's two test functions, which were not executed. No change to repository loader."
+  },
+  "provenance": {
+    "upstream": "Existing source lineage through ANA-WORKBOOK-UI-01, ANA-PEAK-AREA-01 and ANA-PEAK-WORKSPACE-01; no new upstream code imported.",
+    "sciplot_revision": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+    "license": "SciPlotStudio archived MIT; existing attribution unchanged. See licenses/README.md. No blanket release license asserted; new contributions and consumer reuse subject to owner approval. No new dependencies."
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, pytest 9.0.2, Matplotlib 3.10.8, SciPy 1.17.0, Node 22.16.0, installed Chromium and Playwright",
+    "runs": [
+      {
+        "command": "python -m pytest -q tests/test_lib_c01_browser.py tests/test_peak_ui_browser.py",
+        "passed": 7,
+        "seconds": 25.33
+      },
+      {
+        "command": "python -m pytest -q tests/test_peak_workspace.py tests/test_analysis_workspace.py tests/test_project_store.py tests/test_workspace_app.py tests/test_workspace_app_browser.py tests/test_dual_axis_import.py tests/test_checkpoint_app.py tests/test_workspace_store.py",
+        "passed": 63,
+        "seconds": 57.5
+      }
+    ],
+    "total_passed": 70,
+    "new_c01_tests": 2,
+    "reused_candidate_tests": 5,
+    "baseline_regression_tests": 63,
+    "js_syntax": "PASS: node --check examples/analysis-ui.mjs; node --check examples/workspace-app.mjs",
+    "remote_changed_code_test_blobs_match": true,
+    "expected_actual": "Invalid endpoint/duplicate anchor inputs rejected without execution; explicit interior row record-5 yields anchors record-2/5/8; actual candidates record-3/7; selected peak x=5; polarity change removes candidate hints; mixed OLS/area style/zoom/save/restore succeeded with both numerical execution functions disabled and preserved frozen results/data hashes/PNG.",
+    "browser": "Real Chromium with existing Python API callback harness; actual HTTP tested in separate regressions. Local reconstructed subset, not native HTTP browser navigation or exact full checkout.",
+    "native_browser_http": "NOT_VERIFIED",
+    "independent_scientific_review": "SCI S01 / PM pending",
+    "production_ready": false
+  },
+  "limits": [
+    "Candidate suggestions are transient last-result metadata, matched by graph ID/revision/data SHA/series/view/selected row IDs/baseline/polarity. User can enter a measured row manually; backend validates it. Explicit area run creates a frozen run, not a read-only candidate-preview endpoint.",
+    "No automatic peak search on changing controls, no new solver or numerical validation claimed. Interior anchors are comma-separated measured row IDs; no graphical anchor drag or area shading, outside C01 required scope.",
+    "Source-card summaries and candidate hints are not restored automatically; frozen run records and result graph documents persist. Raw source archive, native browser transport, full-repository test/recipe/dependency/license qualification remain Q01 gates.",
+    "Existing numerical limitations apply; generic I-E area is not charge without a valid conversion contract. SCI S01 owns independent science review.",
+    "Only PM may update manifest/roadmap/recipes and merge. PR candidate TESTED, not READY or DONE."
+  ]
+}
