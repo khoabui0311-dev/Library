@@ -14,3 +14,6 @@ Owner requirement: ordinary workbook plots, scientific-analysis plots and Figure
 
 ## Component and recipe retrieval
 Use `python tools/get_component.py --id COMPONENT-ID --verify` for adapted components and `python tools/get_component.py --recipe scientific-workspace --verify` for explicit workflow inventories. See [recipes/README.md](recipes/README.md). Continue to use get_tool.py for archived source-group IDs. A pinned-blob check does not replay historical tests or grant approval. Review dependencies, licenses and method-specific validation before consumer integration.
+
+## Source scope — owner decision, 2026-12-15
+For the remaining Library roadmap, reuse the sources researched and indexed on 14–15 December 2026, including the Phong, Thuan and publication archives and existing KPA components. Prioritize integration, validation and recipes rather than expanding the source catalog or introducing new frameworks. Record any unmet capability as a gap; obtain owner approval before widening the research scope. Existing license and scientific validation gates remain mandatory.
