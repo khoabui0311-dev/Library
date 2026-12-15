@@ -56,13 +56,17 @@ PR #3 at ad7ca8dafe366f89d5e6571f35db19b6d9fde723 is clean/mergeable, six scoped
 
 C01-Q is INCOMPLETE: exact checkout unavailable (GitHub DNS failure), native Chromium loopback blocked; zero new candidate executions. PR #3 remains unmerged; S01 final report not posted. PM accepts C02-PREP as a planning deliverable only. To avoid serial idle time, C02-A #5 is READY for isolated development from latest main, not from PR #3. Exclusive paths per #5; no composition schema, UI or scientific changes. C02-B/C, integration and merge remain gated by C01/S01 acceptance and PM review. CORE claims #5 next; SCI V2 continues #2, explicitly superseding the exhausted predecessor session without repeating verified work. C01 qualification requires an external environment with exact Git checkout and native HTTP browser; no gate bypass. No release authorization.
 
+## Scheduled execution — owner authorization 2026-12-15
+
+Three active ChatGPT schedules: CORE Worker, SCI Worker, PM Reviewer; every three hours, nominal starts 18:00, 19:00, 20:00 Europe/Paris on Dec 15 (flexible timing). Manual implementation sessions hand over existing claims to their corresponding scheduled role; do not run concurrently. CORE resumes C02-A #5; SCI resumes S01 #2; PM reviews exact candidates, coordinates readiness and integration only under existing gates. First scheduled run must verify actual GitHub access and execution availability. No bypass of C01-Q or S01 gates, no additional source, scope, consumer work or release. See AGENTS.md. Scheduling is not proof of actual successful execution.
+
 ## Working protocol (mandatory)
 
 1. On every "next step", fetch current main, AGENTS.md, this roadmap, manifest, and open task issues. Identify your role. If no READY task for role, report blocker rather than invent a phase.
 2. Before editing, claim the matching issue with role, base commit, write paths, planned tests and IN PROGRESS; check for existing claim and overlapping writes. Only one session per role/task; PM resolves race/conflict, comments are not atomic locks. Do not start overlapping work.
 3. Create task-specific branch `work/lib-c01` or `work/lib-s01` (unique suffix for retry if needed). No direct implementation commits on main. Keep changes scoped; never overwrite another branch or force push. Before PR, recheck current main and report overlap. Do not merge your own PR; PM reviews/coordinates integration and updates manifest/roadmap serially.
 4. Evidence: commit/tree, changed paths, source IDs, upstream license and dependency closure, exact commands, environment, expected/actual, failures, test limitations, regression and browser artifacts where appropriate. Historical test counts are not current full-suite evidence.
-5. Handover via task issue: status, commit/PR, component IDs, API/contract impact, dependency requests, test evidence, blockers and next recommended task. No production READY or consumer release without owner approval. No scheduled jobs authorized.
+5. Handover via task issue: status, commit/PR, component IDs, API/contract impact, dependency requests, test evidence, blockers and next recommended task. No production READY or consumer release without owner approval. Only the three owner-authorized schedules in AGENTS.md are authorized.
 
 ## Historical mapping
 
