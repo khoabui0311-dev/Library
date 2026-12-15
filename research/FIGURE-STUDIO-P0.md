@@ -38,3 +38,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### GI-P0-02/03 progress — direct DOM overlay
 [GI-DOM-01](../components/graph-interaction/DOM-OVERLAY.md) passed 7 real Chromium tests using actual Matplotlib packets, DPR=2, without localhost navigation. Direct double-click routing, legend-entry drag, one command at release, cancellation, stale packet rejection and re-rendered legend anchor demonstrated. Separate GI-DOC-DEMO-01 HTTP demo remains unchanged and its previous localhost smoke test remains blocked. Next connect overlay to graph document/server and implement typed transaction, undo/redo and multi-graph scheduling. No production approval.
+
+### GI-P0-03/04 progress — transaction round trip
+[GI-TRANSACTION-01](../components/graph-interaction/TRANSACTIONS.md) implements presentation delta history, legend anchor, axis-domain and series-style commands, undo/redo and render-before-commit. 13 new Python + 1 new Chromium integrated test + 7 overlay regressions passed in one run (21 total). Actual drag -> Python callback -> Matplotlib -> browser -> Undo/Redo -> label edit demonstrated; source SHA unchanged. Legacy HTTP demo still unchanged; persistence, multi-graph scheduling, actual visible curve/axis editor and independent review remain open.
