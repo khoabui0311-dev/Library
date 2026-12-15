@@ -15,15 +15,17 @@ def data_hash(doc):
     return hashlib.sha256(json.dumps(fields, allow_nan=False, sort_keys=True).encode()).hexdigest()
 
 
-def render(doc, dpi=120):
-    """Return image and geometry from the SAME draw, in top-left image pixels."""
-    if not isinstance(dpi, int) or not 50 <= dpi <= 300:
-        raise ValueError('DPI outside preview range')
+def _build_artists(ax, doc, panel_id):
+    """Build the existing line artists on a fresh caller-owned rectilinear Axes.
+
+    Return twin, axis map, ordered lines and panel-qualified hit registrations.
+    No draw, scientific processing or mutation of the document. Caller owns
+    figure lifetime; discard the figure on failure. Single-graph use only here.
+    """
+    if not isinstance(panel_id, str) or not panel_id or ':' in panel_id or ax.name != 'rectilinear' or ax.has_data():
+        raise ValueError('Fresh rectilinear axes and stable panel ID required')
     if not doc['series'] or len({s['id'] for s in doc['series']}) != len(doc['series']):
         raise ValueError('Series IDs must be unique')
-    digest = data_hash(doc)
-    fig = Figure(figsize=(6, 4), dpi=dpi, layout='constrained')
-    ax = fig.subplots()
     right = ax.twinx() if 'y2' in doc['axes'] else None
     axes = {'x': ax.xaxis, 'y': ax.yaxis}
     if right is not None:
@@ -52,8 +54,22 @@ def render(doc, dpi=120):
     anchor = doc.get('legend_anchor')
     legend_opts = {} if anchor is None else dict(bbox_to_anchor=anchor, bbox_transform=ax.transAxes, borderaxespad=0)
     legend = ax.legend(lines, [s['label'] for s in doc['series']], loc='upper left', frameon=False, **legend_opts)
-    objects = [('legend','panel-1','legend',legend,5)]
-    objects += [('series:'+s['id'],'panel-1','series-label',label,40) for s,label in zip(doc['series'],legend.get_texts())]
+    objects = [(panel_id+':legend',panel_id,'legend',legend,5)]
+    objects += [(panel_id+':series:'+s['id'],panel_id,'series-label',label,40) for s,label in zip(doc['series'],legend.get_texts())]
+    return right, axes, lines, objects
+
+
+def render(doc, dpi=120):
+    """Return image and geometry from the SAME draw, in top-left image pixels."""
+    if not isinstance(dpi, int) or not 50 <= dpi <= 300:
+        raise ValueError('DPI outside preview range')
+    digest = data_hash(doc)
+    fig = Figure(figsize=(6, 4), dpi=dpi, layout='constrained')
+    ax = fig.subplots()
+    right, axes, lines, objects = _build_artists(ax, doc, 'panel-1')
+    # Preserve the legacy unqualified object hit IDs for existing consumers.
+    objects = [(key.split(':',1)[1], pid, kind, artist, priority)
+               for key,pid,kind,artist,priority in objects]
     packet = preview(fig, doc['id'], doc['revision'], [('panel-1',ax,right)], objects)
     meta = {k:dict(packet['axes'][0][k], label=doc['axes'][k]['label']) for k in axes}
     w,h = packet['width'],packet['height']
