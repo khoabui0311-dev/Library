@@ -1920,6 +1920,28 @@
       "test": "tests/test_journal_preflight.py",
       "source": "components/publication/PREFLIGHT-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "PUB-BUNDLE-01",
+      "path": "components/publication/figure_bundle.py",
+      "state": "TESTED",
+      "source_groups": [
+        "PUB12",
+        "PUB16",
+        "PUB09"
+      ],
+      "scope": "Narrow original P10/P12 contract, source CSV bindings, SHA-256 bundle, vertical line rendering via PUB-CORE-01",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Pillow 12.3.0",
+        "tests_passed": 11,
+        "remote_blob_match": true,
+        "independent_review": "NOT_RUN",
+        "svg_export": "PASS",
+        "integrated_preflight": "NOT_RUN"
+      },
+      "test": "tests/test_figure_bundle.py",
+      "source": "components/publication/BUNDLE-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
@@ -3108,6 +3130,6 @@
     }
   ],
   "external_intake_revision": "0.2.0-draft",
-  "publication_intake_revision": "0.4.0-draft",
+  "publication_intake_revision": "0.5.0-draft",
   "polylab_intake_revision": "0.1.0-draft"
 }
