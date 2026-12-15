@@ -62,3 +62,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [PolyLab source catalog](research/POLYLAB-CATALOG.md) — 12 pinned upstream reference groups (PL01–PL12) with source/license blob identities, adoption constraints and required tests. Retrieve with `python tools/get_tool.py --id PL01` or `python tools/get_tool.py --wp PL-WP6`. No production dependency approved. Additional discovery queue remains unpinned.
 
 [PUB-PREFLIGHT-01](components/publication/PREFLIGHT.md): tested experimental ACS manuscript preflight; nine unit tests, three limited profiles. No production approval.
+
+[PUB-BUNDLE-01](components/publication/BUNDLE.md): experimental figure contract and integrity bundle, 11 passing local tests, source/outputs SHA-256, SVG rerender through PUB-CORE-01. Not production ready.
