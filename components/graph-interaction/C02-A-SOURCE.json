@@ -1,0 +1,99 @@
+{
+  "task": "LIB-C02-A",
+  "proposed_component_id": "GI-FROZEN-EXPORT-01",
+  "owner": "CORE",
+  "base": "21882707f2d6f9e648227c8d186404672338aa3a",
+  "scope": "Isolated single-graph candidate only; root registry not changed.",
+  "reuses": [
+    "GI-DOC-DEMO-01",
+    "GI-RENDER-01",
+    "PUB-CORE-01",
+    "WB-SNAPSHOT-01",
+    "WB-GRAPH-01",
+    "ANA-RESULT-GRAPH-01",
+    "ANA-PEAK-WORKSPACE-01"
+  ],
+  "upstream": {
+    "repository": "lephong2810/SciPlotStudio",
+    "revision": "cde89d0d2f2e3c50e449568f6ef6c90f54ad1ba",
+    "path": "sciplot/docs/studio.py",
+    "lines": "781-788,897-1024",
+    "source_ids": [
+      "SP09",
+      "SP21",
+      "SP30"
+    ],
+    "license": "MIT",
+    "blob": "86d158dad60f72b1d516710ff12f722371f847f6",
+    "note": "Refactor existing original KPA adaptation, no new upstream code copied. Preserve upstream notices; owner contribution license approval remains open."
+  },
+  "blobs": {
+    "components/graph-interaction/figure_document.py": "d574788bd865a5e12ea1131f0c6d8a0686835c11",
+    "components/graph-interaction/frozen_export.py": "81ce77f9821f1e928f14c489590818691f67a4a0",
+    "tests/test_lib_c02_a.py": "ff1a9b9ef588881f86298b606a8cb1c23b581fa0"
+  },
+  "dependencies_and_regression_blobs": {
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966",
+    "components/graph-interaction/analysis_selection.py": "42f068e58065cc2229885fee360afa25c0126c98",
+    "components/publication/publication.py": "4745fb83234483bcacfe9279994acbfde0911776",
+    "components/workbook/workbook.py": "91b6e99015ecf8a2af470789b13761ebefb3b7c0",
+    "components/workbook/analysis_bridge.py": "9d1ac897de2d5a6c9bd04911607a1f96cb53d012",
+    "components/workbook/result_graph.py": "afe04142b6eecba698c1a360ad47a89c9e84b230",
+    "components/workbook/linear_fit.py": "0ec8c5fbb6aa84035b8ef770b7a20061d71e917d",
+    "examples/figure_demo.py": "9137f047d785acfcba360ef3c7ae52971732d27d",
+    "tests/test_render_bridge.py": "0c0ddb42e4d4735fe19c34c09554422e5d490271",
+    "tests/test_renderer_bridge.py": "008afede12bec692b0eaee8293bac7d6d8453af0",
+    "tests/test_publication.py": "ef5aebb3159ebf2c486d459dbc1c0ceb59b2255d"
+  },
+  "legacy_reference_blob": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+  "evidence": {
+    "environment": "Linux x86_64, Python 3.13.5, Matplotlib 3.10.8, NumPy 2.3.5, SciPy 1.17.0, Pillow 12.3.0, pytest 9.0.2",
+    "execution_scope": "Reconstructed local subset, all listed source/test file blobs verified against pinned branch, not exact full checkout. Git clone unavailable (Could not resolve host: github.com).",
+    "commands": [
+      {
+        "command": "python -m py_compile components/graph-interaction/figure_document.py components/graph-interaction/frozen_export.py",
+        "status": "PASS"
+      },
+      {
+        "command": "python -m pytest -q tests/test_lib_c02_a.py",
+        "passed": 24,
+        "seconds": 5.82
+      },
+      {
+        "command": "PYTHONPATH=components/graph-interaction:components/publication:components/workbook python -m pytest -q tests/test_lib_c02_a.py tests/test_render_bridge.py tests/test_renderer_bridge.py tests/test_publication.py",
+        "passed": 41,
+        "new_tests": 24,
+        "existing_tests": 17,
+        "seconds": 8.55
+      }
+    ],
+    "parity": {
+      "method": "Run exact old module (git blob aee0cdf...) and new module in same interpreter/runtime on identical fixture documents; compare entire overlay_packet dict including base64 PNG bytes, dimensions, data hash, axes, hit IDs/geometry, projection and row IDs.",
+      "fixtures": [
+        "legacy DMA",
+        "masked reversed dual-Y/log workbook",
+        "OLS fit",
+        "OLS residual",
+        "nonmonotone repeated-X/null CV reference"
+      ],
+      "dpi": [
+        80,
+        120,
+        240
+      ],
+      "expected": "exact equality",
+      "actual": "15/15 exact packet matches",
+      "reproduce": "See C02-A.md; separate local comparison, not included in 41 pytest cases."
+    },
+    "known_answer": "PNG 150 x 100 mm @180 DPI within one pixel; SVG physical dimensions 425.19685 x 283.46457 pt, live text and vector paths, no embedded raster. Artist data, masks, order, labels, color/line widths/styles and ordered domains verified before actual save; explicit font size 8 pt. Frozen OLS slope=2, selected rows x=1..4 and null outside selection; measured/derived role resolution and SVG export with both run_linear/linregress patched to raise, result/source/doc unchanged. 14 invalid export cases reject without creating files; injected save failure preserves existing destination.",
+    "remote_changed_blobs_match": true,
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "No C02-B/C, UI, composition, project schema, journal profile or bundle migration; no change to scientific methods. Browser, full checkout, other legacy suites and actual peak/area export not exercised; OLS fit/residual tested, peak/area uses same existing validator but remains unqualified for export.",
+    "Uses pinned private result_graph._verify_view; no independent numerical recalculation or authentication of coordinated rehash, raw instrument source or current workspace ownership. Expected identity must originate from a trusted committed snapshot. Reference kind has no scientific lineage. Caller archives returned receipt separately; no metadata embedded in PNG/SVG, no bundle.",
+    "Single-graph existing line-series schema only. Explicit physical dimensions/font/DPI; 50–1200 integer DPI, 40M canvas pixel budget and max dimension 32768 pixels; Matplotlib rcParams not fully pinned (font fallback/layout/default styles may vary), no byte deterministic cross-environment claim. Existing log masking/clip semantics; no silent value replacement or unit conversion.",
+    "Writes a temporary file then replaces destination; no concurrency protection or power-loss durability guarantee; caller serializes access and uses private path. No native browser test, no production approval, no C01/S01 gate waiver for merge."
+  ]
+}
