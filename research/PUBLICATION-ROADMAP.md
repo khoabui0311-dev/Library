@@ -37,3 +37,6 @@ Owner authorizes Library research, reuse where permitted, and behavioral reverse
 
 ### P08 progress
 [Source audit](PUBLICATION-SOURCE-AUDIT.md): selected priority source-level review and two verified partial archives completed. Next P09 and original P11 prototype; remaining source intake and dependency review still open. No runtime tests on newly archived source.
+
+### P09/P11 progress — 2026-12-15
+[PUB-PREFLIGHT-01](../components/publication/PREFLIGHT.md) tested prototype; three ACS manuscript profiles with official source references, Science blocked by cookie wall (UNKNOWN). Nine unit tests passed; remote code/test blobs match tested local files. P09 and P11 partial, no certification. Next: Science official rules, actual vector/artist/font QA, P10 contract, P12 bundle hashes, independent review.
