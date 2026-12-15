@@ -2306,7 +2306,11 @@
       },
       "test": "tests/test_workspace.py",
       "source": "components/graph-interaction/WORKSPACE-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "checkpoint_followup": {
+        "component": "GI-WORKSPACE-STORE-01",
+        "workspace_blob": "f700ac0f835031cec5cd8e8da246e58e557ec327"
+      }
     },
     {
       "id": "WB-IMPORT-01",
@@ -2448,6 +2452,26 @@
       },
       "test": "tests/test_workspace_app.py; tests/test_workspace_app_browser.py",
       "source": "examples/WORKSPACE-APP-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "GI-WORKSPACE-STORE-01",
+      "path": "components/graph-interaction/workspace_store.py",
+      "state": "TESTED",
+      "scope": "Explicit versioned local checkpoint API, atomic replacement and renderer validation; no UI",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, pytest, Chromium via existing Playwright harness",
+        "command": "python -m pytest -q tests/test_workspace_store.py tests/test_workspace_app.py tests/test_workspace_app_browser.py",
+        "new_tests_passed": 10,
+        "app_regression_tests_passed": 12,
+        "total_passed": 22,
+        "elapsed_seconds": 17.72,
+        "remote_changed_blobs_match": true,
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_workspace_store.py",
+      "source": "components/graph-interaction/WORKSPACE-STORE-SOURCE.json",
       "production_ready": false
     }
   ],
