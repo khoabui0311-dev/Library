@@ -1992,7 +1992,12 @@
       },
       "test": "tests/test_renderer_bridge.py; tests/test_demo_api.py",
       "source": "components/graph-interaction/DOC-DEMO-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "followup": {
+        "component": "GI-TRANSACTION-01",
+        "renderer_blob": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+        "note": "Original 9-test evidence is historical at pinned source; renderer extension tested separately; legacy HTTP tests not rerun."
+      }
     },
     {
       "id": "GI-DOM-01",
@@ -2020,6 +2025,34 @@
       },
       "test": "tests/test_browser_overlay.py",
       "source": "components/graph-interaction/DOM-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "GI-TRANSACTION-01",
+      "path": "components/graph-interaction/transactions.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP12",
+        "SP16",
+        "SP18",
+        "SP20",
+        "SP21"
+      ],
+      "scope": "Presentation delta history and renderer integration; real Chromium callback roundtrip, not HTTP application integration",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Pillow 12.3.0, Chromium 144.0.7559.96, Playwright, pytest 9.0.2",
+        "command": "python -m pytest -q tests/test_transactions.py tests/test_browser_transactions.py tests/test_browser_overlay.py",
+        "new_python_tests_passed": 13,
+        "new_browser_tests_passed": 1,
+        "prior_overlay_regression_tests_passed": 7,
+        "total_passed": 21,
+        "elapsed_seconds": 14.91,
+        "changed_remote_blobs_match": true,
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_transactions.py; tests/test_browser_transactions.py",
+      "source": "components/graph-interaction/TRANSACTION-SOURCE.json",
       "production_ready": false
     }
   ],
