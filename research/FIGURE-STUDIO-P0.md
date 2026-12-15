@@ -53,3 +53,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### GI-P0-04 progress — persistent template registry
 [GI-TEMPLATE-01](../components/graph-interaction/TEMPLATE-REGISTRY.md) implements anonymous style slots, versioned single-writer local JSON, stale revision checks, strict schema/digest validation and atomic replacement. 37 tests passed (18 new, 19 format regressions); actual minimal Matplotlib Agg callback verifies style paste and undo/redo PNG equality. Existing Figure Studio renderer/UI and Chromium not exercised in this iteration. Next integrate explicit mapping UI and actual graph renderer, multi-graph scheduling and range gestures. No production approval.
+
+### Phase 3 / WP3.1 — multi-graph controller
+[GI-WORKSPACE-01](../components/graph-interaction/WORKSPACE.md) joins existing renderer, separate graph histories, pinned template versions and read-only analysis selections. Ten focused tests passed with actual Matplotlib across synthetic DMA, FTIR, relaxation and CV; six dependency blobs and two new source/test blobs match. Close/reopen is RAM-only, with a new view UUID rejecting old commands. No scheduler/UI or workbook-binding integration, no full regression or production approval. WP3.2 next: one overlay per graph and exact-revision scheduler/decode commit with view-ID guard.
