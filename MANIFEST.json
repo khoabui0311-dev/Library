@@ -2354,6 +2354,35 @@
       "test": "tests/test_import_fit.py",
       "source": "components/workbook/IMPORT-FIT-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "ANA-RESULT-GRAPH-01",
+      "path": "components/workbook/result_graph.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP04",
+        "SP11",
+        "SP18",
+        "SP24",
+        "SP27",
+        "SP35"
+      ],
+      "scope": "Frozen linear result to independent fit/residual graph documents with measured vs derived identity, exact acquisition order, two-way row reference, shared Matplotlib rendering; no new solver or browser integration",
+      "evidence": {
+        "command": "python -m pytest -q tests/test_result_graph.py tests/test_import_fit.py tests/test_workbook_bridge.py",
+        "new_tests_passed": 7,
+        "regression_tests_passed": 25,
+        "total_passed": 32,
+        "elapsed_seconds": 2.35,
+        "environment": "Linux Python 3.13.5, existing NumPy/SciPy/Matplotlib Agg environment",
+        "actual_render": "PASS",
+        "new_browser_workflow": "NOT_IMPLEMENTED",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_result_graph.py",
+      "source": "components/workbook/RESULT-GRAPH-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {

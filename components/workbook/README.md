@@ -43,3 +43,7 @@ Next: CSV/Excel import with explicit mapping, UI table selection/highlight, data
 ## Import and first scientific run
 
 [WB-IMPORT-01 / ANA-OLS-01](IMPORT-FIT.md) connects explicit CSV/XLSX import, the existing measured graph and confirmed selection to generic OLS. 12 new + 13 prior tests passed locally. Results are content-addressed records, not persistent runs or measured curves. Browser workflow and fit overlays remain pending.
+
+## Analysis result views
+
+[ANA-RESULT-GRAPH-01](RESULT-GRAPH.md) provides fit and residual graph documents using the same Matplotlib renderer, explicit measured/derived identities and bidirectional row resolution. 7 new tests and 25 regressions passed. Browser result routing remains pending; do not treat opaque derived IDs as measured row IDs.

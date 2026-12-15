@@ -94,3 +94,7 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 ## First numeric import-to-fit slice
 
 [WB-IMPORT-01 / ANA-OLS-01](components/workbook/IMPORT-FIT.md): explicit CSV/XLSX intake and confirmed generic linear fit with units, standard errors and row-level provenance. 25 local tests (12 new, 13 workbook regressions); API candidate only, no new browser integration or production approval.
+
+## Analysis result graph adapter
+
+[ANA-RESULT-GRAPH-01](components/workbook/RESULT-GRAPH.md) — frozen fit/residual graph documents, actual shared Matplotlib rendering, role-aware row mapping and selection integrity; 7 new + 25 regression tests passed locally. Browser integration remains open.
