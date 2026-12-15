@@ -86,6 +86,7 @@ class API:
             return self.w.import_plot(raw,**{k:v for k,v in body.items() if k!='raw_base64'})
         if path=='/workbook':return self.w.workbook(body)
         if path=='/fit':return self.w.fit(body['command'],body['reviewed'],run_id=body['run_id'],acknowledge_warnings=body.get('acknowledge_warnings',False))
+        if path=='/peak-area':return self.w.measure_peak(body['command'],body['reviewed'],run_id=body['run_id'],baseline=body['baseline'],polarity=body['polarity'],mode=body['mode'],peak_row_id=body.get('peak_row_id'))
         if path=='/result':return self.w.result(body['run_id'])
         if path=='/pick':return self.w.pick(body['command'],body['pick'])
         if path=='/row':return self.w.row(body['command'],body['row_id'])
@@ -126,11 +127,11 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,OSError) as exc:self.send_json({'error':str(exc)},409)
     def do_POST(self):
         if not self.local():return self.reply(403,b'Forbidden','text/plain')
-        if self.path not in ('/open','/close','/preview','/edit','/selection','/template/save','/template/get','/import','/workbook','/fit','/result','/pick','/row','/checkpoint/status','/checkpoint/save','/checkpoint/restore'):return self.reply(404,b'Not found','text/plain')
+        if self.path not in ('/open','/close','/preview','/edit','/selection','/template/save','/template/get','/import','/workbook','/fit','/peak-area','/result','/pick','/row','/checkpoint/status','/checkpoint/save','/checkpoint/restore'):return self.reply(404,b'Not found','text/plain')
         if self.headers.get_content_type()!='application/json':return self.reply(415,b'Expected JSON','text/plain')
         try:
             size=int(self.headers.get('Content-Length','0'))
-            cap=2*1024*1024 if self.path in ('/import','/fit') else 65536
+            cap=2*1024*1024 if self.path in ('/import','/fit','/peak-area') else 65536
             if not 0<size<=cap:raise ValueError('Invalid request length')
             result=self.server.api.dispatch(self.path,json.loads(self.rfile.read(size)))
             self.send_json(result)
