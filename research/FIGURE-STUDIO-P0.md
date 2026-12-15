@@ -1,0 +1,34 @@
+# Figure Studio — P0 interactive editing (owner priority)
+
+User direction 2026-12-15: direct interaction with the actual Matplotlib-rendered figure, following SciPlotStudio's renderer + hitbox overlay design, is the highest priority of Figure Studio. Journal presets, preflight and bundle extensions are secondary until a usable interactive vertical slice is demonstrated. This is a Library priority, not authorization to change consumer repositories or declare production readiness.
+
+## Core architecture
+One graph document is the presentation source of truth; scientific dataset and analysis revisions are immutable references. Python renders the figure and obtains artist bounds from the same renderer/crop/DPI, returning one atomic preview packet (image bytes or URL, actual decoded image size, graph ID, document/render revision, panel/axis metadata, stable hit IDs, object IDs, bbox and z-priority). JS places overlays over the actual image using its content rectangle, independent x/y CSS scale, pointer coordinates and device-pixel ratio where applicable. No duplicated chart styling in JS. On edits, JS sends typed presentation commands referencing stable IDs and base revision; Python re-renders from the updated graph document. Ignore stale render results. Export from the same graph document through PUB-CORE-01; preview crop and publication canvas are explicit, distinct modes.
+
+## Reuse first: exact archived sources
+SciPlotStudio by Lê Hoài Phong, MIT, pinned cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba. Use MANIFEST and original archive for exact blob identities.
+| Source group | Existing source | Use |
+|---|---|---|
+| SP09 | studio.py 897–983: _bbox_img, _union, render_graph | Python renderer metadata and artist bounds |
+| SP10–11 | app.js 1055–1084: drawHits, hitAt, localXY, pxToData, graphHover | overlay, picking, coordinate display |
+| SP12–13 | app.js 1085–1148: graphMouseDown, startDrag, startRubber | drag ghost, commit once, rubber-band zoom |
+| SP14 | app.js 991–1053: zoom and renderGraph | responsive preview and revision handling |
+| SP15–17 | app.js 1149–1172, 1208–1478: double-click/context and object dialogs | object-specific edit dispatch and draft/apply/cancel |
+| SP18–19, SP21, SP30 | plotDetails, styleOf/applyStyle, legend/text rendering, export_graph | curve style, format transfer, annotation positions and export |
+| GI-GEOMETRY-01 / GI-PICK-01 | components/graph-interaction/geometry.mjs, curve-picking.mjs | reuse tested-in-isolate geometry and curve picking candidates; Node/browser gates still open |
+
+Static review findings: upstream pxToData uses primary yscale even for y2 limits; axis metadata has only y2lim, no y2scale; axes[0] assumes a single panel; legend/fit identity partly relies on index; drag/reference values are rounded; render_graph uses tight crop and shared LAST state. Upstream drag uses mousemove/mouseup rather than pointer capture/cancel. Correct these in adaptation, do not port whole app unchanged. Render-only path must not implicitly fit/recalculate scientific results.
+
+## P0 implementation sequence / gates
+| ID | Deliverable | Acceptance |
+|---|---|---|
+| GI-P0-01 | Renderer bridge for real Matplotlib plot (linear/log, independent y2, stable artist IDs) | rendered PNG dimensions and hitboxes agree with same draw; labels, ticks, legend, title, plot area, annotations identifiable; crop offsets and reversed axes tested |
+| GI-P0-02 | Actual browser overlay and event dispatch | double click axes/labels opens specific editor; legend entry selects series by ID; direct curve picking by projected geometry; overlapping hits disambiguated; keyboard accessible alternative; resize/zoom/scroll/high-DPI tested |
+| GI-P0-03 | Edit transaction and dragging | drag legend/text with local ghost; one commit per completed gesture; cancel/Escape/pointercancel rollback; undo/redo; separate axis-fraction vs data-coordinate anchors; right-click context actions |
+| GI-P0-04 | Axis/curve editors and responsive re-render | X/Y/Y2 limits/scales independent, edit label vs unit conversion distinct, style color/marker/line/width, hide/reorder by ID; reject stale revision, no re-fit or source changes |
+| GI-P0-05 | Real browser integration demo | synthetic DMA dual-axis (G' and tan delta), log stress relaxation, CV nonmonotonic X, FTIR reversed axis; multiple independent graph windows; reload/export preserve edits, data hashes/order unchanged; reproducible Node and browser tests with screenshots and commands |
+| GI-P0-06 | Multi-panel and publication connection | panel-aware routing and stable IDs, independent zoom, same graph document feeds publication export; preflight remains a secondary concern |
+
+Do not treat screenshot illustration or JS-only assertions as evidence of actual browser integration. Deliver an executable vertical slice first, not another broad specification or duplicate plotting engine. Defer additional journal profiles/graphical abstracts until GI-P0-01 through GI-P0-05 have evidence. No new UI framework chosen by owner; use minimal framework-neutral prototype where possible and reuse existing application adapter later. No downstream modifications, automation, production release or private data publishing authorized.
+
+Current status: priority/specification saved; existing geometry and picking modules are EXTRACTED with isolated assertions, no actual DOM bridge or browser integration demonstrated. GI-P0-01 next.
