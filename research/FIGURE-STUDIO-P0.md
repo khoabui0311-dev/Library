@@ -80,3 +80,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### Phase 4 — method-aware result views
 [ANA-PEAK-WORKSPACE-01](../components/workbook/PEAK-WORKSPACE.md) joins the existing reviewed-window peak/area calculation to frozen baseline/corrected views, row lineage, mixed-method checkpoints and HTTP execution. 42 focused tests passed (9 new + 33 regressions), with five verified modified/test blobs. No browser method-selection dialog, area shading or independent numerical qualification. Reuse existing sources only.
+
+### Phase 4 — explicit peak/area browser controls
+[ANA-PEAK-UI-01](../examples/PEAK-UI.md) connects existing range review to Linear fit, Peak and Signed area with explicit baseline/polarity, multi-peak row choice, warnings, signed units and method-specific frozen views. 42 focused tests passed across two runs (5 new Chromium, 37 regression); three changed blobs match. No new sources or numerical engine. Interior baseline anchors, visual peak picking/shading, tangent/onset and publication composition remain open; no production approval.
