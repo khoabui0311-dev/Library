@@ -2,6 +2,7 @@
 from copy import deepcopy
 from math import isfinite
 import re
+from format_transfer import current_styles, plan, replace_styles
 
 MISSING = object()
 
@@ -44,6 +45,10 @@ class History:
     def _path_value(self, cmd):
         kind, key = cmd['kind'], cmd['object_id']
         v = cmd.get('value')
+        if kind == 'style-template' and key == 'graph':
+            if not isinstance(v, dict) or set(v) != {'template', 'mapping'}:
+                raise ValueError('Invalid style transfer command')
+            return ('style-batch',), plan(self._doc, v['template'], v['mapping'])
         if kind == 'legend' and key == 'legend' and cmd.get('panel_id') == 'panel-1':
             a = cmd['anchor']
             if set(a) != {'x','y'} or not all(_finite(a[k]) and -1 <= a[k] <= 2 for k in ('x','y')):
@@ -83,12 +88,18 @@ class History:
         raise ValueError('Unsupported presentation command')
 
     def _read(self,path):
+        if path == ('style-batch',):
+            return current_styles(self._doc)
         obj=self._doc
         for k in path[:-1]: obj=obj[k]
         v=obj.get(path[-1],MISSING)
         return MISSING if v is MISSING else deepcopy(v)
 
     def _candidate(self,path,value):
+        if path == ('style-batch',):
+            d = replace_styles(self._doc, value)
+            d['revision'] += 1
+            return d
         # Structural copies along one path, not a deep copy of measurement arrays.
         def replace(obj,rest):
             out=obj.copy(); k=rest[0]
