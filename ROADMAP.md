@@ -113,7 +113,7 @@ For the next three recorded runs per role, PM/owner coordination assesses delive
 
 ## Working protocol (mandatory)
 
-1. On every "next step", fetch current main, AGENTS.md, this roadmap, manifest, and open task issues. Identify your role. If no READY task for role, report blocker rather than invent a phase.
+1. On every "next step" or scheduled run, follow Execution protocol v2 targeted preflight: current main, AGENTS.md, this roadmap, eligible issue/claim/branch/PR and relevant current manifest/catalog/source identities. Read full inventory when changed or needed for a new packet. Identify role. If no eligible packet, WAITING rather than invent a phase.
 2. Before editing, claim the matching issue with role, base commit, write paths, planned tests and IN PROGRESS; check for existing claim and overlapping writes. Only one session per role/task; PM resolves race/conflict, comments are not atomic locks. Do not start overlapping work.
 3. Create task-specific branch `work/lib-c01` or `work/lib-s01` (unique suffix for retry if needed). No direct implementation commits on main. Keep changes scoped; never overwrite another branch or force push. Before PR, recheck current main and report overlap. Do not merge your own PR; PM reviews/coordinates integration and updates manifest/roadmap serially.
 4. Evidence: commit/tree, changed paths, source IDs, upstream license and dependency closure, exact commands, environment, expected/actual, failures, test limitations, regression and browser artifacts where appropriate. Historical test counts are not current full-suite evidence.
