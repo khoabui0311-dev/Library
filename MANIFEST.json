@@ -1993,6 +1993,34 @@
       "test": "tests/test_renderer_bridge.py; tests/test_demo_api.py",
       "source": "components/graph-interaction/DOC-DEMO-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "GI-DOM-01",
+      "path": "components/graph-interaction/overlay.mjs",
+      "state": "TESTED",
+      "source_groups": [
+        "SP10",
+        "SP12",
+        "SP14",
+        "SP15",
+        "SP21"
+      ],
+      "scope": "Actual DOM hit testing, editor dispatch, drag ghost and latest preview decode; direct Matplotlib packet; not connected to HTTP demo",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Chromium 144.0.7559.96, Playwright, Matplotlib Agg",
+        "command": "python -m pytest -q tests/test_browser_overlay.py",
+        "tests_passed": 7,
+        "elapsed_seconds": 8,
+        "device_scale_factor": 2,
+        "remote_code_and_test_blob_match": true,
+        "browser_harness": "about:blank DOM populated through Playwright set_content; local ES modules imported as data URLs; actual Python Matplotlib PNG and geometry. No localhost HTTP navigation. Pointercancel synthetic event.",
+        "initial_failure": "Test clicked legend-entry text instead of legend whitespace; added routing from entry drag to containing legend, kept double-click entry identity; tested rerender anchor and cancellation.",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_browser_overlay.py",
+      "source": "components/graph-interaction/DOM-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
