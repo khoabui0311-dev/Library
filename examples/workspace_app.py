@@ -38,11 +38,44 @@ def build(registry_path):
 
 class API:
     """Transport adapter; Workspace owns graph state, not the HTTP handler."""
-    def __init__(self, workspace, registry):
+    def __init__(self, workspace, registry, store=None):
         self.w,self.r=workspace,registry
+        self.store=store;self.generation=0;self.saved_digest=None
+        if store is not None:
+            from project_store import digest, snapshot_project
+            try:
+                self.w,self.generation=store.restore(registry)
+            except FileNotFoundError:
+                if store.path.is_symlink():raise
+            else:
+                self.saved_digest=digest(snapshot_project(self.w))
+
+    def checkpoint_status(self):
+        if self.store is None:return {'enabled':False,'dirty':False,'generation':0}
+        from project_store import digest, snapshot_project
+        return {'enabled':True,'dirty':self.saved_digest!=digest(snapshot_project(self.w)),'generation':self.generation}
+
+    def checkpoint(self,path,body):
+        if path=='/checkpoint/status':return self.checkpoint_status()
+        if self.store is None:raise ValueError('Checkpoint path not configured')
+        if type(body.get('expected_generation')) is not int or body['expected_generation']!=self.generation:
+            raise ValueError('Stale checkpoint generation')
+        from project_store import digest, snapshot_project
+        if path=='/checkpoint/save':
+            record=self.store.save(self.w,expected_generation=self.generation)
+            self.generation=record['generation'];self.saved_digest=digest(record['project'])
+        elif path=='/checkpoint/restore':
+            if body.get('confirm') is not True:raise ValueError('Explicit restore confirmation required')
+            if any(g['open'] for g in self.w.list()):raise ValueError('Close all graphs before restoring')
+            candidate,generation=self.store.restore(self.r)
+            if generation!=self.generation:raise ValueError('Checkpoint generation changed; restart to inspect')
+            self.w=candidate;self.saved_digest=digest(snapshot_project(candidate))
+        else:raise KeyError('Unknown checkpoint endpoint')
+        return self.checkpoint_status()
 
     def dispatch(self, path, body):
         if not isinstance(body,dict):raise ValueError('Expected JSON object')
+        if path.startswith('/checkpoint/'):return self.checkpoint(path,body)
         if path=='/open':return self.w.open(body['graph_id'])
         if path=='/close':self.w.close(body);return {'closed':True}
         if path=='/preview':return self.w.preview(body,body['dpi'])
@@ -92,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,OSError) as exc:self.send_json({'error':str(exc)},409)
     def do_POST(self):
         if not self.local():return self.reply(403,b'Forbidden','text/plain')
-        if self.path not in ('/open','/close','/preview','/edit','/selection','/template/save','/template/get','/import','/workbook','/fit','/result','/pick','/row'):return self.reply(404,b'Not found','text/plain')
+        if self.path not in ('/open','/close','/preview','/edit','/selection','/template/save','/template/get','/import','/workbook','/fit','/result','/pick','/row','/checkpoint/status','/checkpoint/save','/checkpoint/restore'):return self.reply(404,b'Not found','text/plain')
         if self.headers.get_content_type()!='application/json':return self.reply(415,b'Expected JSON','text/plain')
         try:
             size=int(self.headers.get('Content-Length','0'))
@@ -112,6 +145,12 @@ if __name__=='__main__':
     import argparse
     p=argparse.ArgumentParser();p.add_argument('--port',type=int,default=8767)
     p.add_argument('--templates',type=Path,required=True,help='Local registry path outside public repo')
+    p.add_argument('--checkpoint',type=Path,help='Private local workspace checkpoint path')
     args=p.parse_args();w,r=build(args.templates)
-    with make_server(API(w,r),args.port) as http:
+    store=None
+    if args.checkpoint is not None:
+        from project_store import ProjectStore
+        if args.checkpoint.resolve()==args.templates.resolve():p.error('Checkpoint and template paths must differ')
+        store=ProjectStore(args.checkpoint)
+    with make_server(API(w,r,store),args.port) as http:
         print(f'http://127.0.0.1:{http.server_port}',flush=True);http.serve_forever()
