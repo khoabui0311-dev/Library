@@ -1,0 +1,35 @@
+{
+  "id": "ANA-DUAL-IMPORT-01",
+  "date": "2026-12-15",
+  "base": "adba8c8f54254cd51e49c78a2bd65eec2cca892c",
+  "reuses": [
+    "ANA-WORKBOOK-UI-01",
+    "WB-IMPORT-01",
+    "WB-SNAPSHOT-01",
+    "GI-RENDER-01",
+    "ANA-WORKSPACE-01",
+    "ANA-PROJECT-STORE-01"
+  ],
+  "blobs": {
+    "examples/analysis-ui.mjs": "45948fe8e8eced90b07f4accdaabe45ce689119c",
+    "tests/test_dual_axis_import.py": "664c50ffa0660ace56f147aa4314e11a2de88504"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Chromium/Playwright, Matplotlib 3.10.8, SciPy 1.17.0, openpyxl 3.1.5, Node 22.16.0",
+    "command": "python -m pytest -q tests/test_dual_axis_import.py tests/test_analysis_workspace.py tests/test_project_store.py",
+    "passed": 27,
+    "new_tests_passed": 5,
+    "regression_tests_passed": 22,
+    "elapsed_seconds": 17.29,
+    "js_syntax": "PASS",
+    "remote_changed_blobs_match": true,
+    "scope": "Actual isolated Import Panel DOM with Python AnalysisWorkspace callback; CSV/XLSX dual axes, secondary row projection, reviewed OLS, checkpoint without solver replay; not full workspace UI regression or native HTTP.",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "Optional single secondary series sharing X; no arbitrary multi-column mapping UI, scientific conversion, or instrument-specific analysis.",
+    "Initial domains follow existing automatic display limits; scale/domain editing remains existing graph editor behavior.",
+    "CSV/XLSX file size and mapping validation follow existing import implementation. Raw sources external. No new upstream repository or dependency."
+  ]
+}
