@@ -10,6 +10,7 @@ from analysis_workspace import AnalysisWorkspace
 from figure_document import data_hash
 from workbook import verify, validate_binding
 from workspace import Workspace
+from result_graph import result_views
 from workspace_store import canonical, digest, unique, MAX_BYTES
 
 SCHEMA = 'kpa-scientific-project-1'
@@ -73,7 +74,7 @@ def restore_project(project, registry=None):
         if source['workbook'] != current['workbook'] or data_hash(source) != data_hash(current) or type(source['revision']) is not int or not 0 <= source['revision'] <= current['revision'] or result['selection']['selection']['base_revision'] != source['revision']:
             raise ValueError('Frozen source does not match current binding')
         validate_binding(book, source)
-        for kind in ('fit','residual'):
+        for kind in result_views(result):
             vid = f'{gid}.{rid}.{kind}'
             if vid in expected_views or vid not in by_id or by_id[vid].get('result_binding',{}).get('view') != kind:
                 raise ValueError('Missing or conflicting result view')
