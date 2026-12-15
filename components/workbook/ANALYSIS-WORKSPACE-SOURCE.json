@@ -1,0 +1,58 @@
+{
+  "id": "ANA-WORKSPACE-01",
+  "author": "KPA independent integration; reuses existing Workspace and validated-by-local-tests candidate imports/OLS/result graph; no new renderer or solver",
+  "baseline": "0fbb3f46e256927da14d6843a0d9eeb1c3e826f8",
+  "verified_dependencies": {
+    "components/electrochemistry/core.py": "76cef8994ccde2a466790bb08d866843e661e162",
+    "components/workbook/workbook.py": "91b6e99015ecf8a2af470789b13761ebefb3b7c0",
+    "components/workbook/analysis_bridge.py": "9d1ac897de2d5a6c9bd04911607a1f96cb53d012",
+    "components/workbook/table_import.py": "d2d7f252cb30a3e2eb418625d9bb266e50497141",
+    "components/workbook/linear_fit.py": "0ec8c5fbb6aa84035b8ef770b7a20061d71e917d",
+    "components/workbook/result_graph.py": "0e963917c3721ad1a159a9fea0355e5bbcc451f9",
+    "components/graph-interaction/analysis_selection.py": "42f068e58065cc2229885fee360afa25c0126c98",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966",
+    "components/graph-interaction/template_registry.py": "9e87bc54f6e3f2a31bb4770427b88e07050f6fa2",
+    "components/graph-interaction/transactions.py": "ff19b0ecd2b2d66c2b3d40fed2c9953004f016e8",
+    "components/graph-interaction/format_transfer.py": "93fbded20540b5ea44c471789bc598e30ed069af",
+    "tests/test_workbook_bridge.py": "df9da8c583529d256988c1391e3d18e951a34a5d",
+    "tests/test_import_fit.py": "c860fff2f4e06d27334f030bfd0ecdad0874f488",
+    "tests/test_result_graph.py": "73d9c2accc5a94b7b212282c1c32b47e912bf39e"
+  },
+  "files": [
+    {
+      "path": "components/graph-interaction/workspace.py",
+      "git_blob_sha": "d5f8b251d3e798998eb8c633da86b8c4ce889fb5"
+    },
+    {
+      "path": "components/workbook/analysis_workspace.py",
+      "git_blob_sha": "ed59af31db58b5b5ae8528afe468f18265a1e41c"
+    },
+    {
+      "path": "tests/test_analysis_workspace.py",
+      "git_blob_sha": "7b1daa0621421652215d8cb91ff2cf324f8d73b6"
+    }
+  ],
+  "evidence": {
+    "command": "python -m pytest -q tests/test_analysis_workspace.py tests/test_result_graph.py tests/test_import_fit.py tests/test_workbook_bridge.py",
+    "new_tests_passed": 9,
+    "regression_tests_passed": 32,
+    "total_passed": 41,
+    "elapsed_seconds": 5.19,
+    "environment": "Linux Python 3.13.5, SciPy 1.17.0, Matplotlib 3.10.8 Agg, openpyxl 3.1.5, pytest 9.0.2",
+    "browser": "NOT_RUN",
+    "http": "NOT_RUN",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limitations": [
+    "Serialized RAM-only controller; no UI or HTTP wiring in this commit",
+    "Graph-only checkpoint intentionally rejects bound workbook/run context; dedicated lineage-aware persistence pending",
+    "Original input bytes must be archived by caller; no unit conversion or method inference",
+    "Generic OLS only, synthetic CSV/XLSX fixtures; no real instrument validation",
+    "Default display domains linear and padded; source scientific bounds remain explicit",
+    "Point-resolution re-renders same revision at requested DPI; performance unbenchmarked",
+    "No full repository regression, independent reviewer or downstream app changes"
+  ],
+  "production_ready": false
+}

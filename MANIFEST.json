@@ -2473,6 +2473,36 @@
       "test": "tests/test_workspace_store.py",
       "source": "components/graph-interaction/WORKSPACE-STORE-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "ANA-WORKSPACE-01",
+      "path": "components/workbook/analysis_workspace.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP04",
+        "SP11",
+        "SP14",
+        "SP20",
+        "SP24",
+        "SP27",
+        "SP35"
+      ],
+      "scope": "Multi-graph workspace controller with explicit CSV/XLSX intake, reviewed OLS, atomically registered result graph pair, role-aware row mapping, independent view lifecycle. Graph-only checkpoint refused for bound analysis data. API only.",
+      "evidence": {
+        "command": "python -m pytest -q tests/test_analysis_workspace.py tests/test_result_graph.py tests/test_import_fit.py tests/test_workbook_bridge.py",
+        "new_tests_passed": 9,
+        "regression_tests_passed": 32,
+        "total_passed": 41,
+        "elapsed_seconds": 5.19,
+        "environment": "Linux Python 3.13.5, SciPy 1.17.0, Matplotlib 3.10.8 Agg, openpyxl 3.1.5, pytest 9.0.2",
+        "browser": "NOT_RUN",
+        "http": "NOT_RUN",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_analysis_workspace.py",
+      "source": "components/workbook/ANALYSIS-WORKSPACE-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {

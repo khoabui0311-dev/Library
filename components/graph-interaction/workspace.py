@@ -22,12 +22,26 @@ class Workspace:
         self._renderer = renderer
 
     def add(self, doc):
-        history = History(doc)
-        gid = history.document()['id']
-        if gid in self._graphs:
-            raise ValueError('Graph already registered')
-        self._graphs[gid] = dict(history=history, view=None, packet=None)
-        return gid
+        return self.add_many([doc])[0]
+
+    def add_many(self, docs):
+        """Register a group atomically in RAM; no render or persistence here."""
+        pending = {}
+        for doc in docs:
+            history = History(doc)
+            gid = history.document()['id']
+            if gid in self._graphs or gid in pending:
+                raise ValueError('Graph already registered')
+            pending[gid] = dict(history=history, view=None, packet=None)
+        if not pending:
+            raise ValueError('Empty graph batch')
+        self._graphs.update(pending)
+        return list(pending)
+
+    def document(self, cmd):
+        """Guarded defensive snapshot of an open graph, for analysis adapters."""
+        _, doc = self._guard(cmd)
+        return doc
 
     def _render(self, doc, dpi, view, expected_data):
         if type(dpi) is not int or not 50 <= dpi <= 300:

@@ -47,3 +47,7 @@ Next: CSV/Excel import with explicit mapping, UI table selection/highlight, data
 ## Analysis result views
 
 [ANA-RESULT-GRAPH-01](RESULT-GRAPH.md) provides fit and residual graph documents using the same Matplotlib renderer, explicit measured/derived identities and bidirectional row resolution. 7 new tests and 25 regressions passed. Browser result routing remains pending; do not treat opaque derived IDs as measured row IDs.
+
+## Shared analysis workspace
+
+[ANA-WORKSPACE-01](ANALYSIS-WORKSPACE.md) joins import, guarded selection, OLS and fit/residual graph registration to the existing multi-graph Workspace. 41 local tests passed. Browser/HTTP wiring and lineage-aware persistence are pending.
