@@ -6,3 +6,5 @@
 4. Keep raw values, units, row identities, missing values and acquisition order. Separate view changes from numerical methods. No silent averaging, unsafe eval, silent fallback, or implicit refitting.
 5. Tests must report environment, expected/actual, commands and limitations. Status transitions DISCOVERED -> ARCHIVED -> EXTRACTED -> TESTED -> VALIDATED -> READY require evidence and owner approval; HOLD blocks production. A smoke check does not imply scientific validation.
 6. Do not publish private materials or unlicensed third-party code. Do not modify downstream application repositories unless separately authorized. No scheduled agent work or release actions without approval.
+
+7. Figure Studio owner priority: read [FIGURE-STUDIO-P0](research/FIGURE-STUDIO-P0.md) before publication tasks. Prefer real renderer + artist hitbox overlay, interactive editing and browser evidence over adding static presets. Reuse SP09–SP21, GI-GEOMETRY-01 and GI-PICK-01; do not mark interactive support complete from static image or isolated geometry tests. Preserve scientific data/analysis and route edits by stable ID/revision.
