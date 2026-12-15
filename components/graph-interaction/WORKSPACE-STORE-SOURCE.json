@@ -1,0 +1,32 @@
+{
+  "id": "GI-WORKSPACE-STORE-01",
+  "date": "2026-12-15",
+  "version": "0.1.0-draft",
+  "reuses": [
+    "GI-WORKSPACE-01",
+    "GI-TRANSACTION-01",
+    "GI-RENDER-01"
+  ],
+  "blobs": {
+    "components/graph-interaction/workspace_store.py": "aba0bbbaaf3ffa8c13e17ec4223ee0ab88d223fb",
+    "components/graph-interaction/workspace.py": "f700ac0f835031cec5cd8e8da246e58e557ec327",
+    "tests/test_workspace_store.py": "d2652e98edd2e5b04869e656dfdca9273ad85c65"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, pytest, Chromium via existing Playwright harness",
+    "command": "python -m pytest -q tests/test_workspace_store.py tests/test_workspace_app.py tests/test_workspace_app_browser.py",
+    "new_tests_passed": 10,
+    "app_regression_tests_passed": 12,
+    "total_passed": 22,
+    "elapsed_seconds": 17.72,
+    "remote_changed_blobs_match": true,
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "Explicit single-writer local checkpoint API; no Save button or startup restore in app yet. Existing app Chromium harness was regression only, not checkpoint UI test.",
+    "Full graph documents may contain private scientific data; never commit checkpoint files to public repository. SHA-256 integrity check, not authentication/encryption.",
+    "Graph revisions and presentation/data preserved; view IDs, PNG cache and undo/redo history are deliberately not persisted. Templates use separate registry.",
+    "No multi-process lock, directory fsync, backup rotation, migration, power-loss guarantee or large-data benchmark. Validates candidate by rendering all graphs with default renderer; restored graph data follows existing inline document schema, not complete workbook provenance."
+  ]
+}
