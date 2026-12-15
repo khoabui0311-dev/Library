@@ -47,3 +47,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### GI-P0-04/05 progress — scheduler and viewport
 [GI-SCHEDULER-01 / GI-VIEWPORT-01](../components/graph-interaction/SCHEDULER-VIEWPORT.md): 15 Node tests and 28 Python/Chromium tests passed (18 new, 25 regression across two commands). Scheduler tested using controlled promises, not multi-window application. Atomic X/Y/Y2 zoom and original-domain reset tested on actual Matplotlib; no new DOM rubber-band gesture. Next connect scheduler to immutable revision provider and atomic image commit, build zoom pointer mode and multi-graph browser integration. Preview coalescing must never discard durable edits. No production approval.
+
+### GI-P0-04 progress — safe style transfer
+[GI-FORMAT-01](../components/graph-interaction/FORMAT-TRANSFER.md) implements explicit stable-ID mapping, three whitelisted line style fields, versioned JSON template and atomic paste/undo/redo in existing History. 19 focused local tests passed, three changed remote blobs match. No browser, actual Matplotlib or full-repo regression rerun in this iteration. UI, template persistence, multi-window scheduler integration and independent review remain open.
