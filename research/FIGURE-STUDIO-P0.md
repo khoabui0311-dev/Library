@@ -35,3 +35,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### GI-P0-01 progress
 [GI-RENDER-01](../components/graph-interaction/RENDER-BRIDGE.md): narrow same-draw Agg bridge, seven local tests passed; code/test blobs verified. [Deep source audit](FIGURE-STUDIO-SOURCE-AUDIT.md) covers render scheduling, undo/redo, editing and style transfer. GI-P0-01 partial tested; GI-P0-02 browser overlay next, no actual browser tests yet.
+
+### GI-P0-02/03 progress — direct DOM overlay
+[GI-DOM-01](../components/graph-interaction/DOM-OVERLAY.md) passed 7 real Chromium tests using actual Matplotlib packets, DPR=2, without localhost navigation. Direct double-click routing, legend-entry drag, one command at release, cancellation, stale packet rejection and re-rendered legend anchor demonstrated. Separate GI-DOC-DEMO-01 HTTP demo remains unchanged and its previous localhost smoke test remains blocked. Next connect overlay to graph document/server and implement typed transaction, undo/redo and multi-graph scheduling. No production approval.
