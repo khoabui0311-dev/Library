@@ -66,3 +66,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [PUB-PREFLIGHT-01](components/publication/PREFLIGHT.md): tested experimental ACS manuscript preflight; nine unit tests, three limited profiles. No production approval.
 
 [PUB-BUNDLE-01](components/publication/BUNDLE.md): experimental figure contract and integrity bundle, 11 passing local tests, source/outputs SHA-256, SVG rerender through PUB-CORE-01. Not production ready.
+
+[GI-RENDER-01](components/graph-interaction/RENDER-BRIDGE.md): experimental same-draw Matplotlib PNG and hitbox bridge, seven tests passed; [interactive source audit](research/FIGURE-STUDIO-SOURCE-AUDIT.md). Browser integration still open.
