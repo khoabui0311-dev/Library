@@ -1,0 +1,40 @@
+{
+  "id": "GI-FORMAT-01",
+  "date": "2026-12-15",
+  "version": "0.1.0-draft",
+  "source_groups": [
+    "SP19",
+    "SP20"
+  ],
+  "upstream": {
+    "repository": "lephong2810/SciPlotStudio",
+    "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+    "path": "sciplot/docs/app.js",
+    "lines": "1597-1621",
+    "blob": "0ad96d9d5a5f4f9bca1f38aad4d2f505868471f6",
+    "license": "MIT"
+  },
+  "implementation": "Original strict line-style template, explicit series mapping and one atomic batch through existing History; no upstream code copied.",
+  "blobs": {
+    "components/graph-interaction/format_transfer.py": "93fbded20540b5ea44c471789bc598e30ed069af",
+    "components/graph-interaction/transactions.py": "ff19b0ecd2b2d66c2b3d40fed2c9953004f016e8",
+    "tests/test_format_transfer.py": "a37fcf7e1f425921bf32d4fa8f2038a04a15dbf7"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5; local pytest",
+    "command": "PYTHONPATH=components/graph-interaction python -m pytest -q tests/test_format_transfer.py",
+    "tests_passed": 19,
+    "elapsed_seconds": 0.06,
+    "base_transaction_blob_verified": "5c8c43d38699b0004f36780c4c1d43032be1f255",
+    "remote_changed_blobs_match": true,
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limitations": [
+    "Local tests ran on isolated exact file copies; no full repository regression, real Matplotlib rendering or browser test in this iteration. Render-failure tests use callback, not actual renderer.",
+    "Only color, linewidth, linestyle; not marker, fonts, ticks, legend or canvas. No persistent template registry, UI buttons or multi-graph app wiring.",
+    "Series IDs appear in template as mapping keys; do not share templates containing sensitive identifiers without redaction.",
+    "Caller must provide explicit target-to-source mapping; missing style keys leave destination properties alone. No automatic cycle by order or label.",
+    "All-series style snapshots are small presentation values, not measurement data. Existing History still makes defensive copies for renderer and document(), no performance claim. Existing stable series set assumed; no add/reorder/delete transactions."
+  ]
+}
