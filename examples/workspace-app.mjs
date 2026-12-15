@@ -8,7 +8,30 @@ const option=(v,t)=>{const n=el('option',t);n.value=v;return n};
 async function api(path,body){const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('HTTP '+r.status+' '+await r.text());return r.json()}
 const manager=createWorkspaceViews((c,dpi)=>api('/preview',{...c,dpi}));
 const identity=p=>({graph_id:p.graph_id,view_id:p.view_id,base_revision:p.revision});
-let clipboard=null,opening=false;
+let clipboard=null,opening=false,checkpoint=null,checkpointBusy=false,active=0,statusTicket=0;
+function checkpointControls(){
+  const locked=opening||checkpointBusy||active>0;
+  $('saveWorkspace').disabled=locked||!checkpoint?.enabled||!checkpoint.dirty;
+  $('restoreWorkspace').disabled=locked||!checkpoint?.enabled||checkpoint.generation===0||cards.size>0;
+  $('checkpointStatus').textContent=checkpointBusy?'Checkpoint operation…':!checkpoint?'Checkpoint status unknown':!checkpoint.enabled?'Checkpoint disabled':(checkpoint.dirty?'Unsaved changes':'Saved')+' · generation '+checkpoint.generation;
+}
+async function refreshCheckpoint(){
+  const ticket=++statusTicket;
+  try{const state=await api('/checkpoint/status',{});if(ticket===statusTicket)checkpoint=state;}
+  catch(e){if(ticket===statusTicket)checkpoint=null;globalError(e);}
+  checkpointControls();
+}
+async function checkpointAction(restore){
+  if(opening||active||checkpointBusy||!checkpoint?.enabled)return;
+  if(restore&&(cards.size||!confirm('Restore the saved checkpoint? Unsaved changes and undo history will be discarded.')))return;
+  checkpointBusy=true;statusTicket++;$('workspace').inert=true;$('open').disabled=true;$('refresh').disabled=true;checkpointControls();
+  try{checkpoint=await api(restore?'/checkpoint/restore':'/checkpoint/save',{expected_generation:checkpoint.generation,confirm:restore});await refresh();}
+  catch(e){globalError(e);}
+  finally{await refreshCheckpoint();checkpointBusy=false;$('workspace').inert=false;$('refresh').disabled=false;$('open').disabled=!$('graphs').options.length;checkpointControls();}
+}
+$('saveWorkspace').onclick=()=>checkpointAction(false);
+$('restoreWorkspace').onclick=()=>checkpointAction(true);
+window.addEventListener('beforeunload',e=>{if(checkpoint?.enabled&&(checkpoint.dirty||active||checkpointBusy)){e.preventDefault();e.returnValue='';}});
 async function refresh(){const graphs=await api('/graphs');$('graphs').replaceChildren(...graphs.filter(g=>!g.open).map(g=>option(g.id,g.id)));$('open').disabled=opening||!$('graphs').options.length;}
 function globalError(e){$('global').textContent=String(e)}
 function makeCard(p){
@@ -25,7 +48,7 @@ function makeCard(p){
   function closeDraft(){draft=null;editor.hidden=true;editor.replaceChildren()}
   function showState(){const q=current();title.textContent=q.presentation.title;const old=target.value;target.replaceChildren(...q.presentation.series.map(s=>option(s.id,s.label)));if([...target.options].some(o=>o.value===old))target.value=old;report('Revision '+q.revision+' · '+q.dpi+' DPI · data '+q.data_sha256.slice(0,12));}
   // Fail closed on ambiguous transport/display failure. No automatic replay of edits.
-  async function run(fn,mutates=false){if(busy||blocked)return;lock(true);range.cancel();ctrl.cancel();try{await fn()}catch(e){if(mutates){blocked=true;report(String(e)+' — state may differ; restart local demo before editing.');}else report(String(e));}finally{lock(false)}}
+  async function run(fn,mutates=false){if(busy||blocked||checkpointBusy)return;active++;checkpointControls();lock(true);range.cancel();ctrl.cancel();try{await fn()}catch(e){if(mutates){blocked=true;report(String(e)+' — state may differ; restart local demo before editing.');}else report(String(e));}finally{await refreshCheckpoint();active--;checkpointControls();lock(false)}}
   async function edit(c){const q=await api('/edit',c);if(!await manager.publishEdit(q))throw Error('Display not synchronized');closeDraft();showState()}
   function command(extra,q=current()){return {...extra,...identity(q)}}
   function openEditor(h,q){if(busy||blocked||!['title','axis-label','series-label'].includes(h.kind))return;closeDraft();draft={q,h};editor.hidden=false;const label=el('label','Label'),input=el('input');input.value=h.text??'';input.required=true;label.append(input);const apply=el('button','Apply');apply.type='submit';const cancel=el('button','Cancel');cancel.type='button';cancel.onclick=closeDraft;editor.append(label,apply,cancel);editor.onsubmit=e=>{e.preventDefault();const d=draft;run(()=>edit(command({kind:d.h.kind,object_id:d.h.object_id,value:input.value},d.q)),true)};input.focus()}
@@ -43,6 +66,7 @@ function makeCard(p){
   button('Close',()=>run(async()=>{await api('/close',identity(current()));range.dispose();manager.detach(id);cards.delete(id);article.remove();await refresh()},true));
   cards.set(id,{ctrl,article});lock(true);return {ctrl,showState,article,range,ready:()=>lock(false)};
 }
-$('open').onclick=async()=>{if(opening)return;opening=true;$('open').disabled=true;try{const p=await api('/open',{graph_id:$('graphs').value});const c=makeCard(p);try{await manager.mount(p,c.ctrl);c.showState();c.ready()}catch(e){c.range.dispose();c.article.remove();cards.delete(p.graph_id);await api('/close',identity(p));throw e}}catch(e){globalError(e)}finally{opening=false;try{await refresh()}catch(e){globalError(e)}}};
+$('open').onclick=async()=>{if(opening||checkpointBusy)return;opening=true;checkpointControls();$('open').disabled=true;try{const p=await api('/open',{graph_id:$('graphs').value});const c=makeCard(p);try{await manager.mount(p,c.ctrl);c.showState();c.ready()}catch(e){c.range.dispose();c.article.remove();cards.delete(p.graph_id);await api('/close',identity(p));throw e}}catch(e){globalError(e)}finally{opening=false;try{await refresh()}catch(e){globalError(e)}await refreshCheckpoint()}};
 $('refresh').onclick=()=>refresh().catch(globalError);
 await refresh().catch(globalError);
+await refreshCheckpoint();
