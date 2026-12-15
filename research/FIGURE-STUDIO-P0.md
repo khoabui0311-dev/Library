@@ -50,3 +50,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### GI-P0-04 progress — safe style transfer
 [GI-FORMAT-01](../components/graph-interaction/FORMAT-TRANSFER.md) implements explicit stable-ID mapping, three whitelisted line style fields, versioned JSON template and atomic paste/undo/redo in existing History. 19 focused local tests passed, three changed remote blobs match. No browser, actual Matplotlib or full-repo regression rerun in this iteration. UI, template persistence, multi-window scheduler integration and independent review remain open.
+
+### GI-P0-04 progress — persistent template registry
+[GI-TEMPLATE-01](../components/graph-interaction/TEMPLATE-REGISTRY.md) implements anonymous style slots, versioned single-writer local JSON, stale revision checks, strict schema/digest validation and atomic replacement. 37 tests passed (18 new, 19 format regressions); actual minimal Matplotlib Agg callback verifies style paste and undo/redo PNG equality. Existing Figure Studio renderer/UI and Chromium not exercised in this iteration. Next integrate explicit mapping UI and actual graph renderer, multi-graph scheduling and range gestures. No production approval.
