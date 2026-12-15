@@ -1,0 +1,34 @@
+{
+  "id": "GI-RENDER-01",
+  "version": "0.1.0-draft",
+  "date": "2026-12-15",
+  "source_groups": [
+    "SP09",
+    "SP10",
+    "SP11",
+    "SP21"
+  ],
+  "upstream": {
+    "repository": "lephong2810/SciPlotStudio",
+    "commit": "cde89d0d2f2ee3c50e449568f6ef6c90f54ad1ba",
+    "path": "sciplot/docs/studio.py",
+    "lines": "897-983",
+    "license": "MIT",
+    "blob": "86d158dad60f72b1d516710ff12f722371f847f6"
+  },
+  "implementation": "Original narrow same-draw Agg buffer and explicit crop/artist identity bridge; upstream architecture reference, not wholesale source port",
+  "tested_blobs": {
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966",
+    "tests/test_render_bridge.py": "0c0ddb42e4d4735fe19c34c09554422e5d490271"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Pillow 12.3.0",
+    "tests_passed": 7,
+    "command": "PYTHONPATH=components/graph-interaction python -m unittest discover -s tests -p test_render_bridge.py -v",
+    "remote_blob_match": true,
+    "browser": "NOT_RUN",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limitations": "See RENDER-BRIDGE.md; caller-supplied stable identities, linear/log rectilinear only, no browser/curve path/drag/queue/export integration."
+}
