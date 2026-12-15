@@ -62,9 +62,13 @@ class API:
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,data,mime='application/json'):
-        self.send_response(status);self.send_header('Content-Type',mime)
-        self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','no-store')
-        self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(data)
+        try:
+            self.send_response(status);self.send_header('Content-Type',mime)
+            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(data)
+        except (BrokenPipeError,ConnectionResetError):
+            # Client disconnected; an edit may already be committed. Never retry.
+            self.close_connection=True
     def send_json(self,value,status=200):
         self.reply(status,json.dumps(value,allow_nan=False).encode())
     def local(self):
