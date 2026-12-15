@@ -77,3 +77,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### Phase 3 / WP3.8 — explicit secondary Y import
 [ANA-DUAL-IMPORT-01](../examples/DUAL-IMPORT.md) extends existing Workbook UI with optional explicit Y2 mapping, shared X and independent quantities/units. 27 tests passed (5 actual Chromium import-panel tests + 22 existing analysis/store regressions); secondary-series OLS and checkpoint without refit verified. No full app UI regression, independent review or production approval. Owner scope frozen to sources already researched on 14–15 December; no new framework or source intake without approval. Finish qualification and reuse existing advanced-analysis/publication components.
+
+### Phase 4 — method-aware result views
+[ANA-PEAK-WORKSPACE-01](../components/workbook/PEAK-WORKSPACE.md) joins the existing reviewed-window peak/area calculation to frozen baseline/corrected views, row lineage, mixed-method checkpoints and HTTP execution. 42 focused tests passed (9 new + 33 regressions), with five verified modified/test blobs. No browser method-selection dialog, area shading or independent numerical qualification. Reuse existing sources only.
