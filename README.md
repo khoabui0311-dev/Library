@@ -72,3 +72,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [GI-DOM-01](components/graph-interaction/DOM-OVERLAY.md): actual Chromium-tested interactive overlay for GI-RENDER-01 (7 tests), direct legend drag and double-click dispatch. Standalone DOM harness only; existing HTTP demo integration still open.
 
 [GI-TRANSACTION-01](components/graph-interaction/TRANSACTIONS.md): presentation-only command history and real Chromium-to-Python-to-Matplotlib round trip. 21 tests in combined run (14 new, 7 regression). Not HTTP app integration or production release.
+
+[GI-STUDIO-DEMO-02](examples/FIGURE-STUDIO.md): runnable local Figure Studio example with axis/curve editors, legend drag, undo/redo and point inspection. Combined 25 tests passed, including a real Chromium UI harness with HTTP adapter. Native browser navigation not verified; experimental.
