@@ -1,22 +1,56 @@
-# Roadmap
+# Library master roadmap — coordination baseline 2026-12-15
 
-The library is independent of consumer projects. This plan is not authorization to modify any consumer repository or schedule agent work.
+**Single active implementation roadmap.** Supersedes the previous independent phase/WP queues, not their technical evidence. Research roadmaps and original WP IDs remain historical/source navigation; they do not authorize new implementation. Project owner: Khoa. PM: Library Project Management conversation. Two logical workstreams: CORE (Cập nhật tiến độ repo) and SCI (Thiết kế roadmap Electrochemistry). These are role names, not GitHub user accounts.
 
-| ID | Scope | State | Exit criteria |
-|---|---|---|---|
-| LIB-00 | Source inventory & permission | PARTIAL | pinned source identity, reviewed license and redistribution rights |
-| LIB-01 | Public upstream archive | PARTIAL | exact blob verification; curated snapshot and dependency inventory |
-| LIB-02 | Component dependency closure | PLANNED | source symbols, helper deps, portable input/output contracts |
-| LIB-03 | Graph geometry & interaction | PARTIAL | independent axis mapping, stable object identity, drag and coordinate tests; browser tests pending |
-| LIB-04 | Data I/O & workbook utilities | PLANNED | locale, malformed input, raw row and multi-X/Y preservation |
-| LIB-05 | Graph editor & style utilities | PLANNED | renderer adapter, hit tests, format transfer, no implicit solver |
-| LIB-06 | Publication utilities | PLANNED | exact export dimensions, annotations, multi-panel and reproducibility |
-| LIB-07 | Scientific methods | HOLD | method contracts, independent numerical oracles, validated uncertainty, domain policy |
-| LIB-08 | Additional source intake | HOLD | rights, confidentiality, exact source and tests |
-| LIB-09 | Versioned release | PLANNED | license, reproducible tests, examples, compatibility, release notes, consumer acceptance |
+## Snapshot and reconciliation
 
-Prioritize isolated reusable utilities before application-specific UI. Avoid refactoring an entire upstream application into a framework. No automated assignment or CI dispatch is authorized here.
+Audited repository metadata and documentation at main `03234fb3b632425b917ee5d929894573a090f8bb` (2026-12-15 11:16:56 UTC). MANIFEST contains 63 source groups, 44 external groups and 34 component entries; release_ready=false. Counts are inventory entries, not validated standalone packages. No code execution or independent scientific review in this governance pass.
 
-## Owner priority — 2026-12-15
+- CORE phase 1 source scope closed by owner; phases 2–3 candidate components, shared renderer, interaction, workbook/fit, checkpoint and dual-axis import exist. Phase 4 peak result integration API documented (42 focused tests reported, browser measurement pending). Phase 5 publication toolkit exists; interactive qualification pending. Phase 6 resolver/recipes exist; exact-checkout qualification pending. Phase 7 consumer transfer gated.
+- SCI WP3 integrated scientific workspace, peak/area primitive ANA-PEAK-AREA-01 (25 new tests; 72 targeted tests reported). Its next generic result integration is already partially fulfilled by ANA-PEAK-WORKSPACE-01: no parallel registry/renderer/store. Audit remaining generic requirements against current code before proposing extensions.
+- Integration branches at snapshot: peak-result-workspace identical; dual-axis-import 11 behind/0 ahead; scientific-checkpoint-ui 29 behind/0 ahead; checkpoint-ui diverged (5 ahead/47 behind, old graph-only UI). Do not merge/delete historical branches automatically. ANA-PROJECT-UI-01 is documented successor to graph-only checkpoint UI; inspect any genuinely missing behavior before reuse.
+- Canonical component identities and provenance: [MANIFEST.json](MANIFEST.json), [CATALOG.md](CATALOG.md), per-component SOURCE/README and [recipes](recipes/README.md). [VALIDATION.md](VALIDATION.md) is legacy/general policy, not a current full test tally. No second manifest, catalog or renderer.
 
-**P0: interactive Figure Studio via Matplotlib renderer + JS hitboxes.** [Implementation and acceptance gates](research/FIGURE-STUDIO-P0.md) take precedence for Figure Studio over further journal presets and bundle enhancements. LIB-03/LIB-05 are the next implementation focus. Start GI-P0-01 and reuse SP09–SP21, GI-GEOMETRY-01 and GI-PICK-01. No consumer integration authorized; current status remains prototype/reference.
+## Ownership / write boundaries
+
+| Area | Primary owner | Rule |
+|---|---|---|
+| Graph document, renderer, interactions, workspace views, publication | CORE | components/graph-interaction, components/publication, existing renderer/examples; one shared engine |
+| Workbook import/binding, analysis UI, result graph adapter, project integration | CORE | owns shared UI/integration, including examples/analysis-ui.mjs and workspace_app.*; SCI supplies scientific contracts |
+| Scientific primitives (peak_area.py, linear_fit.py numerical method, electrochemistry, materials methods) | SCI | owns numerical contract/oracles; do not edit shared UI or persistence without PM handover |
+| Analysis run schema, analysis_workspace.py, project_store.py | CORE integration owner; SCI method contract reviewer | only one active writer; SCI proposes schema changes via handover, not duplicate implementation |
+| Manifest/catalog/recipes/root docs | PM-coordinated | append evidence through one authorized integration task at a time; no concurrent edits |
+| Consumer repos | none | separate owner authorization needed |
+
+Retain existing canonical architecture and APIs unless a documented defect requires a change. Ordinary workbook plots, scientific plots and Figure Studio share renderer/editor; no implicit fit during zoom/style/export; raw rows, units, acquisition order, masks and revisions preserved. Source research frozen to Dec 14–15 inventory; no new dependencies/frameworks/sources without approval. Use synthetic fixtures only.
+
+## Master task registry
+
+Statuses: READY = eligible for owner stream upon claim; BLOCKED = dependency or PM authorization required; TESTED-CANDIDATE = historical reported evidence, not independent validation; DONE = governance deliverable or independently accepted scope only. GitHub Issues track claims, evidence and review; this table defines scope and dependencies. No release authorization.
+
+| ID | Owner | Status | Deliverable / exit gate | Depends |
+|---|---|---|---|---|
+| LIB-M0 | PM | DONE (documented baseline) | Snapshot, cross-roadmap reconciliation, ownership, work protocol | — |
+| LIB-C01 | CORE | READY | Existing reviewed-range browser Peak/Area UI: explicit mode, polarity, baseline endpoints/interior anchors, candidate selection, warnings, frozen result graphs and save/restore; regression proves styling never re-runs analysis; use ANA-PEAK-AREA-01 and ANA-PEAK-WORKSPACE-01; no new numerical engine | M0 |
+| LIB-S01 | SCI | READY | Read-only generic analysis contract gap audit + independent known-answer scientific validation of peak/area and existing mixed-run schema; add isolated scientific tests if necessary (new unique tests file only); signed increasing-X vs acquisition vs polarity area, CV conversion limits, stale receipt, uncertainty limitations; handover gaps to CORE, no duplicate solver/registry/UI | M0 |
+| LIB-C02 | CORE | BLOCKED | Interactive Figure Studio P0: same graph renderer/hitbox editor across contexts, panel routing, direct edit and export from frozen graph; browser evidence, reuse GI/PUB candidates and existing source set | C01 + S01 handover; PM READY |
+| LIB-S02 | SCI | BLOCKED | EIS/conductivity method contracts, units and independent oracles; inspect archived TH-REF-V3 and KPA-NUMERIC-01 first; HOLD remains until validation/rights | S01; PM READY |
+| LIB-S03 | SCI | BLOCKED | CV/Dunn: branch/cycle scope, scan-rate units, independent oracles, no conflation of I–E area with charge | S02; PM READY |
+| LIB-S04 | SCI | BLOCKED | Stress relaxation: existing KPA methods and source scope; explicit time/units, fit window, model limitations, independent oracles | S03; PM READY |
+| LIB-C03 | CORE | BLOCKED | Additional scientific interaction gaps (tangent/onset, annotation/inset, numeric range) only after contract review; no duplicate editor | C02; PM READY |
+| LIB-Q01 | PM + independent reviewer | BLOCKED | Exact-checkout full regression, native browser workflows, recipe/dependency closure, provenance/license checks, method-specific validation matrix, limitations and compatibility | C01/C02/C03 and selected SCI gates; scope review |
+| LIB-T01 | PM | BLOCKED | Owner-approved versioned transfer/release; pinned component IDs, consumer acceptance and separate authorization | Q01 |
+
+Independent workstreams may run C01 and S01 in parallel. C01 does not alter numerical methods; S01 does not alter shared UI, store, registry, manifest or existing implementation. Any necessary cross-boundary change is a handover, not unilateral edit. No agent may promote a BLOCKED task to READY on its own.
+
+## Working protocol (mandatory)
+
+1. On every "next step", fetch current main, AGENTS.md, this roadmap, manifest, and open task issues. Identify your role. If no READY task for role, report blocker rather than invent a phase.
+2. Before editing, claim the matching issue with role, base commit, write paths, planned tests and IN PROGRESS; check for existing claim and overlapping writes. Only one session per role/task; PM resolves race/conflict, comments are not atomic locks. Do not start overlapping work.
+3. Create task-specific branch `work/lib-c01` or `work/lib-s01` (unique suffix for retry if needed). No direct implementation commits on main. Keep changes scoped; never overwrite another branch or force push. Before PR, recheck current main and report overlap. Do not merge your own PR; PM reviews/coordinates integration and updates manifest/roadmap serially.
+4. Evidence: commit/tree, changed paths, source IDs, upstream license and dependency closure, exact commands, environment, expected/actual, failures, test limitations, regression and browser artifacts where appropriate. Historical test counts are not current full-suite evidence.
+5. Handover via task issue: status, commit/PR, component IDs, API/contract impact, dependency requests, test evidence, blockers and next recommended task. No production READY or consumer release without owner approval. No scheduled jobs authorized.
+
+## Historical mapping
+
+Old LIB-00/01/08 = frozen source inventory/licensing gates (not a new research queue); LIB-02/04 = existing component/workbook layer + Q01; LIB-03/05/06 = C01/C02/C03; LIB-07 = SCI tasks under method-specific HOLD; LIB-09 = Q01/T01. Historical publication P0 remains the priority within publication work, not permission to bypass the current C01 browser integration. Existing research roadmaps and evidence are retained unchanged.
