@@ -1,0 +1,54 @@
+{
+  "components": [
+    "WB-SNAPSHOT-01",
+    "WB-GRAPH-01"
+  ],
+  "author": "KPA independent implementation",
+  "baseline": "3c32fdf9cc4381d5d0f6992a384f6b45e184071d",
+  "reference_groups": [
+    "SP04",
+    "SP05",
+    "SP06",
+    "SP11",
+    "SP13",
+    "CV-01",
+    "CV-03"
+  ],
+  "reference_note": "Existing catalogue requirements and shared graph contract; no upstream code copied into these new files. Existing original archives unchanged.",
+  "dependencies": {
+    "components/graph-interaction/analysis_selection.py": "42f068e58065cc2229885fee360afa25c0126c98",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966"
+  },
+  "files": [
+    {
+      "path": "components/workbook/workbook.py",
+      "git_blob_sha": "91b6e99015ecf8a2af470789b13761ebefb3b7c0"
+    },
+    {
+      "path": "components/workbook/analysis_bridge.py",
+      "git_blob_sha": "9d1ac897de2d5a6c9bd04911607a1f96cb53d012"
+    },
+    {
+      "path": "tests/test_workbook_bridge.py",
+      "git_blob_sha": "df9da8c583529d256988c1391e3d18e951a34a5d"
+    }
+  ],
+  "evidence": {
+    "command": "python -m pytest -q tests/test_workbook_bridge.py",
+    "passed": 13,
+    "elapsed_seconds": 0.81,
+    "environment": "Linux Python 3.13.5, NumPy 2.3.5, Matplotlib 3.10.8",
+    "test_scope": "Numeric and provenance checks plus actual Agg preview and label edit using byte-matched source dependencies. Pick payload supplied by test; no actual new browser interaction tested.",
+    "independent_review": "NOT_RUN"
+  },
+  "limits": [
+    "Single numeric snapshot and panel; no parser, worksheet editor, multiple datasets, derived columns or persistence",
+    "Snapshot dictionaries can be mutated; verify detects changes, not a tamper-proof store",
+    "Caller supplies stable IDs, quantities, units and axis limits; no unit registry or conversion",
+    "Graph may embed copied numeric arrays; memory/performance not benchmarked",
+    "No solver or branch-detection GUI; scope is explicit row IDs",
+    "No browser workbook/graph event wiring; no downstream app change"
+  ],
+  "production_ready": false
+}

@@ -2228,6 +2228,53 @@
       "test": "tests/test_template_registry.py",
       "source": "components/graph-interaction/TEMPLATE-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "WB-SNAPSHOT-01",
+      "path": "components/workbook/workbook.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP04",
+        "SP05",
+        "SP06"
+      ],
+      "scope": "Independent numeric snapshot, stable caller-supplied dataset/column/row IDs, content SHA-256, non-destructive row mask, explicit measured XY and dual-axis binding; no file parser or UI",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, NumPy 2.3.5, Matplotlib 3.10.8 Agg, pytest",
+        "combined_tests_passed": 13,
+        "elapsed_seconds": 0.81,
+        "dependency_git_blobs_verified": 3,
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_workbook_bridge.py",
+      "source": "components/workbook/SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "WB-GRAPH-01",
+      "path": "components/workbook/analysis_bridge.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP04",
+        "SP06",
+        "SP11",
+        "SP13",
+        "CV-01",
+        "CV-03"
+      ],
+      "scope": "Two-way measured-row lookup using actual graph render packets; reviewed selection receipt bound to exact dataset and graph revisions; no fit or browser workbook integration",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, pytest",
+        "combined_tests_passed": 13,
+        "actual_matplotlib": "PASS",
+        "browser_workbook": "NOT_IMPLEMENTED",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_workbook_bridge.py",
+      "source": "components/workbook/SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {

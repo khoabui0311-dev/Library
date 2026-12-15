@@ -31,3 +31,7 @@ Local evidence: 3 Node tests + 28 Python/HTTP/Chromium tests (14 new Python test
 - Distinguish fitting range, display viewport, annotation and integration bounds; explicit preview and confirmation; retain prior result until successful new analysis.
 - Bidirectional graph ↔ workbook selection; multi-series and multi-panel identity and context-specific tools. Keyboard range control, cancellation and accessibility.
 - Graph document persistence and cosmetic format transfer; export from same graph document. Test direct edits during analysis, not only in publication mode. No downstream modifications authorized by this library change.
+
+## Workbook bridge candidate
+
+[WB-SNAPSHOT-01 / WB-GRAPH-01](../components/workbook/README.md) implements a numeric dataset snapshot and explicit X/Y/Y2 bindings to the existing graph document. Actual Agg packet tests establish row-to-projection and measured vertex-to-row mapping, CV acquisition order, masks and selection provenance; the new workbook browser UI is not implemented. Confirmation yields a reviewed selection receipt, not an analysis run. 13 local tests passed. Consumer integration must still satisfy all prior acceptance gates.

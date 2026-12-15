@@ -84,3 +84,7 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [GI-FORMAT-01](components/graph-interaction/FORMAT-TRANSFER.md): tested style-only Copy/Paste Format backend, explicit series mapping and atomic undo/redo (19 focused tests); UI and persistent templates not yet implemented.
 
 [GI-TEMPLATE-01](components/graph-interaction/TEMPLATE-REGISTRY.md): persistent versioned local line-style templates, anonymous slots and integrity checks; 37 focused tests including format regressions and actual Matplotlib callback. Single writer; no UI yet.
+
+## Workbook to shared graph
+
+[WB-SNAPSHOT-01 / WB-GRAPH-01](components/workbook/README.md): explicit numeric workbook snapshot, measured series binding, bidirectional row resolution and analysis selection receipt. 13 local tests passed using the existing Matplotlib renderer. No new workbook UI or solver yet.
