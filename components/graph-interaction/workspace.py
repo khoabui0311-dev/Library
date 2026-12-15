@@ -106,3 +106,7 @@ class Workspace:
     def select(self, cmd):
         g, doc = self._guard(cmd)
         return {**preview_selection(doc, cmd), 'view_id':g['view']}
+
+    def snapshot_documents(self):
+        """Detached graph documents only; views, PNG cache and undo history are transient."""
+        return [g['history'].document() for g in self._graphs.values()]
