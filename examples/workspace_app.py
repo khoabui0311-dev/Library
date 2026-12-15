@@ -25,29 +25,64 @@ def samples():
             doc('cv','Synthetic CV',{'x':axis('Potential (V)',[-1,1]),'y':axis('Current (A)',[-2,2])},[series('sweep',v,[.5*x+(1 if i<=50 else -1)*.4 for i,x in enumerate(v)])])]
 
 
+def render_document(doc,dpi):
+    from figure_document import overlay_packet
+    p=overlay_packet(doc,dpi);p.pop('image',None)
+    p['presentation']={'title':doc['title'],'axes':doc['axes'],'series':[
+        {k:s[k] for k in ('id','axis','label','color','linewidth','linestyle') if k in s} for s in doc['series']]}
+    return p
+
+
 def build(registry_path):
     sys.path.insert(0,str(BASE))
     from workspace import Workspace
     from template_registry import Registry
-    from figure_document import overlay_packet
     registry=Registry(registry_path)
-    def render(doc,dpi):
-        p=overlay_packet(doc,dpi);p.pop('image',None)
-        p['presentation']={'title':doc['title'],'axes':doc['axes'],'series':[
-            {k:s[k] for k in ('id','axis','label','color','linewidth','linestyle') if k in s} for s in doc['series']]}
-        return p
-    w=Workspace(registry,render)
+    w=Workspace(registry,render_document)
     for d in samples():w.add(d)
     return w,registry
 
 
 class API:
     """Transport adapter; Workspace owns graph state, not the HTTP handler."""
-    def __init__(self, workspace, registry):
+    def __init__(self, workspace, registry, store=None):
         self.w,self.r=workspace,registry
+        self.store=store;self.generation=0;self.saved_digest=None
+        if store is not None:
+            from workspace_store import digest
+            try:
+                self.w,self.generation=store.restore(registry,render_document)
+            except FileNotFoundError:
+                if store.path.is_symlink():raise
+            else:
+                self.saved_digest=digest(self.w.snapshot_documents())
+
+    def checkpoint_status(self):
+        if self.store is None:return {'enabled':False,'dirty':False,'generation':0}
+        from workspace_store import digest
+        return {'enabled':True,'dirty':self.saved_digest!=digest(self.w.snapshot_documents()),'generation':self.generation}
+
+    def checkpoint(self,path,body):
+        if path=='/checkpoint/status':return self.checkpoint_status()
+        if self.store is None:raise ValueError('Checkpoint path not configured')
+        if type(body.get('expected_generation')) is not int or body['expected_generation']!=self.generation:
+            raise ValueError('Stale checkpoint generation')
+        from workspace_store import digest
+        if path=='/checkpoint/save':
+            record=self.store.save(self.w,expected_generation=self.generation)
+            self.generation=record['generation'];self.saved_digest=digest(record['documents'])
+        elif path=='/checkpoint/restore':
+            if body.get('confirm') is not True:raise ValueError('Explicit restore confirmation required')
+            if any(g['open'] for g in self.w.list()):raise ValueError('Close all graphs before restoring')
+            candidate,generation=self.store.restore(self.r,render_document)
+            if generation!=self.generation:raise ValueError('Checkpoint generation changed; restart to inspect')
+            self.w=candidate;self.saved_digest=digest(candidate.snapshot_documents())
+        else:raise KeyError('Unknown checkpoint endpoint')
+        return self.checkpoint_status()
 
     def dispatch(self, path, body):
         if not isinstance(body,dict):raise ValueError('Expected JSON object')
+        if path.startswith('/checkpoint/'):return self.checkpoint(path,body)
         if path=='/open':return self.w.open(body['graph_id'])
         if path=='/close':self.w.close(body);return {'closed':True}
         if path=='/preview':return self.w.preview(body,body['dpi'])
@@ -89,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,OSError) as exc:self.send_json({'error':str(exc)},409)
     def do_POST(self):
         if not self.local():return self.reply(403,b'Forbidden','text/plain')
-        if self.path not in ('/open','/close','/preview','/edit','/selection','/template/save','/template/get'):return self.reply(404,b'Not found','text/plain')
+        if self.path not in ('/open','/close','/preview','/edit','/selection','/template/save','/template/get','/checkpoint/status','/checkpoint/save','/checkpoint/restore'):return self.reply(404,b'Not found','text/plain')
         if self.headers.get_content_type()!='application/json':return self.reply(415,b'Expected JSON','text/plain')
         try:
             size=int(self.headers.get('Content-Length','0'))
@@ -108,6 +143,12 @@ if __name__=='__main__':
     import argparse
     p=argparse.ArgumentParser();p.add_argument('--port',type=int,default=8767)
     p.add_argument('--templates',type=Path,required=True,help='Local registry path outside public repo')
+    p.add_argument('--checkpoint',type=Path,help='Private local workspace checkpoint path')
     args=p.parse_args();w,r=build(args.templates)
-    with make_server(API(w,r),args.port) as http:
+    store=None
+    if args.checkpoint is not None:
+        from workspace_store import Store
+        if args.checkpoint.resolve()==args.templates.resolve():p.error('Checkpoint and template paths must differ')
+        store=Store(args.checkpoint)
+    with make_server(API(w,r,store),args.port) as http:
         print(f'http://127.0.0.1:{http.server_port}',flush=True);http.serve_forever()
