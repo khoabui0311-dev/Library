@@ -47,9 +47,11 @@ def render(doc, dpi=120):
         if len(s['x']) != len(s['y']) or len(s['x']) != len(s['row_ids']) or len(s['x']) < 2 or len(set(s['row_ids'])) != len(s['x']):
             raise ValueError('Invalid series or row identity')
         host = right if s['axis'] == 'y2' else ax
-        line, = host.plot(s['x'], s['y'], label=s['label'], color=s['color'])
+        line, = host.plot(s['x'], s['y'], label=s['label'], color=s['color'], **{k:s[k] for k in ('linewidth','linestyle') if k in s})
         lines.append(line)
-    legend = ax.legend(lines, [s['label'] for s in doc['series']], loc='upper left', frameon=False)
+    anchor = doc.get('legend_anchor')
+    legend_opts = {} if anchor is None else dict(bbox_to_anchor=anchor, bbox_transform=ax.transAxes, borderaxespad=0)
+    legend = ax.legend(lines, [s['label'] for s in doc['series']], loc='upper left', frameon=False, **legend_opts)
     objects = [('legend','panel-1','legend',legend,5)]
     objects += [('series:'+s['id'],'panel-1','series-label',label,40) for s,label in zip(doc['series'],legend.get_texts())]
     packet = preview(fig, doc['id'], doc['revision'], [('panel-1',ax,right)], objects)
@@ -111,3 +113,9 @@ def edit(doc, command):
     updated['revision'] += 1
     assert data_hash(updated) == data_hash(doc)
     return updated
+
+
+def overlay_packet(doc, dpi=120):
+    """Convert the existing document packet to GI-DOM-01's direct packet shape."""
+    p = render(doc, dpi)
+    return {**p, 'png':p['image'].split(',',1)[1], 'axes':[dict(id='panel-1',box=p['plot_box'],**p['axes'])]}
