@@ -81,3 +81,26 @@ def test_real_workspace_roundtrip(tmp_path):
     a.dispatch('/close',identity(p));new=a.dispatch('/open',{'graph_id':'dma'})
     assert new['view_id']!=p['view_id']
     with pytest.raises(ValueError):a.dispatch('/edit',{**identity(p),'kind':'undo'})
+
+
+@pytest.mark.skipif(not (BASE/'workspace.py').is_file(),reason='requires repository components')
+def test_actual_http_workspace(tmp_path):
+    w,r=build(tmp_path/'templates.json');http=make_server(API(w,r))
+    thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start()
+    base=f'http://127.0.0.1:{http.server_port}'
+    try:
+        def post(path,body):
+            code,raw=req(base,path,body);assert code==200,raw;return json.loads(raw)
+        for path in ('/','/workspace-app.mjs','/overlay.mjs','/geometry.mjs','/range-tool.mjs','/viewport.mjs','/workspace-views.mjs','/render-scheduler.mjs'):
+            assert req(base,path)[0]==200
+        a=post('/open',{'graph_id':'dma'});b=post('/open',{'graph_id':'cv'})
+        def ident(p):return dict(graph_id=p['graph_id'],view_id=p['view_id'],base_revision=p['revision'])
+        q=post('/edit',{**ident(a),'kind':'axis-label','object_id':'y2','value':'Loss factor'})
+        assert q['revision']==1 and q['data_sha256']==a['data_sha256']
+        assert q['presentation']['axes']['y2']['label']=='Loss factor'
+        high=post('/preview',{**ident(q),'dpi':180});assert high['dpi']==180 and high['revision']==1
+        selected=post('/selection',{**ident(b),'kind':'analysis-range','panel_id':'panel-1','series_id':'sweep','data_sha256':b['data_sha256'],'bounds':[-.4,.4]})
+        assert len(selected['runs'])==2 and selected['requires_review'] and not selected['fit_executed']
+        assert post('/preview',{**ident(b),'dpi':120})==b
+        assert req(base,'/edit',{**ident(a),'kind':'undo'})[0]==409
+    finally:http.shutdown();http.server_close();thread.join()
