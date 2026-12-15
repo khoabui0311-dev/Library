@@ -41,3 +41,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### GI-P0-03/04 progress — transaction round trip
 [GI-TRANSACTION-01](../components/graph-interaction/TRANSACTIONS.md) implements presentation delta history, legend anchor, axis-domain and series-style commands, undo/redo and render-before-commit. 13 new Python + 1 new Chromium integrated test + 7 overlay regressions passed in one run (21 total). Actual drag -> Python callback -> Matplotlib -> browser -> Undo/Redo -> label edit demonstrated; source SHA unchanged. Legacy HTTP demo still unchanged; persistence, multi-graph scheduling, actual visible curve/axis editor and independent review remain open.
+
+### GI-P0-04/05 progress — interactive example
+[GI-STUDIO-DEMO-02](../examples/FIGURE-STUDIO.md) connects actual HTML/JS editors, GI-DOM-01, History and Matplotlib through a local HTTP server. Combined 25 tests passed (3 new HTTP, 1 new Chromium UI workflow, 21 regressions). Chromium navigation blocked; app assets loaded directly and test-only fetch adapter forwards to real HTTP. Seven presentation revisions preserved data SHA. One synthetic DMA graph only. Next multi-graph render scheduler, zoom/rescale, style transfer, normal browser smoke, persistence and independent review.
