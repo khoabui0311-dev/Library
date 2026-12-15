@@ -71,3 +71,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### Phase 3 / WP3.7 — unified scientific checkpoint UI
 [ANA-PROJECT-UI-01](../examples/PROJECT-UI.md) reconciles the prior graph-only checkpoint UI with AnalysisWorkspace and ProjectStore, retaining all workbook/analysis HTTP endpoints. 5 new and 44 regression tests passed across two local runs; actual HTTP scientific roundtrip with no solver replay, separate Chromium callback UI test. All four changed code/test blobs match. Import and fit remain API-only; native browser navigation, raw archive, persistent history and full independent qualification remain open.
+
+### Phase 3 / WP3.8 preparation — direct agent retrieval
+[Recipe index](../recipes/README.md) and tools/get_component.py address the adapted-component ID retrieval gap. Nine resolver tests passed on temporary Git repositories; three explicit workflow recipes indexed against the current manifest. Full recipe checkout test, Workbook import/fitting UI, all-repo regression and independent review remain open. No phase-completion or production claim.
