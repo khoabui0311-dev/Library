@@ -1,0 +1,31 @@
+{
+  "id": "PUB-BUNDLE-01",
+  "version": "0.1.0-draft",
+  "date": "2026-12-15",
+  "implementation": "Original narrow contract, CSV loader and integrity manifest; renderer reuses PUB-CORE-01 (no third-party implementation copied).",
+  "references": [
+    "PUB12",
+    "PUB16",
+    "PUB-CORE-01"
+  ],
+  "tested_blobs": {
+    "components/publication/figure_bundle.py": "8f76bc0e02504373d5df1bad457741e89805d7e8",
+    "tests/test_figure_bundle.py": "5e7625c6149527fba68635489cdfeca4edb515ff",
+    "components/publication/publication.py": "4745fb83234483bcacfe9279994acbfde0911776"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Pillow 12.3.0",
+    "tests_passed": 11,
+    "command": "PYTHONPATH=components/publication python -m unittest discover -s tests -p test_figure_bundle.py -v",
+    "remote_blob_match": true,
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "Prototype handles flat UTF-8 CSV and vertical line panels, single x/y axes, linear/log; no twin axes, error bars, arbitrary mosaic, annotations or image panels.",
+    "Units are caller-declared and checked for agreement only; no unit ontology or source metadata authentication. Numeric rendering uses binary floating point; original source bytes are retained. No missing-value policy beyond rejection.",
+    "Dataset/analysis revisions and profile version are opaque IDs, not externally resolved; journal preflight is not invoked automatically.",
+    "Integrity manifest is not signed; changing all hashes can evade detection. Not safe against concurrent writers or malicious filesystem races. No atomic sealing, authenticated registry, strict schema/unknown-key rejection or resource limits yet.",
+    "Runtime metadata is caller supplied; no standalone packaged render script or dependency lock, no byte-deterministic export guarantee, no automatic QA artifact or required output formats. Only SVG tested in this component."
+  ]
+}
