@@ -1,0 +1,49 @@
+{
+  "id": "GI-STUDIO-DEMO-02",
+  "date": "2026-12-15",
+  "version": "0.1.0-draft",
+  "source_groups": [
+    "SP09",
+    "SP10",
+    "SP11",
+    "SP12",
+    "SP15",
+    "SP16",
+    "SP18",
+    "SP20",
+    "SP21"
+  ],
+  "reuses": [
+    "GI-RENDER-01",
+    "GI-GEOMETRY-01",
+    "GI-PICK-01",
+    "GI-DOC-DEMO-01",
+    "GI-DOM-01",
+    "GI-TRANSACTION-01"
+  ],
+  "files": {
+    "examples/figure_studio.py": "662b47d3c5cb7499aa71cb1a2cc0a785891094a8",
+    "examples/figure_studio.html": "81c0fdf78629897d126dcf22f80c6fa06c654b1a",
+    "examples/figure_studio.mjs": "5ae99952f7df4dbabf842b69d07410bc8829c6c5",
+    "tests/test_figure_studio.py": "d33cfa77a37b41c30ed4356bbb67f041670dd29b"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8, Chromium 144.0.7559.96, Playwright, pytest",
+    "command": "python -m pytest -q tests/test_figure_studio.py tests/test_transactions.py tests/test_browser_transactions.py tests/test_browser_overlay.py",
+    "new_http_tests_passed": 3,
+    "new_browser_tests_passed": 1,
+    "regression_tests_passed": 21,
+    "total_passed": 25,
+    "elapsed_seconds": 29.38,
+    "remote_changed_blobs_match": true,
+    "browser_harness": "Actual HTML and ES modules loaded into about:blank. Test-only fetch adapter forwards commands via urllib to real local HTTPServer; real Chromium pointer gestures, form edits, PNG decode, DPR=2 and resize. Direct navigation was blocked with ERR_BLOCKED_BY_ADMINISTRATOR; normal browser HTTP navigation/module loading not verified.",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "New example, legacy demo untouched. Synthetic DMA only; no persistent storage, user data import, multi-window scheduling or release.",
+    "One graph and one panel; axis range/scale editable via dropdown tested, direct tick-region routing implemented but not separately tested. Direct curve picking is based on projected measured vertices and visible segments; clipped segments with offscreen endpoints and ambiguous overlapping curves not fully handled.",
+    "One presentation property per Apply; no grouped multi-property dialog or style templates. No full accessibility, mobile or security audit. Host/Origin checks and loopback binding are limited demo protections, not production authentication.",
+    "No proof of normal browser HTTP navigation, all-repo regression, performance at large dataset size, or exact publication export. Existing components unchanged."
+  ]
+}
