@@ -1,0 +1,59 @@
+{
+  "id": "ANA-PROJECT-STORE-01",
+  "date": "2026-12-15",
+  "version": "0.1.0-draft",
+  "reuses": [
+    "ANA-WORKSPACE-01",
+    "WB-SNAPSHOT-01",
+    "WB-IMPORT-01",
+    "WB-GRAPH-01",
+    "ANA-OLS-01",
+    "ANA-RESULT-GRAPH-01",
+    "GI-WORKSPACE-STORE-01",
+    "GI-WORKSPACE-01"
+  ],
+  "blobs": {
+    "components/workbook/project_store.py": "dd69176aa57d7e61d11ed1462eb5ba9728b6b86f",
+    "tests/test_project_store.py": "b3a33808fdd277c2acf71f3d6db020c24da62a0f"
+  },
+  "tested_dependencies": {
+    "components/workbook/analysis_workspace.py": "ed59af31db58b5b5ae8528afe468f18265a1e41c",
+    "components/workbook/workbook.py": "91b6e99015ecf8a2af470789b13761ebefb3b7c0",
+    "components/workbook/linear_fit.py": "0ec8c5fbb6aa84035b8ef770b7a20061d71e917d",
+    "components/workbook/result_graph.py": "0e963917c3721ad1a159a9fea0355e5bbcc451f9",
+    "components/workbook/table_import.py": "d2d7f252cb30a3e2eb418625d9bb266e50497141",
+    "components/workbook/analysis_bridge.py": "9d1ac897de2d5a6c9bd04911607a1f96cb53d012",
+    "components/electrochemistry/core.py": "76cef8994ccde2a466790bb08d866843e661e162",
+    "components/graph-interaction/workspace.py": "d5f8b251d3e798998eb8c633da86b8c4ce889fb5",
+    "components/graph-interaction/workspace_store.py": "aba0bbbaaf3ffa8c13e17ec4223ee0ab88d223fb",
+    "components/graph-interaction/analysis_selection.py": "42f068e58065cc2229885fee360afa25c0126c98",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966",
+    "components/graph-interaction/transactions.py": "ff19b0ecd2b2d66c2b3d40fed2c9953004f016e8",
+    "components/graph-interaction/template_registry.py": "9e87bc54f6e3f2a31bb4770427b88e07050f6fa2",
+    "components/graph-interaction/format_transfer.py": "93fbded20540b5ea44c471789bc598e30ed069af",
+    "tests/test_analysis_workspace.py": "7b1daa0621421652215d8cb91ff2cf324f8d73b6"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, SciPy 1.17.0, NumPy 2.3.5, openpyxl 3.1.5, pytest",
+    "command": "python -m pytest -q tests/test_project_store.py tests/test_analysis_workspace.py",
+    "new_tests_passed": 13,
+    "analysis_workspace_regression_tests_passed": 9,
+    "total_passed": 22,
+    "elapsed_seconds": 8.08,
+    "remote_changed_blobs_match": true,
+    "local_dependencies_verified": true,
+    "method": "Exact local reconstructed copies of pinned dependencies because container GitHub DNS unavailable; real CSV import, OLS, Matplotlib and restored point lineage; monkeypatched run_linear to raise during save and restore.",
+    "browser": "NOT_RUN",
+    "full_repo_regression": "NOT_RUN",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limits": [
+    "New backend only; no merged Save/Restore HTTP/UI yet. Prior integration/checkpoint-ui branch remains graph-only and must not be blindly merged.",
+    "Version-specific adapter accesses AnalysisWorkspace private _books/_runs/_views and base Workspace.snapshot_documents; strict type check; future internal schema changes require review. Existing graph-only guard remains in place.",
+    "Stores numeric snapshots, source-file fingerprints and import metadata, frozen results, graph state and view ownership, but does not store raw CSV/XLSX bytes. Raw source archive remains external. Registry stored separately; undo/redo, open windows, render caches not persisted.",
+    "Validates existing digests, graph bindings, result lineage and rendering; does not independently audit mathematical correctness of stored result parameters or authenticate original files. Hashes are not signatures. A coordinated rewrite of all data and hashes may not be detected.",
+    "Single serialized writer, 64 MiB JSON, max 256 graph documents, no locking, backup rotation, migration, directory fsync, power-loss guarantee or large-data benchmark. Schema-specific validation of current records, not general untrusted-input/security audit. Existing outer-record validation is not a full nested validation of old file before overwrite; restore validates all lineage."
+  ]
+}
