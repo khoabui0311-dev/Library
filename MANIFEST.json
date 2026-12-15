@@ -2058,6 +2058,11 @@
         "component": "GI-VIEWPORT-01",
         "transactions_blob": "5c8c43d38699b0004f36780c4c1d43032be1f255",
         "note": "Extended axis-domains transaction; 28 Python/Chromium tests passed in combined regression."
+      },
+      "format_followup": {
+        "component": "GI-FORMAT-01",
+        "transaction_blob": "ff19b0ecd2b2d66c2b3d40fed2c9953004f016e8",
+        "note": "19 focused tests only; previous regression evidence remains historical."
       }
     },
     {
@@ -2173,6 +2178,29 @@
       },
       "test": "tests/range-tool.test.mjs; tests/test_analysis_selection.py; tests/test_shared_graph.py",
       "source": "components/graph-interaction/RANGE-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "GI-FORMAT-01",
+      "path": "components/graph-interaction/format_transfer.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP19",
+        "SP20"
+      ],
+      "scope": "Versioned style-only line template, explicit mapping, atomic history paste and undo/redo; no UI or persistence",
+      "evidence": {
+        "environment": "Linux Python 3.13.5; local pytest",
+        "command": "PYTHONPATH=components/graph-interaction python -m pytest -q tests/test_format_transfer.py",
+        "tests_passed": 19,
+        "elapsed_seconds": 0.06,
+        "base_transaction_blob_verified": "5c8c43d38699b0004f36780c4c1d43032be1f255",
+        "remote_changed_blobs_match": true,
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_format_transfer.py",
+      "source": "components/graph-interaction/FORMAT-SOURCE.json",
       "production_ready": false
     }
   ],
