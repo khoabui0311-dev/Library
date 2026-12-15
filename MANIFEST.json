@@ -2536,6 +2536,31 @@
       "test": "tests/test_project_store.py",
       "source": "components/workbook/PROJECT-STORE-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "ANA-PROJECT-UI-01",
+      "path": "examples/workspace_app.py",
+      "state": "TESTED",
+      "scope": "Unified ProjectStore checkpoint UI and AnalysisWorkspace HTTP API; 49 focused tests across two runs",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, local reconstructed repo subset, actual Matplotlib/SciPy/Chromium and HTTPServer",
+        "commands": [
+          "python -m pytest -q tests/test_checkpoint_app.py",
+          "python -m pytest -q tests/test_project_store.py tests/test_analysis_workspace.py tests/test_workspace_app.py tests/test_workspace_app_browser.py tests/test_workspace_store.py",
+          "node --check examples/workspace-app.mjs"
+        ],
+        "new_tests_passed": 5,
+        "new_seconds": 11.84,
+        "regression_tests_passed": 44,
+        "regression_seconds": 25.41,
+        "total_passed_across_two_runs": 49,
+        "remote_changed_blobs_match": true,
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_checkpoint_app.py",
+      "source": "examples/PROJECT-UI-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
