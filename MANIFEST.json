@@ -2086,7 +2086,19 @@
       },
       "test": "tests/test_figure_studio.py",
       "source": "examples/STUDIO-DEMO-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "followup_regression": {
+        "test": "tests/test_studio_canonical.py",
+        "tests_passed": 5,
+        "http_tests": 4,
+        "chromium_tests": 1,
+        "elapsed_seconds": 14.59,
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, Chromium, Playwright, pytest",
+        "source": "examples/STUDIO-REGRESSION.json",
+        "browser_harness": "Actual HTML and ES modules + test fetch adapter to live local HTTP, DPR=2; direct native HTTP navigation remains unverified",
+        "scope": "Direct axis tick edit, measured curve editing, exact legend anchor, style/history, redo branch invalidation, no-op/stale handling, Host/Origin checks and Escape draft cancellation; no new renderer or duplicate demo",
+        "production_ready": false
+      }
     }
   ],
   "additional_sources": {

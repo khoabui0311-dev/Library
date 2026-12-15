@@ -1,0 +1,31 @@
+{
+  "component": "GI-STUDIO-DEMO-02",
+  "tested_baseline": "4e40ee4b9452d16d46676b2b9c4f1291f71694ab",
+  "source_blobs": {
+    "examples/figure_studio.py": "662b47d3c5cb7499aa71cb1a2cc0a785891094a8",
+    "examples/figure_studio.html": "81c0fdf78629897d126dcf22f80c6fa06c654b1a",
+    "examples/figure_studio.mjs": "5ae99952f7df4dbabf842b69d07410bc8829c6c5",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+    "components/graph-interaction/transactions.py": "88caf6f5860d34d7a7aa11803d65cccc0cb7752b",
+    "components/graph-interaction/overlay.mjs": "6ecc1da5b3d66c14cc135b006ad21514887df8b8",
+    "components/graph-interaction/geometry.mjs": "7fa05549c6aca5bfa5736b3f2e5a07bf61e8914e",
+    "components/graph-interaction/curve-picking.mjs": "473d0933b849677f140e3fabd9813f15cca02f62",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966"
+  },
+  "test_blob": "b7918b0f7e783de4bd9d9ada921ba957310f4908",
+  "result": {
+    "passed": 5,
+    "elapsed_seconds": 14.59,
+    "http": 4,
+    "chromium": 1,
+    "command": "python -m pytest -q tests/test_studio_canonical.py"
+  },
+  "limitations": [
+    "Test transport adapter, not native localhost browser navigation",
+    "Synthetic one-panel DMA only",
+    "No real data, multi-panel edits, persistence, publication export, security certification or independent reviewer approval",
+    "Some tests overlap existing test_figure_studio.py; do not sum as unique coverage"
+  ],
+  "decision": "An additional compatibility-demo implementation was exercised locally but not published; retain the concurrent canonical figure_studio.py example and add complementary regression checks only.",
+  "production_ready": false
+}
