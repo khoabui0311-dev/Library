@@ -2054,6 +2054,39 @@
       "test": "tests/test_transactions.py; tests/test_browser_transactions.py",
       "source": "components/graph-interaction/TRANSACTION-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "GI-STUDIO-DEMO-02",
+      "path": "examples/figure_studio.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP09",
+        "SP10",
+        "SP11",
+        "SP12",
+        "SP15",
+        "SP16",
+        "SP18",
+        "SP20",
+        "SP21"
+      ],
+      "scope": "Local synthetic DMA interactive example using existing overlay, renderer and history; actual HTTP and Chromium harness integration; native browser navigation unverified",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8, Chromium 144.0.7559.96, Playwright, pytest",
+        "command": "python -m pytest -q tests/test_figure_studio.py tests/test_transactions.py tests/test_browser_transactions.py tests/test_browser_overlay.py",
+        "new_http_tests_passed": 3,
+        "new_browser_tests_passed": 1,
+        "regression_tests_passed": 21,
+        "total_passed": 25,
+        "elapsed_seconds": 29.38,
+        "remote_changed_blobs_match": true,
+        "browser_harness": "Actual HTML and ES modules loaded into about:blank. Test-only fetch adapter forwards commands via urllib to real local HTTPServer; real Chromium pointer gestures, form edits, PNG decode, DPR=2 and resize. Direct navigation was blocked with ERR_BLOCKED_BY_ADMINISTRATOR; normal browser HTTP navigation/module loading not verified.",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_figure_studio.py",
+      "source": "examples/STUDIO-DEMO-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
