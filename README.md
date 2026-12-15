@@ -112,3 +112,5 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 ## Direct component retrieval and workflow recipes
 
 [Recipe index](recipes/README.md): `python tools/get_component.py --id ANA-PROJECT-UI-01 --verify` or `python tools/get_component.py --recipe scientific-workspace --verify`. The resolver passed 9 temporary-Git-repository tests; direct ID and explicit recipe inventories include provenance/test paths and pinned checkout blob checks. Three initial recipes: scientific-workspace, publication-bundle and line-format. The full inventory has not been validated on a complete checkout in this iteration. No new scientific qualification or downstream release.
+
+[ANA-DUAL-IMPORT-01](examples/DUAL-IMPORT.md): optional Y2 in existing CSV/XLSX import panel, explicit mapping, secondary-series provenance and checkpoint test. 27 focused tests passed. Reuses existing components only; scope limited to 14–15 December source research. No independent release approval.
