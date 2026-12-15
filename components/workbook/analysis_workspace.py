@@ -9,7 +9,8 @@ from table_import import csv_snapshot, xlsx_snapshot
 from workbook import graph_document, validate_binding
 from analysis_bridge import propose, confirm, resolve_pick, project_row
 from linear_fit import run_linear
-from result_graph import build_result_graph, render_result, resolve_result_pick, project_result_row
+from peak_area import run_peak_area
+from result_graph import build_result_graph, render_result, resolve_result_pick, project_result_row, result_views, VIEWS
 
 
 def _axis(label, values):
@@ -30,10 +31,13 @@ def _result_axes(source, result, view):
     b = p['binding']
     x = _axis(f"{b['x_quantity']} ({b['x_unit']})", s['x'])
     y_label = f"{b['y_quantity']} ({b['y_unit']})"
-    if view == 'fit':
-        y = _axis(y_label, s['y']+[r['fitted_y'] for r in result['rows']])
+    key, _, observed = VIEWS[result['method']][view]
+    rows = result['measurement']['rows'] if result['method']=='baseline_peak_area_v1' else result['rows']
+    values = [r[key] for r in rows]
+    if observed:
+        y = _axis(y_label, s['y']+values)
     else:
-        y = _axis('Residual '+y_label, [0]+[r['residual_y'] for r in result['rows']])
+        y = _axis(('Residual ' if view=='residual' else 'Corrected ')+y_label, [0]+values)
     return dict(x=x,y=y)
 
 
@@ -117,8 +121,28 @@ class AnalysisWorkspace(Workspace):
         book = self._books[gid]['book']
         receipt = confirm(book,doc,cmd,{k:v for k,v in current.items() if k!='view_id'})
         result = run_linear(book,doc,receipt,run_id=run_id,acknowledge_warnings=acknowledge_warnings)
+        return self._register_result(book,doc,result)
+
+    def measure_peak(self, cmd, reviewed, *, run_id, baseline, polarity, mode, peak_row_id=None):
+        doc = self.document(cmd)
+        gid = doc['id']
+        if gid not in self._books:
+            raise ValueError('Workbook-backed measured graph required')
+        if not isinstance(run_id,str) or run_id in self._runs:
+            raise ValueError('Unique run ID required')
+        current = self.select(cmd)
+        if current != reviewed or reviewed.get('view_id') != cmd['view_id']:
+            raise ValueError('Selection or view changed since review')
+        book = self._books[gid]['book']
+        receipt = confirm(book,doc,cmd,{k:v for k,v in current.items() if k!='view_id'})
+        result = run_peak_area(book,doc,receipt,run_id=run_id,baseline=baseline,polarity=polarity,mode=mode,peak_row_id=peak_row_id)
+        return self._register_result(book,doc,result)
+
+    def _register_result(self, book, doc, result):
+        gid, run_id = doc['id'], result['run_id']
+        views = result_views(result)
         docs = [build_result_graph(book,doc,result,graph_id=f'{gid}.{run_id}.{view}',view=view,
-                                  axes=_result_axes(doc,result,view)) for view in ('fit','residual')]
+                                  axes=_result_axes(doc,result,view)) for view in views]
         # Preflight both views before the single atomic registration. No solver
         # retry, no graph mutation on a rendering or duplicate-ID error.
         for d in docs:
@@ -127,7 +151,7 @@ class AnalysisWorkspace(Workspace):
         ids = self.add_many(docs)
         self._runs[run_id] = record
         self._views.update({key:run_id for key in ids})
-        return dict(result=deepcopy(result), graphs=dict(zip(('fit','residual'),ids)))
+        return dict(result=deepcopy(result), graphs=dict(zip(views,ids)))
 
     def result(self, run_id):
         return deepcopy(self._runs[run_id]['result'])
