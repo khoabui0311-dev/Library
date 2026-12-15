@@ -2391,7 +2391,11 @@
       },
       "test": "tests/test_result_graph.py",
       "source": "components/workbook/RESULT-GRAPH-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "peak_workspace_followup": {
+        "component": "ANA-PEAK-WORKSPACE-01",
+        "note": "Method-aware result and project integration; no new browser qualification."
+      }
     },
     {
       "id": "GI-WORKSPACE-VIEWS-01",
@@ -2511,6 +2515,10 @@
         "elapsed_seconds": 7.93,
         "scope": "Existing serialized local demo API import/workbook/fit/result/pick/row endpoints; actual loopback HTTP; front-end unchanged",
         "production_ready": false
+      },
+      "peak_workspace_followup": {
+        "component": "ANA-PEAK-WORKSPACE-01",
+        "note": "Method-aware result and project integration; no new browser qualification."
       }
     },
     {
@@ -2535,7 +2543,11 @@
       },
       "test": "tests/test_project_store.py",
       "source": "components/workbook/PROJECT-STORE-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "peak_workspace_followup": {
+        "component": "ANA-PEAK-WORKSPACE-01",
+        "note": "Method-aware result and project integration; no new browser qualification."
+      }
     },
     {
       "id": "ANA-PROJECT-UI-01",
@@ -2631,7 +2643,11 @@
       },
       "test": "tests/test_peak_area.py",
       "source": "components/workbook/PEAK-AREA-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "peak_workspace_followup": {
+        "component": "ANA-PEAK-WORKSPACE-01",
+        "note": "Method-aware result and project integration; no new browser qualification."
+      }
     },
     {
       "id": "ANA-DUAL-IMPORT-01",
@@ -2653,6 +2669,28 @@
       },
       "test": "tests/test_dual_axis_import.py",
       "source": "examples/DUAL-IMPORT-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "ANA-PEAK-WORKSPACE-01",
+      "path": "components/workbook/analysis_workspace.py",
+      "state": "TESTED",
+      "scope": "Reviewed peak/area execution, shared frozen baseline/corrected views, mixed project storage and HTTP API",
+      "evidence": {
+        "command": "python -m pytest -q tests/test_peak_workspace.py tests/test_analysis_workspace.py tests/test_project_store.py tests/test_workspace_app.py",
+        "passed": 42,
+        "new_tests": 9,
+        "regression_tests": 33,
+        "seconds": 20.82,
+        "environment": "Linux Python 3.13.5, local source subset, actual Matplotlib/SciPy and loopback HTTPServer",
+        "remote_changed_blobs_match": true,
+        "scope": "Known-answer peak and area, derived view rendering and point lineage, mixed OLS/peak project restore with both analysis functions blocked, invalid lineage and real HTTP endpoint.",
+        "browser": "NOT_RUN",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_peak_workspace.py",
+      "source": "components/workbook/PEAK-WORKSPACE-SOURCE.json",
       "production_ready": false
     }
   ],
