@@ -8,3 +8,6 @@
 6. Do not publish private materials or unlicensed third-party code. Do not modify downstream application repositories unless separately authorized. No scheduled agent work or release actions without approval.
 
 7. Figure Studio owner priority: read [FIGURE-STUDIO-P0](research/FIGURE-STUDIO-P0.md) before publication tasks. Prefer real renderer + artist hitbox overlay, interactive editing and browser evidence over adding static presets. Reuse SP09–SP21, GI-GEOMETRY-01 and GI-PICK-01; do not mark interactive support complete from static image or isolated geometry tests. Preserve scientific data/analysis and route edits by stable ID/revision.
+
+## Mandatory shared graph interaction
+Owner requirement: ordinary workbook plots, scientific-analysis plots and Figure Studio must share the same graph document/renderer/interaction engine. Follow docs/SHARED_GRAPH_CONTRACT.md. Do not deliver a static analysis figure or duplicate graph editor when the shared engine can be reused. Distinguish view/style commands from scientific selection/fit commands; zoom/format never refits. GI-RANGE-01 is a tested candidate, not READY. Consumer integration must prove direct graph edits and traceable analysis selection on real workflow fixtures.

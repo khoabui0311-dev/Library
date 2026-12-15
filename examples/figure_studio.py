@@ -10,6 +10,7 @@ BASE = ROOT / 'components' / 'graph-interaction'
 sys.path.insert(0, str(BASE))
 from figure_document import overlay_packet
 from transactions import History
+from analysis_selection import preview_selection
 
 
 def sample():
@@ -68,6 +69,7 @@ class Handler(BaseHTTPRequestHandler):
         files = {'/':(ROOT/'examples'/'figure_studio.html','text/html'),
                  '/studio.mjs':(ROOT/'examples'/'figure_studio.mjs','text/javascript'),
                  '/overlay.mjs':(BASE/'overlay.mjs','text/javascript'),
+                 '/range-tool.mjs':(BASE/'range-tool.mjs','text/javascript'),
                  '/geometry.mjs':(BASE/'geometry.mjs','text/javascript'),
                  '/curve-picking.mjs':(BASE/'curve-picking.mjs','text/javascript')}
         if self.path not in files: return self.reply(b'Not found','text/plain',404)
@@ -75,13 +77,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.local(): return self.reply(b'Forbidden','text/plain',403)
-        if self.path != '/edit': return self.reply(b'Not found','text/plain',404)
+        if self.path not in ('/edit','/selection'): return self.reply(b'Not found','text/plain',404)
         if self.headers.get_content_type() != 'application/json': return self.reply(b'Expected JSON','text/plain',415)
         try:
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=8192: raise ValueError('Invalid request length')
             cmd=json.loads(self.rfile.read(n))
-            self.reply(self.server.studio.edit(cmd))
+            if self.path == '/selection':
+                self.reply(json.dumps(preview_selection(self.server.studio.history.document(),cmd),allow_nan=False).encode())
+            else:
+                self.reply(self.server.studio.edit(cmd))
         except (ValueError, KeyError, TypeError, OverflowError) as e:
             self.reply(json.dumps({'error':str(e)}).encode(),status=409)
         except Exception:

@@ -91,7 +91,8 @@ def test_browser_dom_http(studio,tmp_path):
     geometry=data_url((BASE/'geometry.mjs').read_text())
     picking=data_url((BASE/'curve-picking.mjs').read_text())
     overlay=data_url((BASE/'overlay.mjs').read_text().replace('./geometry.mjs',geometry))
-    js=data_url((ROOT/'examples'/'figure_studio.mjs').read_text().replace('./geometry.mjs',geometry).replace('./curve-picking.mjs',picking).replace('./overlay.mjs',overlay))
+    range_tool=data_url((BASE/'range-tool.mjs').read_text().replace('./geometry.mjs',geometry))
+    js=data_url((ROOT/'examples'/'figure_studio.mjs').read_text().replace('./range-tool.mjs',range_tool).replace('./geometry.mjs',geometry).replace('./curve-picking.mjs',picking).replace('./overlay.mjs',overlay))
     html=(ROOT/'examples'/'figure_studio.html').read_text().replace('./studio.mjs',js)
     def transport(path,body=None):
         assert path in ('/packet','/edit')

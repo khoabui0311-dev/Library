@@ -1,3 +1,4 @@
+import {attachRangeTool} from './range-tool.mjs';
 import {attachOverlay} from './overlay.mjs';
 import {hitTest,cssPointToImage,imagePointToData} from './geometry.mjs';
 import {nearestCurve} from './curve-picking.mjs';
@@ -15,11 +16,12 @@ function refreshTargets(p){const sel=$('target');const prev=sel.value;sel.replac
   for(const key of Object.keys(p.presentation.axes)){sel.append(option('axis-label|'+key,key.toUpperCase()+' label'),option('axis-domain|'+key,key.toUpperCase()+' range / scale'));}
   for(const s of p.presentation.series)sel.append(option('series|'+s.id,'Curve: '+s.label+' ['+s.id+']'));
   if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+  const target=$('seriesTarget'), old=target.value;target.replaceChildren(...p.presentation.series.map(s=>option(s.id,s.label)));if([...target.options].some(o=>o.value===old))target.value=old;
 }
-function lock(flag){busy=flag;for(const id of ['undo','redo','target','editObject','apply','cancel'])$(id).disabled=flag;$('overlay').style.pointerEvents=flag?'none':'';}
+function lock(flag){busy=flag;for(const id of ['undo','redo','target','editObject','apply','cancel','tool','seriesTarget'])$(id).disabled=flag;$('overlay').style.pointerEvents=flag?'none':'';}
 async function send(c){if(busy)return;lock(true);controller.cancel();try{
   const r=await fetch('/edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});const p=await r.json();if(!r.ok)throw Error(p.error||'Request failed');
-  if(await controller.show(p)){refreshTargets(p);revisionStatus(p);close();}
+  if(await controller.show(p)){refreshTargets(p);revisionStatus(p);$('selectionReview').textContent='';close();}
 }catch(e){status(String(e));}finally{lock(false);}}
 function command(kind,object_id,value,p=current()){return {graph_id:p.graph_id,base_revision:p.revision,kind,object_id,value};}
 function field(label,id,value,type='text',opts=null){const wrap=document.createElement('label');wrap.textContent=label;const el=document.createElement(opts?'select':'input');el.id=id;if(opts)for(const [v,t] of opts)el.append(option(v,t));else{el.type=type;if(type==='number')el.step='any';}el.value=value;el.required=true;wrap.append(el);$('fields').append(wrap);return el;}
@@ -36,6 +38,17 @@ function editHit(h,p){if(busy)return;if(h.kind==='axis-label'||h.kind==='title')
   else if(['xaxis','yaxis','y2axis'].includes(h.kind))open('axis-domain',h.object_id,p);
   else if(h.kind==='series-label')open('series',h.object_id,p);}
 const controller=attachOverlay({stage:$('stage'),image:$('plot'),layer:$('overlay'),onEdit:editHit,onMove:send});
+async function propose(intent){
+  if(intent.kind==='axis-domain'){await send(intent);return;}
+  if(busy)return;lock(true);$('selectionReview').textContent='';
+  try{const r=await fetch('/selection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(intent)});const result=await r.json();if(!r.ok)throw Error(result.error);
+    $('selectionReview').textContent=`Analysis proposal: ${result.series_id} · ${result.row_ids.length} measured rows · ${result.runs.length} acquisition run(s) · no fit executed. ${result.warnings.join('; ')}`;
+  }catch(e){status(String(e))}finally{lock(false)}
+}
+const rangeTool=attachRangeTool({layer:$('overlay'),image:$('plot'),current,mode:()=>$('tool').value,seriesId:()=>$('seriesTarget').value,onIntent:propose,onError:e=>status(String(e))});
+$('tool').onchange=()=>{rangeTool.cancel();controller.cancel();close();$('selectionReview').textContent=''};
+$('seriesTarget').onchange=()=>{rangeTool.cancel();$('selectionReview').textContent=''};
+
 $('overlay').addEventListener('dblclick',e=>{const p=current();if(!p||busy)return;const h=hitTest(coords(e,p),p.hits);if(h?.kind==='plot'){const q=pick(e,p,'segment');if(q)open('series',q.seriesId,p);}});
 $('overlay').addEventListener('click',e=>{const p=current();if(!p||busy)return;const q=coords(e,p),h=hitTest(q,p.hits);if(h?.kind!=='plot')return;const found=pick(e,p,'point');if(found)status(`${found.seriesId} · source row ${found.rowId}`);else{const a=p.axes[0],v=imagePointToData(q,a.box,a.x,a.y);const v2=a.y2?imagePointToData(q,a.box,a.x,a.y2):null;status(`X ${v.x.toPrecision(5)} · Y₁ ${v.y.toPrecision(5)}${v2?' · Y₂ '+v2.y.toPrecision(5):''}`);}});
 $('overlay').addEventListener('pointermove',e=>{const p=current(),o=$('outline');if(!p||busy||e.buttons){o.style.display='none';return;}const h=hitTest(coords(e,p),p.hits);if(!h||h.kind==='plot'){o.style.display='none';return;}const r=$('plot').getBoundingClientRect(),[l,t,b,d]=h.box;Object.assign(o.style,{display:'block',left:l*r.width/p.width+'px',top:t*r.height/p.height+'px',width:(b-l)*r.width/p.width+'px',height:(d-t)*r.height/p.height+'px'});});

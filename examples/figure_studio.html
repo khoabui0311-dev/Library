@@ -5,8 +5,8 @@ body{font:15px system-ui;color:#24313b;max-width:1000px;margin:24px auto;padding
 </style>
 <h1>Figure Studio</h1><small>Matplotlib renderer · Synthetic DMA · Experimental</small>
 <p>Double-click a label, axis tick region, curve or legend entry to edit. Drag the legend to move it. Click a measured point to inspect its source row.</p>
-<div id="toolbar"><button id="undo">Undo</button><button id="redo">Redo</button><label for="target">Object</label><select id="target"></select><button id="editObject">Edit</button></div>
+<div id="toolbar"><label for="tool">Tool</label><select id="tool"><option value="edit">Edit / pick</option><option value="zoom">Zoom X</option><option value="analysis">Analysis range</option></select><label for="seriesTarget">Series</label><select id="seriesTarget"></select><button id="undo">Undo</button><button id="redo">Redo</button><label for="target">Object</label><select id="target"></select><button id="editObject">Edit</button></div>
 <div id="stage"><img id="plot" alt="Matplotlib preview"><div id="overlay"><div id="outline"></div></div></div>
-<p id="status" role="status">Loading…</p>
+<p id="status" role="status">Loading…</p><p id="selectionReview" role="status"></p>
 <form id="editor" hidden><strong id="editTitle"></strong><div id="fields"></div><button id="apply">Apply</button> <button type="button" id="cancel">Cancel</button></form>
 <script type="module" src="./studio.mjs"></script></html>

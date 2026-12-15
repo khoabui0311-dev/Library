@@ -2103,6 +2103,12 @@
         "browser_harness": "Actual HTML and ES modules + test fetch adapter to live local HTTP, DPR=2; direct native HTTP navigation remains unverified",
         "scope": "Direct axis tick edit, measured curve editing, exact legend anchor, style/history, redo branch invalidation, no-op/stale handling, Host/Origin checks and Escape draft cancellation; no new renderer or duplicate demo",
         "production_ready": false
+      },
+      "shared_range_extension": {
+        "component": "GI-RANGE-01",
+        "contract": "docs/SHARED_GRAPH_CONTRACT.md",
+        "previous_evidence": "Historical at earlier source blobs; canonical regression suite rerun after range extension, older browser harness import updated but not rerun",
+        "production_ready": false
       }
     },
     {
@@ -2140,6 +2146,33 @@
       },
       "test": "tests/test_viewport.mjs; tests/test_zoom_transaction.py",
       "source": "components/graph-interaction/SCHEDULER-VIEWPORT-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "GI-RANGE-01",
+      "path": "components/graph-interaction/range-tool.mjs",
+      "state": "TESTED",
+      "source_groups": [
+        "SP11",
+        "SP12",
+        "SP13",
+        "CV-01",
+        "CV-03"
+      ],
+      "scope": "Shared graph X-range intent and read-only measured-row selection; canonical demo integration, single panel; no fit or dataset mutation",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Matplotlib 3.10.8, Chromium/Playwright DPR=2, Node 22.16.0",
+        "node_tests_passed": 3,
+        "new_python_tests_passed": 14,
+        "prior_regressions_passed": 14,
+        "total_passed": 31,
+        "native_navigation": "NOT_VERIFIED",
+        "other_legacy_browser_harness": "IMPORT_UPDATED_NOT_RUN",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/range-tool.test.mjs; tests/test_analysis_selection.py; tests/test_shared_graph.py",
+      "source": "components/graph-interaction/RANGE-SOURCE.json",
       "production_ready": false
     }
   ],

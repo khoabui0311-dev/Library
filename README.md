@@ -76,3 +76,7 @@ python tools/get_tool.py --id EIS-03 --verify --bundle ./scratch/eis-reference
 [GI-STUDIO-DEMO-02](examples/FIGURE-STUDIO.md): runnable local Figure Studio example with axis/curve editors, legend drag, undo/redo and point inspection. Combined 25 tests passed, including a real Chromium UI harness with HTTP adapter. Native browser navigation not verified; experimental.
 
 [GI-SCHEDULER-01 / GI-VIEWPORT-01](components/graph-interaction/SCHEDULER-VIEWPORT.md): isolated fair preview scheduling and atomic multi-axis zoom/reset helpers. 15 Node + 28 Python/Chromium tests passed, including 25 regressions. Multi-window scheduler and DOM zoom UI integration remain open.
+
+## Shared interactive graph contract
+
+[All KPA graph contexts](docs/SHARED_GRAPH_CONTRACT.md): ordinary plotting, analysis and publication share the renderer/editor. GI-RANGE-01 adds explicit zoom vs read-only analysis-range proposals to the canonical Figure Studio demo. 3 Node + 28 Python/HTTP/Chromium tests passed locally; no scientific fit or downstream integration claimed.
