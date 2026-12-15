@@ -2599,7 +2599,12 @@
       },
       "test": "tests/test_analysis_ui_browser.py; tests/test_analysis_checkpoint_ui.py",
       "source": "examples/ANALYSIS-UI-SOURCE.json",
-      "production_ready": false
+      "production_ready": false,
+      "dual_import_followup": {
+        "component": "ANA-DUAL-IMPORT-01",
+        "analysis_ui_blob": "45948fe8e8eced90b07f4accdaabe45ce689119c",
+        "note": "Full application browser suite not rerun in this followup."
+      }
     },
     {
       "id": "ANA-PEAK-AREA-01",
@@ -2626,6 +2631,28 @@
       },
       "test": "tests/test_peak_area.py",
       "source": "components/workbook/PEAK-AREA-SOURCE.json",
+      "production_ready": false
+    },
+    {
+      "id": "ANA-DUAL-IMPORT-01",
+      "path": "examples/analysis-ui.mjs",
+      "state": "TESTED",
+      "scope": "Optional explicitly bound secondary Y import; actual isolated Chromium panel plus AnalysisWorkspace and ProjectStore regression",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, Chromium/Playwright, Matplotlib 3.10.8, SciPy 1.17.0, openpyxl 3.1.5, Node 22.16.0",
+        "command": "python -m pytest -q tests/test_dual_axis_import.py tests/test_analysis_workspace.py tests/test_project_store.py",
+        "passed": 27,
+        "new_tests_passed": 5,
+        "regression_tests_passed": 22,
+        "elapsed_seconds": 17.29,
+        "js_syntax": "PASS",
+        "remote_changed_blobs_match": true,
+        "scope": "Actual isolated Import Panel DOM with Python AnalysisWorkspace callback; CSV/XLSX dual axes, secondary row projection, reviewed OLS, checkpoint without solver replay; not full workspace UI regression or native HTTP.",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_dual_axis_import.py",
+      "source": "examples/DUAL-IMPORT-SOURCE.json",
       "production_ready": false
     }
   ],
