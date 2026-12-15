@@ -1,0 +1,50 @@
+{
+  "id": "ANA-PEAK-AREA-01",
+  "author": "KPA independent implementation; existing integrate and workbook selection receipt reused",
+  "baseline": "859add2ebf3be127dc315a9ae25dc462ffecfa88",
+  "verified_prior_blobs": {
+    "components/electrochemistry/core.py": "76cef8994ccde2a466790bb08d866843e661e162",
+    "components/workbook/workbook.py": "91b6e99015ecf8a2af470789b13761ebefb3b7c0",
+    "components/workbook/analysis_bridge.py": "9d1ac897de2d5a6c9bd04911607a1f96cb53d012",
+    "components/graph-interaction/analysis_selection.py": "42f068e58065cc2229885fee360afa25c0126c98",
+    "components/graph-interaction/figure_document.py": "aee0cdf1254f1e170de9b5799fe9010d90615daf",
+    "components/graph-interaction/render_bridge.py": "665035d15a115a46b9cf48fd6c756f0a498cb966",
+    "examples/analysis-ui.mjs": "1603460f65ea13a332722a470512f43583beed58",
+    "examples/workspace-app.mjs": "119e26aac1579b2d75210e40d68e829a6e57fa2f",
+    "examples/workspace_app.html": "1f85a1c8ddc9d7922630d128c41294cd241a6689",
+    "examples/workspace_app.py": "5c7095ad2de0c3a11c67fbc657a69811fa04c112",
+    "tests/test_analysis_ui_browser.py": "7b63a53f37a53d57bafe2a7cc72f9df401699c6a",
+    "tests/test_workspace_app_browser.py": "bf14417c2134255f4396ab00dce3c96cc5ed9a22",
+    "tests/test_analysis_checkpoint_ui.py": "3cddd644c4df6f5939b97ac32bc19a6fc2bdaa77"
+  },
+  "files": [
+    {
+      "path": "components/workbook/peak_area.py",
+      "git_blob_sha": "b4d10333703b040fb8fc1d1b6d1a4629d5601fc5"
+    },
+    {
+      "path": "tests/test_peak_area.py",
+      "git_blob_sha": "0b8befbf66b99b8c6b8de0d1cb1aa91b1ae4407a"
+    }
+  ],
+  "evidence": {
+    "command": "python -m pytest -q tests/test_peak_area.py tests/test_analysis_checkpoint_ui.py tests/test_analysis_ui_browser.py tests/test_workspace_app_browser.py tests/test_analysis_workspace_http.py tests/test_analysis_workspace.py tests/test_result_graph.py tests/test_import_fit.py tests/test_workbook_bridge.py",
+    "passed": 72,
+    "new_tests_passed": 25,
+    "prior_tests_passed": 47,
+    "elapsed_seconds": 20.87,
+    "environment": "Linux Python 3.13.5, NumPy 2.3.5, SciPy 1.17.0, Matplotlib 3.10.8, Chromium/Playwright",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limitations": [
+    "API candidate only; no peak/baseline GUI, graph result adapter or persistence integration",
+    "Contiguous strictly monotone measured window; gaps/repeated X/reversals reject rather than infer branches",
+    "Explicit zero baseline or piecewise-linear measured anchors including endpoints; no automatic baseline or smoothing",
+    "Local maxima on sampled data; no fitted peak center, deconvolution, prominence thresholds or uncertainty",
+    "FWHM uses nearest half-height crossings, null if absent, warning for overlapping peaks; plateau has no unique position",
+    "Signed area over actual sampled endpoints, no extrapolation or automatic charge conversion; synthetic benchmarks only",
+    "Full repo regression and independent review not performed"
+  ],
+  "production_ready": false
+}

@@ -55,3 +55,7 @@ Next: CSV/Excel import with explicit mapping, UI table selection/highlight, data
 ## Browser workflow
 
 [ANA-WORKBOOK-UI-01](../../examples/ANALYSIS-UI.md) connects numeric import, read-only workbook, graph picking, reviewed fit and frozen scientific checkpoint in the existing multi-graph app. 47 local tests passed. No duplicate graph or solver. Pending scientific tools and independent review.
+
+## Peak, baseline and area analysis
+
+[ANA-PEAK-AREA-01](PEAK-AREA.md) is a reviewed-selection API candidate with explicit baseline, polarity, peak ambiguity handling and signed area. 25 new tests and 47 integration regressions passed. GUI, generic run storage and method-specific scientific validation remain pending.

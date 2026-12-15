@@ -2600,6 +2600,33 @@
       "test": "tests/test_analysis_ui_browser.py; tests/test_analysis_checkpoint_ui.py",
       "source": "examples/ANALYSIS-UI-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "ANA-PEAK-AREA-01",
+      "path": "components/workbook/peak_area.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP24",
+        "SP27",
+        "SP35",
+        "CV-04",
+        "CV-05",
+        "SIG-03"
+      ],
+      "scope": "Independent measured-window baseline correction, peak candidates/position/height/FWHM and signed trapezoidal area with confirmed workbook selection and units. One contiguous strictly monotone branch, no automatic smoothing or unit conversion. API only.",
+      "evidence": {
+        "command": "python -m pytest -q tests/test_peak_area.py tests/test_analysis_checkpoint_ui.py tests/test_analysis_ui_browser.py tests/test_workspace_app_browser.py tests/test_analysis_workspace_http.py tests/test_analysis_workspace.py tests/test_result_graph.py tests/test_import_fit.py tests/test_workbook_bridge.py",
+        "passed": 72,
+        "new_tests_passed": 25,
+        "prior_tests_passed": 47,
+        "elapsed_seconds": 20.87,
+        "environment": "Linux Python 3.13.5, NumPy 2.3.5, SciPy 1.17.0, Matplotlib 3.10.8, Chromium/Playwright",
+        "independent_review": "NOT_RUN",
+        "production_ready": false
+      },
+      "test": "tests/test_peak_area.py",
+      "source": "components/workbook/PEAK-AREA-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
