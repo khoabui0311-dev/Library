@@ -2414,6 +2414,41 @@
       "test": "tests/test_workspace_views.py",
       "source": "components/graph-interaction/WORKSPACE-VIEWS-SOURCE.json",
       "production_ready": false
+    },
+    {
+      "id": "GI-WORKSPACE-APP-01",
+      "path": "examples/workspace_app.py",
+      "state": "TESTED",
+      "source_groups": [
+        "SP10",
+        "SP12",
+        "SP14",
+        "SP19",
+        "SP20"
+      ],
+      "scope": "Local four-graph integrated example with format mapping, registry, X zoom, analysis range and guarded preview; actual HTTP and Chromium separately tested",
+      "evidence": {
+        "environment": "Linux Python 3.13.5, pytest 9.0.2, Matplotlib 3.10.8, Node 22.16.0 syntax check, Chromium/Playwright DPR=2",
+        "command": "python -m pytest -q tests/test_workspace_app.py tests/test_workspace_app_browser.py",
+        "total_passed": 12,
+        "elapsed_seconds": 11.91,
+        "adapter_and_fixture_tests": 9,
+        "actual_workspace_direct_api_tests": 1,
+        "actual_http_workspace_tests": 1,
+        "actual_chromium_ui_tests": 1,
+        "skipped_final_run": 0,
+        "python_syntax": "PASS",
+        "javascript_syntax": "PASS",
+        "remote_changed_blobs_match": true,
+        "local_dependency_blob_match": true,
+        "browser_harness": "Actual HTML and ES modules loaded into about:blank with data URL module imports; fetch replaced by Playwright Python callback to actual API/Workspace/Matplotlib/Registry. Separate Python urllib test exercises actual serialized HTTP server and static files. Native browser HTTP navigation blocked; first HTTP-through-callback harness timed out, not counted as passed. Initial missing-dependency skip resolved by reconstructing exact verified dependencies.",
+        "production_ready": false,
+        "independent_review": "NOT_RUN",
+        "full_repo_regression": "NOT_RUN"
+      },
+      "test": "tests/test_workspace_app.py; tests/test_workspace_app_browser.py",
+      "source": "examples/WORKSPACE-APP-SOURCE.json",
+      "production_ready": false
     }
   ],
   "additional_sources": {
