@@ -68,3 +68,6 @@ Current status: priority/specification saved; existing geometry and picking modu
 
 ### Phase 3 / WP3.7 — lineage-aware scientific checkpoint
 [ANA-PROJECT-STORE-01](../components/workbook/PROJECT-STORE.md) stores graph documents, workbook snapshots/import fingerprints, frozen OLS runs and result-view ownership. 22 focused tests passed (13 new, 9 AnalysisWorkspace regression), using actual CSV import/OLS/Matplotlib and exact pinned dependencies. No refit on restore; raw files still require external archive. New backend on main; integration/checkpoint-ui remains isolated graph-only candidate. Next port its UI and status logic onto current AnalysisWorkspace with ProjectStore; test restart and point lineage through HTTP/browser. No production approval.
+
+### Phase 3 / WP3.7 — unified scientific checkpoint UI
+[ANA-PROJECT-UI-01](../examples/PROJECT-UI.md) reconciles the prior graph-only checkpoint UI with AnalysisWorkspace and ProjectStore, retaining all workbook/analysis HTTP endpoints. 5 new and 44 regression tests passed across two local runs; actual HTTP scientific roundtrip with no solver replay, separate Chromium callback UI test. All four changed code/test blobs match. Import and fit remain API-only; native browser navigation, raw archive, persistent history and full independent qualification remain open.
