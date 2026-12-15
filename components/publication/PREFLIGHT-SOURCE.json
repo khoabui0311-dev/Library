@@ -1,0 +1,61 @@
+{
+  "id": "PUB-PREFLIGHT-01",
+  "version": "0.1.0-draft",
+  "date": "2026-12-15",
+  "implementation": "Original narrow KPA implementation; no upstream code copied",
+  "references": [
+    {
+      "url": "https://researcher-resources.acs.org/publish/author_guidelines?coden=mamobx",
+      "section": "Manuscript Submission Requirements Checklist; Appendix 2 Size and Resolution",
+      "checked": "2026-12-15"
+    },
+    {
+      "url": "https://researcher-resources.acs.org/publish/author_guidelines?coden=aamick",
+      "section": "Appendix 2 Size and Resolution",
+      "checked": "2026-12-15"
+    },
+    {
+      "url": "https://researcher-resources.acs.org/publish/author_guidelines?coden=amclct",
+      "section": "Appendix 2 Size and Resolution",
+      "checked": "2026-12-15"
+    }
+  ],
+  "unverified": [
+    {
+      "journal": "Science",
+      "url": "https://www.science.org/content/page/instructions-preparing-initial-manuscript",
+      "reason": "Publisher redirected to cookie-required page; no active rules"
+    }
+  ],
+  "rules": {
+    "stage": "manuscript main-text graphics only",
+    "width": "Official points converted with 25.4/72; checklist targets are separately checked for Macromolecules",
+    "caption": "660 pt including estimated 12 pt per caption line",
+    "font": "4.5 pt minimum live Text; Helvetica/Arial recommendation not yet checked",
+    "line": "0.5 pt minimum live Line2D only",
+    "raster": "300/600/1200 dpi for color/grayscale/B&W line art respectively"
+  },
+  "local_policy": {
+    "target_tolerance_mm": 0.1,
+    "raster_pixel_rounding_allowance": 1,
+    "physical_size_tolerance": "max(0.1 mm, one pixel per dimension)"
+  },
+  "evidence": {
+    "environment": "Linux, Matplotlib 3.10.8 Agg, Pillow 12.3.0",
+    "tests_passed": 9,
+    "command": "PYTHONPATH=components/publication python -m unittest discover -s tests -p test_journal_preflight.py -v",
+    "implementation_git_blob_sha": "b2e8215d7fc94df7ac0774135dc34388f2f50000",
+    "test_git_blob_sha": "e3d70a59e911d4cc96b3a45a34673c59dafaac96",
+    "verified_remote_blob_match": true,
+    "initial_failure": "TIFF embedded DPI returned rational values, corrected by numeric conversion; rerun 9/9 passed",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limitations": [
+    "No PDF/SVG artifact QA, no actual font resolution, no coverage of all patches/collections, no image provenance or source-data hash verification, no publisher acceptance guarantee",
+    "No aggregated PASS status; untested journal/stage/column yields UNKNOWN",
+    "Raster artwork category is supplied by caller, not inferred; external image integrity/embedded raster quality not checked",
+    "No TOC/abstract, supporting information or production-stage presets",
+    "Registry source verification is partial; independent review required"
+  ]
+}
