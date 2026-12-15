@@ -1,4 +1,4 @@
-"""Frozen linear-result views for the existing graph renderer.
+"""Frozen analysis-result views for the existing graph renderer.
 Derived vertex IDs are opaque and must be routed through resolve_result_pick.
 No solver invocation, implicit extrapolation or new measured data.
 """
@@ -9,10 +9,23 @@ from analysis_bridge import confirm
 from figure_document import data_hash, overlay_packet
 
 
+# View names and derived roles are method-specific, not guessed from labels.
+VIEWS = {
+    'linear_ols_intercept_v1': {'fit': ('fitted_y','Linear fit',True), 'residual': ('residual_y','Fit residuals',False)},
+    'baseline_peak_area_v1': {'baseline': ('baseline_y','Measured and baseline',True), 'corrected': ('corrected_y','Baseline-corrected signal',False)},
+}
+
+
+def result_views(result):
+    if result.get('method') not in VIEWS:
+        raise ValueError('Unsupported result method')
+    return tuple(VIEWS[result['method']])
+
+
 def _checked(book, source, result):
     b, _ = validate_binding(book, source)
     payload = {k:v for k,v in result.items() if k != 'result_sha256'}
-    if digest(payload) != result.get('result_sha256') or result['dataset_sha256'] != b['sha256'] or result['method'] != 'linear_ols_intercept_v1':
+    if digest(payload) != result.get('result_sha256') or result['dataset_sha256'] != b['sha256'] or result.get('method') not in VIEWS:
         raise ValueError('Invalid or incompatible result record')
     receipt = result['selection']; p = receipt['selection']
     # Cosmetic revisions may change after a completed run. Revalidate the
@@ -23,37 +36,48 @@ def _checked(book, source, result):
     if confirm(b, original, cmd, p) != receipt:
         raise ValueError('Result selection does not match source')
     s = next(s for s in source['series'] if s['id'] == p['series_id'])
-    rows = result['rows']
+    peak_area = result['method']=='baseline_peak_area_v1'
+    rows = result['measurement']['rows'] if peak_area else result['rows']
+    fields = ('baseline_y','corrected_y') if peak_area else ('fitted_y','residual_y')
+    if peak_area:
+        if p['warnings'] or p['missing_row_ids'] or p['masked_row_ids'] or p['runs']!=[p['row_ids']]:
+            raise ValueError('Invalid peak/area selection lineage')
+        units = dict(position=p['binding']['x_unit'],fwhm=p['binding']['x_unit'],height=p['binding']['y_unit'],area=dict(factors=[p['binding']['y_unit'],p['binding']['x_unit']]))
+        if result['units'] != units:
+            raise ValueError('Peak/area unit mismatch')
     if [r['source_row_id'] for r in rows] != p['row_ids']:
         raise ValueError('Result row identity mismatch')
     indices = {r:i for i,r in enumerate(s['row_ids'])}
     for r in rows:
         i = indices[r['source_row_id']]
-        if r['x'] != s['x'][i] or r['observed_y'] != s['y'][i] or not all(type(r[k]) in (int,float) and isfinite(r[k]) for k in ('x','observed_y','fitted_y','residual_y')):
+        if r['x'] != s['x'][i] or r['observed_y'] != s['y'][i] or not all(type(r[k]) in (int,float) and isfinite(r[k]) for k in ('x','observed_y',*fields)):
             raise ValueError('Result coordinates do not match measured rows')
+        if peak_area and r['observed_y']-r['baseline_y']!=r['corrected_y']:
+            raise ValueError('Corrected row does not match stored baseline')
     return s, p, rows
 
 
 def build_result_graph(book, source, result, *, graph_id, view, axes):
-    """One independent graph (fit or residual). Caller declares display domains.
+    """One independent method-specific graph. Caller declares display domains.
     Keep the complete source acquisition sequence; unselected derived vertices
     are null, so lines cannot bridge gaps or imply extrapolation.
     """
     s, p, rows = _checked(book, source, result)
-    if not isinstance(graph_id,str) or not graph_id or graph_id == source['id'] or view not in ('fit','residual') or set(axes) != {'x','y'}:
+    if not isinstance(graph_id,str) or not graph_id or graph_id == source['id'] or view not in result_views(result) or set(axes) != {'x','y'}:
         raise ValueError('Independent graph identity and X/Y axes required')
     lookup = {r['source_row_id']:r for r in rows}
-    key = 'fitted_y' if view == 'fit' else 'residual_y'
+    key, title, observed = VIEWS[result['method']][view]
+    label = {'fit':'Linear fit','residual':'Residual','baseline':'Baseline','corrected':'Corrected signal'}[view]
     ids = [f'{result["run_id"]}:{view}:{i}' for i in range(len(s['row_ids']))]
-    derived = dict(id='derived', axis='y', label='Linear fit' if view=='fit' else 'Residual',color='#b85c32',linewidth=1.5,linestyle='-',
+    derived = dict(id='derived', axis='y', label=label,color='#b85c32',linewidth=1.5,linestyle='-',
                    x=list(s['x']),y=[lookup[r][key] if r in lookup else None for r in s['row_ids']],row_ids=ids)
     series = [derived]
     roles = {'derived':key}
-    if view == 'fit':
+    if observed:
         measured = {k:deepcopy(s[k]) for k in ('x','y','row_ids','label','color')}
         measured.update(id='observed',axis='y',linewidth=1.5,linestyle='-')
         series.insert(0,measured); roles['observed']='measured'
-    return dict(id=graph_id,revision=0,title='Linear fit' if view=='fit' else 'Fit residuals',axes=deepcopy(axes),series=series,
+    return dict(id=graph_id,revision=0,title=title,axes=deepcopy(axes),series=series,
                 result_binding=dict(result_sha256=result['result_sha256'],run_id=result['run_id'],dataset_sha256=book['sha256'],
                                     source_graph_id=source['id'],view=view,roles=roles,source_row_ids=list(s['row_ids']),binding=deepcopy(p['binding'])))
 
