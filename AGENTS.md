@@ -1,5 +1,10 @@
 # Instructions for AI agents
 
+## Mandatory coordination gate — 2026-12-15
+
+Before any implementation, read [ROADMAP.md](ROADMAP.md), the sole active master roadmap, and [open GitHub issues](https://github.com/khoabui0311-dev/Library/issues). This coordination gate supersedes conflicting historical "next task" instructions below or in research roadmaps; scientific, source and license restrictions still apply. CORE = Cập nhật tiến độ repo; SCI = Thiết kế roadmap Electrochemistry. PM = Library Project Management conversation. At launch CORE claims [LIB-C01 #1](https://github.com/khoabui0311-dev/Library/issues/1); SCI claims [LIB-S01 #2](https://github.com/khoabui0311-dev/Library/issues/2). Refresh main, claim with write paths/base/test plan, check other claims, use task branch and PR; never implement directly on main or self-merge. Do not edit another stream's files, root registries or activate blocked tasks without PM coordination. No scheduling or downstream modifications authorized. No eligible task means report blocker. Preserve all historical evidence; reuse canonical components, do not build a parallel graph, registry or solver.
+
+
 1. Read MANIFEST.json and CATALOG.md first. Select a specific approved component by ID, never treat ARCHIVED/HOLD as production-ready. Pin the library commit and upstream commit.
 2. Check local source blob identity (git rev-parse HEAD:<local path>), license, and all helper imports. Do not copy entire upstream files into a consumer app; the originals here are immutable reference material.
 3. For each new component, create README (API and examples), SOURCE.json (upstream path/commit/lines and modifications), implementation, independent tests and limitations. Use synthetic data only in public fixtures.
