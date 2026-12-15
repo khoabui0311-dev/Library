@@ -33,9 +33,12 @@ Statuses: READY = eligible for owner stream upon claim; BLOCKED = dependency or 
 | LIB-M0 | PM | DONE (documented baseline) | Snapshot, cross-roadmap reconciliation, ownership, work protocol | — |
 | LIB-C01 | CORE | TESTED-CANDIDATE / REVIEW | Existing reviewed-range browser Peak/Area UI: explicit mode, polarity, baseline endpoints/interior anchors, candidate selection, warnings, frozen result graphs and save/restore; regression proves styling never re-runs analysis; use ANA-PEAK-AREA-01 and ANA-PEAK-WORKSPACE-01; no new numerical engine | M0 |
 | LIB-S01 | SCI | IN PROGRESS | Read-only generic analysis contract gap audit + independent known-answer scientific validation of peak/area and existing mixed-run schema; add isolated scientific tests if necessary (new unique tests file only); signed increasing-X vs acquisition vs polarity area, CV conversion limits, stale receipt, uncertainty limitations; handover gaps to CORE, no duplicate solver/registry/UI | M0 |
-| LIB-C01-Q | CORE | READY | Evidence-only qualification of PR #3 exact candidate; omitted regression tests, native browser HTTP if available, report blockers or defects; no code changes | C01 candidate; [#1](https://github.com/khoabui0311-dev/Library/issues/1) |
-| LIB-C02-PREP | CORE | READY (read-only after C01-Q report) | Reuse inventory, gap/contract map, ordered minimal Figure Studio integration plan and acceptance tests; no implementation | C01-Q report; [#4](https://github.com/khoabui0311-dev/Library/issues/4) |
-| LIB-C02 | CORE | BLOCKED | Interactive Figure Studio P0: same graph renderer/hitbox editor across contexts, panel routing, direct edit and export from frozen graph; browser evidence, reuse GI/PUB candidates and existing source set | C01 + S01 handover; PM READY |
+| LIB-C01-Q | CORE | INCOMPLETE (environment) | Evidence-only qualification of PR #3 exact candidate; omitted regression tests, native browser HTTP if available, report blockers or defects; no code changes | C01 candidate; [#1](https://github.com/khoabui0311-dev/Library/issues/1) |
+| LIB-C02-PREP | CORE | DONE (plan accepted, step 1 scoped) | Reuse inventory, gap/contract map, ordered minimal Figure Studio integration plan and acceptance tests; no implementation | C01-Q report; [#4](https://github.com/khoabui0311-dev/Library/issues/4) |
+| LIB-C02 | CORE | PARTIAL AUTHORIZATION (A only) | Interactive Figure Studio P0; same renderer/editor, frozen export and panel routing | A candidate permitted independently; integration requires C01/S01 acceptance |
+| LIB-C02-A | CORE | READY (isolated candidate) | Shared single-graph Artist Builder and frozen PNG/SVG export; [#5](https://github.com/khoabui0311-dev/Library/issues/5) defines exclusive write scope and tests | PREP; no C01/S01 waiver for merge |
+| LIB-C02-B | CORE | BLOCKED | Composed figure schema, stable panel identity and compatibility | A review + C01/S01 handover + PM approval |
+| LIB-C02-C | CORE | BLOCKED | Panel-scoped interaction, browser workspace and export integration | B acceptance + PM approval |
 | LIB-S02 | SCI | BLOCKED | EIS/conductivity method contracts, units and independent oracles; inspect archived TH-REF-V3 and KPA-NUMERIC-01 first; HOLD remains until validation/rights | S01; PM READY |
 | LIB-S03 | SCI | BLOCKED | CV/Dunn: branch/cycle scope, scan-rate units, independent oracles, no conflation of I–E area with charge | S02; PM READY |
 | LIB-S04 | SCI | BLOCKED | Stress relaxation: existing KPA methods and source scope; explicit time/units, fit window, model limitations, independent oracles | S03; PM READY |
@@ -48,6 +51,10 @@ Independent workstreams may run C01 and S01 in parallel. C01 does not alter nume
 ## PM checkpoint — 2026-12-15 12:30 UTC
 
 PR #3 at ad7ca8dafe366f89d5e6571f35db19b6d9fde723 is clean/mergeable, six scoped files. CORE reports 7 browser + 63 regression tests passing on reconstructed subset; GitHub has zero check runs/status contexts. No independent execution by PM, no merge. CORE next C01-Q then C02-PREP (read-only). SCI S01 claim recorded; finish audit and read-only review of PR #3 scientific contract, no scope expansion in write paths. C02/S02 implementation remains BLOCKED until PM reviews evidence. Readiness in this table and PM issue comments supersedes initial issue body status and original AGENTS launch assignment; historical claims/evidence remain intact.
+
+## PM decision — 2026-12-15 (following CORE handover)
+
+C01-Q is INCOMPLETE: exact checkout unavailable (GitHub DNS failure), native Chromium loopback blocked; zero new candidate executions. PR #3 remains unmerged; S01 final report not posted. PM accepts C02-PREP as a planning deliverable only. To avoid serial idle time, C02-A #5 is READY for isolated development from latest main, not from PR #3. Exclusive paths per #5; no composition schema, UI or scientific changes. C02-B/C, integration and merge remain gated by C01/S01 acceptance and PM review. CORE claims #5 next; SCI V2 continues #2, explicitly superseding the exhausted predecessor session without repeating verified work. C01 qualification requires an external environment with exact Git checkout and native HTTP browser; no gate bypass. No release authorization.
 
 ## Working protocol (mandatory)
 
