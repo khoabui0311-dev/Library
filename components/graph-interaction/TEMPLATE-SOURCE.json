@@ -1,0 +1,40 @@
+{
+  "id": "GI-TEMPLATE-01",
+  "date": "2026-12-15",
+  "version": "0.1.0-draft",
+  "source_groups": [
+    "SP19",
+    "SP20"
+  ],
+  "reuses": [
+    "GI-FORMAT-01",
+    "GI-TRANSACTION-01"
+  ],
+  "implementation": "Original local single-writer versioned JSON registry; anonymous style slots; existing format transfer validator and History. SciPlotStudio saveTemplate/applyStyle architecture reference, not copied implementation.",
+  "blobs": {
+    "components/graph-interaction/template_registry.py": "9e87bc54f6e3f2a31bb4770427b88e07050f6fa2",
+    "tests/test_template_registry.py": "fd01c921605ac91768e4a43eaa982a36b388b13c",
+    "components/graph-interaction/format_transfer.py": "93fbded20540b5ea44c471789bc598e30ed069af",
+    "components/graph-interaction/transactions.py": "ff19b0ecd2b2d66c2b3d40fed2c9953004f016e8",
+    "tests/test_format_transfer.py": "a37fcf7e1f425921bf32d4fa8f2038a04a15dbf7"
+  },
+  "evidence": {
+    "environment": "Linux Python 3.13.5, Matplotlib 3.10.8 Agg, pytest 9.0.2",
+    "command": "PYTHONPATH=components/graph-interaction python -m pytest -q tests/test_format_transfer.py tests/test_template_registry.py",
+    "new_tests_passed": 18,
+    "regression_tests_passed": 19,
+    "total_passed": 37,
+    "elapsed_seconds": 1.1,
+    "remote_new_blobs_match": true,
+    "local_base_blobs_match": true,
+    "actual_matplotlib": "Minimal Agg renderer callback exercised paste/undo/redo; not figure_document.py or Chromium",
+    "independent_review": "NOT_RUN",
+    "production_ready": false
+  },
+  "limitations": [
+    "Local single-writer registry only, no multi-process locking; expected_version is stale-client protection, not concurrency safety. Same-directory fsync and os.replace, no directory fsync or power-loss durability guarantee; Windows not tested.",
+    "No browser, HTTP, full-repository regression or existing figure_document renderer integration in this iteration. No UI, cloud sync, deletion or migration.",
+    "SHA-256 detects inconsistency relative to stored digests, not malicious rewriting of all hashes. Anonymous slot keys exclude series identifiers, but user-chosen template names and style choices may still contain or convey information. Slot order follows source series order; explicit target mapping required.",
+    "Only three supported style properties; ASCII template IDs, max 256 slots, 2 MiB file limit are local implementation choices. Existing parent directory required. No confidential experimental data was used."
+  ]
+}
