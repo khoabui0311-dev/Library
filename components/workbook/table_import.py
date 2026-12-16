@@ -2,6 +2,7 @@
 No unit guessing, formula evaluation, automatic sheet selection or row deletion.
 Requires existing KPA-NUMERIC-01 core on PYTHONPATH; openpyxl for XLSX.
 """
+from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
 from math import isfinite
@@ -26,6 +27,8 @@ def _assemble(dataset_id, rows, row_ids, headers, mapping, decimal, origin):
         raise ValueError('Empty or oversized table')
     if not isinstance(mapping, list) or not mapping:
         raise ValueError('Explicit column mapping required')
+    # Freeze caller-owned provenance before building the snapshot and receipt.
+    mapping = deepcopy(mapping)
     used, cols = set(), []
     for spec in mapping:
         if set(spec) != {'index', 'id', 'label', 'quantity', 'unit'}:
