@@ -2,7 +2,6 @@
 No unit guessing, formula evaluation, automatic sheet selection or row deletion.
 Requires existing KPA-NUMERIC-01 core on PYTHONPATH; openpyxl for XLSX.
 """
-from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
 from math import isfinite
@@ -27,9 +26,7 @@ def _assemble(dataset_id, rows, row_ids, headers, mapping, decimal, origin):
         raise ValueError('Empty or oversized table')
     if not isinstance(mapping, list) or not mapping:
         raise ValueError('Explicit column mapping required')
-    # Freeze caller-owned provenance before building the snapshot and receipt.
-    mapping = deepcopy(mapping)
-    used, cols = set(), []
+    used, cols, frozen_mapping = set(), [], []
     for spec in mapping:
         if set(spec) != {'index', 'id', 'label', 'quantity', 'unit'}:
             raise ValueError('Invalid column mapping')
@@ -37,6 +34,9 @@ def _assemble(dataset_id, rows, row_ids, headers, mapping, decimal, origin):
         if type(i) is not int or not 0 <= i < len(headers) or i in used:
             raise ValueError('Invalid or duplicate source column')
         used.add(i)
+        # Detach the mapping entry without copying arbitrary invalid metadata.
+        spec = {k: spec[k] for k in ('index', 'id', 'label', 'quantity', 'unit')}
+        frozen_mapping.append(spec)
         vals = []
         for row_id, row in zip(row_ids, rows):
             v = row[i]
@@ -54,7 +54,7 @@ def _assemble(dataset_id, rows, row_ids, headers, mapping, decimal, origin):
             vals.append(value)
         cols.append({**{k: spec[k] for k in ('id', 'label', 'quantity', 'unit')}, 'values': vals})
     book = snapshot(dataset_id, 0, row_ids, cols)
-    record = dict(origin, decimal=decimal, headers=headers, mapping=mapping,
+    record = dict(origin, decimal=decimal, headers=headers, mapping=frozen_mapping,
                   omitted_columns=[i for i in range(len(headers)) if i not in used],
                   row_ids=row_ids, dataset_sha256=book['sha256'])
     # Record hashes original bytes but does not store them; caller archives separately.

@@ -7,6 +7,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import sys
+from threading import Lock
 import unittest
 from openpyxl import Workbook
 
@@ -94,6 +95,22 @@ class FrozenImportReceiptTests(unittest.TestCase):
 
     def test_two_xlsx_receipts_independent_of_each_other_and_caller(self):
         self.check_two_receipts('xlsx')
+
+    def test_csv_invalid_uncopyable_metadata_keeps_validation_error(self):
+        self.check_invalid_metadata('csv')
+
+    def test_xlsx_invalid_uncopyable_metadata_keeps_validation_error(self):
+        self.check_invalid_metadata('xlsx')
+
+    def check_invalid_metadata(self, fmt):
+        call, _, _, _ = self.source(fmt)
+        # Invalid Python metadata must reach the unchanged schema validation;
+        # copying an arbitrary Lock first instead raises a pickle TypeError.
+        m = mapping()
+        m[0]['unit'] = Lock()
+        with self.assertRaisesRegex(ValueError, 'Explicit column metadata required'):
+            call(m)
+        self.assertEqual(m[1], mapping()[1])
 
     def check_two_receipts(self, fmt):
         call,ids,origin,_=self.source(fmt); m=mapping(); old=deepcopy(m)
