@@ -20,6 +20,12 @@ role guessing (from the piezoionic V3 app), and small wrappers (spectrum, circui
 permission, confirmed to the repository owner. Copy-paste file: [`toolbox/kpa_eis.mjs`](../../toolbox/kpa_eis.mjs).
 Tests: `node tests/eis.test.mjs`.
 
+## CV-01
+
+[cv.mjs](cv.mjs) contains Thuan PHAM's Dunn and Kin modules unchanged and wrappers that follow the V3 app
+(prepareCurves, dunn, trasatti, kinetics). Used with the author's permission, confirmed to the repository owner.
+Copy-paste file: [`toolbox/kpa_cv.mjs`](../../toolbox/kpa_cv.mjs). Tests: `node tests/cv.test.mjs`.
+
 ## KPA-NUMERIC-01
 
 [core.py](core.py) is an independent Python/NumPy seed with explicit units. It is not a port or wrapper of Thuan's code.

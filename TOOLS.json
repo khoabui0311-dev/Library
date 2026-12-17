@@ -253,6 +253,28 @@
       "validation": "tests/eis.test.mjs (Node, 67 checks): verbatim blocks identical to Thuan's Memb module and piezo UI code; analytic impedances of R||C, Warburg, Ws, L and CPE(n=1); fits identical to Memb.fitCustom and Memb.resistance; exact parameter recovery for 5 circuits incl. inductance and Warburg; with 1 % noise R within 3 % and 5 standard errors.",
       "license": "Ported from Thuan PHAM, electrochemical-analysis / piezoionic-analysis-simulation V3 (module Memb, EIS part; impedance roles). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.",
       "example": "import {model, spectrum, fitEIS, logFreqs, resistance} from './kpa_eis.mjs';\nconst f = logFreqs(1e5, 0.1, 10), truth = {R1: 10, R2: 100, 'CPE1.Q': 1e-5, 'CPE1.n': 0.9};\nconst m = model('R1-p(R2,CPE1)', truth, f);           // Z' and Z'' in ohm\nconst s = spectrum(f, m.re, m.im);                     // {f, x: Z', y: -Z''}\nconst fit = fitEIS(s, 'R1-p(R2,CPE1)');\nif (Math.abs(fit.P.R2 - 100) > 1e-6 || fit.chi > 1e-9 || fit.roles.Rp !== 'R2') throw Error('fit');\nconst r = resistance(s, {method: 'hf'});\nif (Math.abs(r.R - 10) > 0.5) throw Error('hf intercept');\nconsole.log('ok', fit.P.R1.toFixed(3), fit.P.R2.toFixed(3), r.R.toFixed(2));\n"
+    },
+    {
+      "id": "CV-01",
+      "file": "toolbox/kpa_cv.mjs",
+      "status": "usable",
+      "language": "javascript",
+      "need": "Cyclic voltammetry at several scan rates: detect sweeps and cycles (last, n-th or average), interpolate both branches on one potential grid, Dunn analysis (i = k1 v + k2 v^1/2) with capacitive/diffusive contributions and b-values and automatic choice of the linear scan-rate window, Trasatti q_outer/q_total, peak finding and kinetic models (Randles-Sevcik, Nicholson, Klingler-Kochi, Laviron, thin film, finite diffusion).",
+      "module": "components/electrochemistry/cv.mjs",
+      "entry_points": [
+        "prepareCurves([{v (mV/s), E (V), I, label?, cycle?}], {smooth, trim (mV), eMin, eMax, step (mV), cycle: 'last'|'avg'|n}) -> {grid, items, notes} or {error}",
+        "dunn(prep, {r2thr=0.98, minPts=5, selection}) -> {auto, sel, confirmed, fit: {pos, neg: {k1, k2, r2, b}}, contrib, score}",
+        "trasatti(prep, {mode='avg'|'pos'|'neg', thr=0.99, minPts=5, outer, total}) -> {q, qOuter, qTotal, qInner, fo, ft, flags}",
+        "kinetics(prep, {ampFactor, lo, hi, base, n, A, C, T, Ru, alpha, D, E0, minPts, model, system: 'solution'|'insertion'|'film'}) -> {pts, diag, res: {rev|quasi|irrev|surf|thin|semi|finite}, warnings, peaks, sign}",
+        "detectSign(prep), forwardDir(item)",
+        "Dunn (segments, cycleInfo, pickCycles, buildGrid, interpBranch, fitPoint, fitAll, bValue, autoRange, contributions, charges, autoLinear, sweepIntegrals, parseText, ...) and Kin (findPeak, peakAt, analyze, psiOf, k0Irrev, MODELS) namespaces"
+      ],
+      "returns": "Typed arrays on the grid for k1, k2, r2 and b per branch; contributions in % per scan rate; charges in current unit x s; kinetic results per model (D in cm2 s-1, k0 in cm s-1, ks in s-1, Gamma in mol cm-2, E0 in V) with warnings.",
+      "third_party": [],
+      "limits": "Scan rates in mV/s (k1, k2 and charges use that unit). Needs at least 3 curves with both sweeps; 5 or more are recommended. Peaks are found automatically (no manual peak picking). Kinetic models assume a single redox couple and the stated geometry; read the warnings. Validation of the diffusion-controlled kinetic models against simulated reversible CVs is not included here.",
+      "validation": "tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions.",
+      "license": "Ported from Thuan PHAM, electrochemical-analysis V3 (modules Dunn and Kin; Dunn/Trasatti/kinetics UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.",
+      "example": "import {prepareCurves, dunn, trasatti} from './kpa_cv.mjs';\nconst g = e => 0.5 * Math.exp(-(((e - 0.4) / 0.08) ** 2));       // synthetic CVs: i = ±(0.02 v + g(E) v^1/2), v in mV/s\nconst curves = [2, 5, 10, 20, 50, 100].map(v => {\n  const E = [], I = [];\n  for (let k = 0; k <= 400; k++) { E.push(0.8 * k / 400); I.push(0.02 * v + g(0.8 * k / 400) * Math.sqrt(v)); }\n  for (let k = 1; k <= 400; k++) { E.push(0.8 - 0.8 * k / 400); I.push(-0.02 * v - g(0.8 - 0.8 * k / 400) * Math.sqrt(v)); }\n  return {v, E, I};\n});\nconst prep = prepareCurves(curves), d = dunn(prep), t = trasatti(prep);\nconst j = 80;                                                     // a grid point\nif (Math.abs(d.fit.pos.k1[j] - 0.02) > 1e-9 || d.auto.status !== 'ok') throw Error('dunn');\nif (!(t.qOuter > 0) || !(d.contrib[5].surf > d.contrib[0].surf)) throw Error('trasatti');\nconsole.log('ok', d.contrib.map(c => c.surf.toFixed(1)).join(' '));\n"
     }
   ]
 }

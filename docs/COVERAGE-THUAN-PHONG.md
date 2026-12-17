@@ -63,12 +63,12 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 | COND-01 | Memb.sigma, geoRel | `kpa_numeric.conductivity` | TOOL | Verified equal. — |
 | COND-02 | Memb.steps, plateaus, windowStats | REF | REF | Plateau detection. P2 |
 | COND-03 | Memb.arrhenius, vtf, linfit | `kpa_numeric.arrhenius` + `kpa_ols.py` | TOOL-partial | VTF fit missing. P2 |
-| CV-01 | Dunn.segments, findCycles, pickCycles | GI-RANGE-01 (manual range only) | REF | Automatic cycle/branch segmentation. **P1** |
-| CV-02 | Dunn.interpBranch, buildGrid | REF | REF | Needed by CV-03 on real data. **P1** |
-| CV-03 | Dunn.fitPoint, fitAll, bValue, contributions | `kpa_numeric.dunn_point`, `kpa_ols.py` | TOOL-partial | Single point only; no full-sweep Dunn/b-value. **P1** |
-| CV-04 | Dunn.charges, trapz | `kpa_numeric.integrate`, `kpa_peak_area.py` | TOOL-partial | Capacitive/diffusive charge split. P2 |
-| CV-05 | Kin.findPeak, peakAt | `kpa_peak_area.py` | TOOL-partial | — P3 |
-| CV-06 | Kin.analyze, psiOf, k0Irrev (Nicholson etc.) | REF | REF | Kinetics models. P2 |
+| CV-01 | Dunn.segments, findCycles, pickCycles | `kpa_cv.mjs` | TOOL | Done in wave 3. — |
+| CV-02 | Dunn.interpBranch, buildGrid | `kpa_cv.mjs` | TOOL | Done in wave 3. — |
+| CV-03 | Dunn.fitPoint, fitAll, bValue, contributions | `kpa_cv.mjs` (JS); `kpa_numeric.dunn_point` (Python, one point) | TOOL | Done in wave 3. — |
+| CV-04 | Dunn.charges, trapz | `kpa_cv.mjs` (Trasatti, contributions) | TOOL | Done in wave 3. — |
+| CV-05 | Kin.findPeak, peakAt | `kpa_cv.mjs`, `kpa_peak_area.py` | TOOL | Done in wave 3. — |
+| CV-06 | Kin.analyze, psiOf, k0Irrev (Nicholson etc.) | `kpa_cv.mjs` | TOOL | Done in wave 3 (automatic peaks only). — |
 | GCD-01 | GCD.build, refineByCurrent | REF | REF | Charge/discharge segmentation. **P1** |
 | GCD-02 | GCD.cycleMetrics | `kpa_numeric.integrate_power` | TOOL-partial | Capacity, CE, energy per cycle. **P1** (with GCD-01) |
 | CAT-02 | EC.tafel, atCurrent, atOverpotential, cdl | `kpa_echem_basic.mjs` | TOOL | Done in wave 1. — |
@@ -89,7 +89,7 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | Area | Functions (file) | Priority |
 |---|---|---|
 | Reference electrode / iR correction | applyPotential, rheEquation, REFS, ecCurves (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
-| Performance summaries | computePerf, knCompute, ecCompute, stbCompute, durCompute (EA) | P2 |
+| Performance summaries | computePerf, stbCompute, durCompute (EA); knCompute → TOOL `kpa_cv.mjs` (wave 3); ecCompute → wave 1 | P2 |
 | Transients | trFit, trCompute (EA) | P2 |
 | GCD / RFB / polarization / OCV | gcdCompute, rfbCompute, polCompute, ocvCompute, pseudoOCV, sdCompute (EA) | P2 (after GCD-01/02) |
 | Cdl/ECSA and activities | cdlCompute, ecCompute (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
@@ -151,6 +151,8 @@ are in the Library.
   window automatically and only uses points with reaction current and positive overpotential.
 - **Wave 2 (done):** `toolbox/kpa_eis.mjs` (EIS-01) covers EIS-01/02/03 and the impedance-fit code of both UIs.
   SciPlotStudio's `nyquist` is a plot only (it flips the sign of Z'' when needed); use `spectrum()` for the same data.
+- **Wave 3 (done):** `toolbox/kpa_cv.mjs` (CV-01) covers CV-01 to CV-06 and the Dunn, Trasatti and kinetics
+  code of the UI (automatic peaks; manual peak picking is UI-only). SciPlotStudio's `cv` is a plot only.
 
 ## Recommended next tools (in order)
 
