@@ -49,6 +49,16 @@ with permission; no open-source license asserted); wrappers follow chan, srcEven
 gfOf, perOf, estimateShift, lsvFit and cvRes. Tests: `tests/piezo.test.mjs` (101 checks) on recordings made by the
 module's own generators (self-consistency, not a comparison with real recordings).
 
+## PZSIM-01
+`pzsim.mjs` -> [`toolbox/kpa_pzsim.mjs`](../../toolbox/kpa_pzsim.mjs). Simulation of a piezoionic gel cell: poroelastic
+mechanics by finite elements and ions by Nernst-Planck (convection, barodiffusion, fixed charges) with thin or resolved
+double layers, in 1D, axisymmetric 2D or a 3D in-plane strip; characteristic times; fit of E and permeability to a
+measured displacement and of up to five parameters to a measured voltage. VERBATIM PzSim and PzFit and the simulation
+UI code (DEF, CASES, MAT, engineParams, problems, FP) from Thuan PHAM's piezoionic V3 app (used with permission; no
+open-source license asserted); wrappers follow startRun, startMechFit, useMech and startVoltFit. Tests:
+`tests/pzsim.test.mjs` (58 checks): the guide's PNP benchmark and its analytic hold value, Terzaghi's consolidation for
+the mechanics, fits recovering known parameters.
+
 ## KPA-NUMERIC-01
 
 [core.py](core.py) is an independent Python/NumPy seed with explicit units. It is not a port or wrapper of Thuan's code.

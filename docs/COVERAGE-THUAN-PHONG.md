@@ -28,10 +28,13 @@ can take from the Library today. Levels used below:
 
 | Source | Groups | TOOL / TOOL-partial | COMPONENT only | REF only | NONE |
 |---|---:|---:|---:|---:|---:|
-| Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 13 (most partial) | 0 | 13 | 0 |
-| Thuan UI layer (not catalogued) | ~35 functions | 0 | 0 | 0 | ~35 |
-| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 16 | 8 | 0 | 13 |
-| SciPlotStudio features outside the catalogue | 13 | 0 | 0 | 0 | 13 |
+| Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
+| Thuan UI layer (not catalogued) | 12 areas | 7 areas | 0 | 0 | 5 areas (P2/P3) |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 19 (6 full, 13 partial) | 8 | 0 | 10 |
+| SciPlotStudio features outside the catalogue | 13 | 5 (wave 8, some partial) | 0 | 0 | 8 |
+
+Counts updated after wave 9; the paragraph below describes the state before wave 1, kept for the record (see
+**Progress** for what each wave added).
 
 The Library covers the **generic** layer well (text/table import, OLS, peak
 area, numeric helpers, publication figure, journal preflight, overlay plot,
@@ -77,7 +80,7 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 | SIG-01 | Piezo.lockin, fft, mainFreq | `kpa_piezo.mjs` | TOOL | Done in wave 7 (periodicResponse, fitBandpass). — |
 | SIG-02 | Piezo.alignShift, noiseOf | `kpa_piezo.mjs` | TOOL | Done in wave 7 (alignLoadLog). — |
 | SIG-03 | Piezo.fitResponse, PzGlobal.filt | `kpa_piezo.mjs` | TOOL | Done in wave 7 (analyzeEvents, fitWholeRecording). — |
-| SIM-01 | PzSim, PzFit, Piezo.simCV | `kpa_piezo.mjs` (Piezo.simCV, synth only) | TOOL-partial | PzSim/PzFit in wave 9. P3 |
+| SIM-01 | PzSim, PzFit, Piezo.simCV | `kpa_pzsim.mjs` (wave 9); Piezo.simCV in `kpa_piezo.mjs` | TOOL | — |
 | PLOT-TH-01 | Charts | `kpa_overlay_plot.py` | TOOL | — |
 
 ## Thuan PHAM — UI-layer computations not in the catalogue
@@ -99,7 +102,7 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | Programs and plateaus | progSetpoints, renderPlateaus (EA); stepProgram (PZ) | P3 |
 | Workbook export | buildWorkbook, exportXlsx (EA) | P2 |
 | Piezo analysis | sensitivity, medTaus, pooled, lsvFit, cvRu, cvArea, cvRes, kinSummary, kinChecks, ifcAll, transportOf, estimateShift, spectrum (PZ) | TOOL `kpa_piezo.mjs` (wave 7: sensitivity, medTaus, pooled, gfOf, perOf, estimateShift, lsvFit, cvRes; kinSummary/kinChecks/ifcAll/transportOf depend on the cell form and are left to the Piezo namespace) |
-| Simulation UI | compareMeasured, startMechFit, startVoltFit (PZ) | P3 |
+| Simulation UI | compareMeasured, startMechFit, startVoltFit (PZ) | TOOL `kpa_pzsim.mjs` (wave 9: startRun, startMechFit, useMech, startVoltFit; compareMeasured, the split by mechanism and the field drawings not ported) |
 
 ## SciPlotStudio — catalogued groups
 
@@ -168,6 +171,10 @@ are in the Library.
   pandas (no new dependency) and six plots. A reference test gives the same numbers as the original `sciplot.py` when
   pandas is installed. Not ported: box/violin, heatmap drawing, volcano plot, XRD reference sticks, panels, the
   Python version of SP35 (the JS `kpa_echem_basic.mjs` covers those calculations).
+- **Wave 9 (done):** `toolbox/kpa_pzsim.mjs` (PZSIM-01) covers SIM-01 and the simulation UI (runs, mechanics fit,
+  voltage fit). The PNP benchmark of the app's guide is reproduced (0.985 / 0.839 mV against 0.986 / 0.835 mV, and the
+  analytic hold value within 0.1 % on a refined mesh) and the 1D mechanics follows Terzaghi within 1.2 %. Not
+  compared with a real recording; the split of the voltage by mechanism is not ported.
 
 ## Recommended next tools (in order)
 
