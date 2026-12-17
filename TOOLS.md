@@ -37,6 +37,7 @@ Keep the header: it records the source blobs the copy came from.
 | CV-01 | usable | [`toolbox/kpa_cv.mjs`](toolbox/kpa_cv.mjs) | JS: CV cycles/sweeps, Dunn k1/k2 and contributions, b-value, Trasatti, peaks and kinetic models (Randles-Ševčík, Nicholson, Laviron...) | none (Thuan PHAM code, used with permission; see header) |
 | GCD-01 | usable | [`toolbox/kpa_gcd.mjs`](toolbox/kpa_gcd.mjs) | JS: charge-discharge cycles, capacitance/capacity, energy, CE/EE/VE, ESR, retention, flow-cell utilization and fade, polarization ASR, OCV Nernst fit, self-discharge | none (Thuan PHAM code, used with permission; see header) |
 | MEMBRANE-01 | usable | [`toolbox/kpa_membrane.mjs`](toolbox/kpa_membrane.mjs) | JS: membrane conductivity from impedance, geometry uncertainty, temperature plateaus, Arrhenius vs VTF (AICc) | none (Thuan PHAM code, used with permission; see header) |
+| INSTRUMENT-IO-01 | usable | [`toolbox/kpa_instrument_io.mjs`](toolbox/kpa_instrument_io.mjs) | JS: read BioLogic .mpr, EC-Lab/Gamry/CHI/Arbin/Neware/NOVA text exports and .xlsx; column roles and SI units; CV split by scan rate, cycling by current; write .xlsx/CSV | none (Thuan PHAM code, used with permission; see header; .mpr checked on synthetic files only) |
 
 **usable** = in CI, the file is copied alone into an empty folder and its example runs; it matches the current
 component code; the component's tests pass. It does **not** mean independently validated for every scientific

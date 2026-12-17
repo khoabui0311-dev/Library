@@ -53,10 +53,10 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 
 | Group | Source functions | Library today | Level | Gap / priority |
 |---|---|---|---|---|
-| IMP-03 | Instr.parseRows, decodeText, unitFactor | `kpa_table_import.py`, `kpa_numeric.py` | TOOL-partial | Instrument-specific headers/unit factors not ported. P2 |
-| IMP-04 | Mpr.parse (BioLogic .mpr binary) | REF | REF | No KPA reader. **P1** (common lab format) |
-| IMP-05 | XLSXIO, Dunn.parseText | `kpa_table_import.py` | TOOL-partial | XLSX writer not a tool. P2 |
-| IMP-06 | Instr.startOf, hms | REF | REF | Small. P3 |
+| IMP-03 | Instr.parseRows, decodeText, unitFactor | `kpa_instrument_io.mjs` (also `kpa_table_import.py`) | TOOL | Done in wave 6 (EC-Lab, Gamry, CHI, Arbin, Neware, NOVA headers, units). — |
+| IMP-04 | Mpr.parse (BioLogic .mpr binary) | `kpa_instrument_io.mjs` | TOOL | Done in wave 6; checked on synthetic .mpr files only (no real EC-Lab file in the repo). — |
+| IMP-05 | XLSXIO, Dunn.parseText | `kpa_instrument_io.mjs` (also `kpa_table_import.py`) | TOOL | Done in wave 6 (read in browsers, write anywhere; round trips with openpyxl). — |
+| IMP-06 | Instr.startOf, hms | `kpa_instrument_io.mjs` | TOOL | Done in wave 6 (`Instr.hms`; start time in the parsed meta). — |
 | EIS-01 | Memb.orient, hfIntercept, findArc, inductance | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
 | EIS-02 | zElem, zCircuit, parseCircuit | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
 | EIS-03 | fitCircuit, fitCustom, lm | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
@@ -158,6 +158,9 @@ are in the Library.
   code of the UI. SciPlotStudio has no GCD analysis.
 - **Wave 5 (done):** `toolbox/kpa_membrane.mjs` (MEMBRANE-01) covers COND-01/02/03 and the membrane tab
   (mbCompute). File/temperature-log readers are exported in the Memb namespace.
+- **Wave 6 (done):** `toolbox/kpa_instrument_io.mjs` (INSTRUMENT-IO-01) covers IMP-03 to IMP-06 and the file
+  reading of the UI (decodeText, mprSheets, tabOfSheet, instrDatasets, readFiles). Every test file is synthetic: the
+  `.mpr` reader is checked against files built to the layout it decodes, not against a real EC-Lab file.
 
 ## Recommended next tools (in order)
 
@@ -169,7 +172,7 @@ are in the Library.
 4. **`kpa_gcd.py`** — charge/discharge segmentation and per-cycle capacity, CE, energy (GCD-01/02).
 5. **`kpa_stats_plots.py`** — line/bar/histogram/box with summaries, scatter fits (SP33 + scatter).
 6. **`kpa_materials.py`** — BET area and Tauc band gap (SP36).
-7. **`kpa_mpr_reader.py`** — BioLogic .mpr reader (IMP-04).
+7. ~~**`kpa_mpr_reader.py`** — BioLogic .mpr reader (IMP-04).~~ Done in JS as `kpa_instrument_io.mjs` (wave 6).
 8. Arrhenius + VTF fit, plateau detection (COND-02/03).
 
 Each one must ship with tests against Thuan's/Phong's reference values on
