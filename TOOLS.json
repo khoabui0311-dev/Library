@@ -275,6 +275,29 @@
       "validation": "tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions.",
       "license": "Ported from Thuan PHAM, electrochemical-analysis V3 (modules Dunn and Kin; Dunn/Trasatti/kinetics UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.",
       "example": "import {prepareCurves, dunn, trasatti} from './kpa_cv.mjs';\nconst g = e => 0.5 * Math.exp(-(((e - 0.4) / 0.08) ** 2));       // synthetic CVs: i = ±(0.02 v + g(E) v^1/2), v in mV/s\nconst curves = [2, 5, 10, 20, 50, 100].map(v => {\n  const E = [], I = [];\n  for (let k = 0; k <= 400; k++) { E.push(0.8 * k / 400); I.push(0.02 * v + g(0.8 * k / 400) * Math.sqrt(v)); }\n  for (let k = 1; k <= 400; k++) { E.push(0.8 - 0.8 * k / 400); I.push(-0.02 * v - g(0.8 - 0.8 * k / 400) * Math.sqrt(v)); }\n  return {v, E, I};\n});\nconst prep = prepareCurves(curves), d = dunn(prep), t = trasatti(prep);\nconst j = 80;                                                     // a grid point\nif (Math.abs(d.fit.pos.k1[j] - 0.02) > 1e-9 || d.auto.status !== 'ok') throw Error('dunn');\nif (!(t.qOuter > 0) || !(d.contrib[5].surf > d.contrib[0].surf)) throw Error('trasatti');\nconsole.log('ok', d.contrib.map(c => c.surf.toFixed(1)).join(' '));\n"
+    },
+    {
+      "id": "GCD-01",
+      "file": "toolbox/kpa_gcd.mjs",
+      "status": "usable",
+      "language": "javascript",
+      "need": "Galvanostatic charge-discharge of supercapacitors and batteries, and redox-flow-battery cycling: find charge/discharge steps (with rests and IR drop), per-cycle capacity, capacitance (slope or integral), energy, power, CE/EE/VE, ESR, retention, rate series, capacity fade per cycle and per day, utilization, polarization curves (ASR, peak power), pseudo-OCV and Nernst fit, self-discharge and crossover current.",
+      "module": "components/electrochemistry/gcd.mjs",
+      "entry_points": [
+        "gcdSeries([{t (s), V (V), I (A), Iarr?, sd?, label?, cycle?}], {chargeDir=1, rest=true, ir=true, battery=false, twoElectrode=true, capacitance='slope'|'int', energy='int'|'half', retentionRef='first'|'max', Qth (C), cyclingPair, cycle}) -> {rows, cyc, esrFit, r2, noCyc, pairs, main}",
+        "rfbCycling(pairs, {...gcdSeries options, area (cm2), n, conc (mol/L), volCls (mL), volOther (mL), flow (mL/min), fadeFrom}) -> gcdSeries result + VE, j, Qvol, util, Evol, Pd, lambda, fade",
+        "polarizationSet([{j (A cm-2), V, soc?}], {hfr (ohm cm2), lo, hi}) -> {res, ok, best}",
+        "pseudoOCV(cyclingResult, Qth?) -> {soc, V, vch, vdis}; ocvFit(soc (0-1), V, {lo, hi, offset}) -> {E0, m, nFull, r2}",
+        "selfDischargeSet([{t (s), V}], {soc0 (%), Qth (C), area, n}) -> {res, ok} with knee, Ix (A), jx, flux, dayLoss",
+        "rfbTheoretical(n, conc, volMl) -> C; avgMetrics, linR2",
+        "GCD (build, cycleMetrics, pick, integ, refineByCurrent), RFB (polarization, nernst, selfDischarge, linfit, interp, cyclingRun, polCurve, sdCurve) and Dunn namespaces"
+      ],
+      "returns": "SI values: charges in C (divide by 3.6 for mAh), energies in J (divide by 3600 for Wh), capacitance in F, ESR in ohm, times in s, efficiencies and retention in %. Divide by the active mass/area/volume yourself for specific values.",
+      "third_party": [],
+      "limits": "Needs complete charge-then-discharge cycles; set chargeDir = -1 when the potential falls on charge. Applied current is a constant magnitude unless the measured current Iarr is given (CC-CV, unequal currents). A sample repeated at the vertex adds one sampling interval to the step. Capacitance from the discharge only; 'battery' disables capacitance and uses the first-step IR drop. RFB polarization fit region is automatic unless lo/hi are given. Not compared with instrument software.",
+      "validation": "tests/gcd.test.mjs (Node, 51 checks): verbatim Dunn, GCD and RFB blocks identical to the extracted modules; C = 1 F and ESR = 0.5 ohm recovered at three currents, Q = I t, E, 1/2 C dV2, retention 92 % after a 2 %/cycle fade; flow-cell Qth = nFCV, CE 100 % without crossover, EE = CE x VE, fade 5 %/day recovered, ASR and peak power of a linear curve, Nernst E0 and n = 1, crossover current within 1 %, pseudo-OCV E0 within 0.2 %.",
+      "license": "Ported from Thuan PHAM, electrochemical-analysis V3 (modules GCD, RFB and Dunn; GCD/RFB UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.",
+      "example": "import {gcdSeries, rfbCycling, RFB} from './kpa_gcd.mjs';\n// synthetic supercapacitor: C = 1 F, ESR = 0.5 ohm, 10 mA, 0-1 V, 3 cycles, one point per second\nconst t = [], V = []; let tt = 0;\nfor (let c = 0; c < 3; c++) {\n  for (let k = c ? 1 : 0; k <= 100; k++) { t.push(tt++); V.push(k * 0.01 + (k > 0 ? 0.005 : 0)); }\n  for (let k = 1; k <= 100; k++) { t.push(tt++); V.push(1 - k * 0.01 - 0.005); }\n}\nconst sc = gcdSeries([{t, V, I: 0.01}]);\nif (Math.abs(sc.rows[0].C - 1) > 1e-9 || Math.abs(sc.rows[0].ESR - 0.5) > 1e-6) throw Error('supercap');\n// flow cell from the module's own generator: 100 mA cm-2 on 5 cm2, 0.5 M, 10 mL\nconst r = RFB.cyclingRun({jmA: 100, ncyc: 3, Ix: 0});\nconst fc = rfbCycling([{t: r.t, V: r.V, I: r.I}], {area: 5, n: 1, conc: 0.5, volCls: 10});\nif (Math.abs(fc.Qth - r.Qth) > 1e-9 || !(fc.rows[0].util > 50)) throw Error('flow cell');\nconsole.log('ok', sc.rows[0].C.toFixed(3), fc.rows[0].CE.toFixed(1), fc.rows[0].VE.toFixed(1));\n"
     }
   ]
 }

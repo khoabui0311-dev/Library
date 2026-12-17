@@ -69,11 +69,11 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 | CV-04 | Dunn.charges, trapz | `kpa_cv.mjs` (Trasatti, contributions) | TOOL | Done in wave 3. — |
 | CV-05 | Kin.findPeak, peakAt | `kpa_cv.mjs`, `kpa_peak_area.py` | TOOL | Done in wave 3. — |
 | CV-06 | Kin.analyze, psiOf, k0Irrev (Nicholson etc.) | `kpa_cv.mjs` | TOOL | Done in wave 3 (automatic peaks only). — |
-| GCD-01 | GCD.build, refineByCurrent | REF | REF | Charge/discharge segmentation. **P1** |
-| GCD-02 | GCD.cycleMetrics | `kpa_numeric.integrate_power` | TOOL-partial | Capacity, CE, energy per cycle. **P1** (with GCD-01) |
+| GCD-01 | GCD.build, refineByCurrent | `kpa_gcd.mjs` | TOOL | Done in wave 4. — |
+| GCD-02 | GCD.cycleMetrics | `kpa_gcd.mjs`; `kpa_numeric.integrate_power` (Python) | TOOL | Done in wave 4. — |
 | CAT-02 | EC.tafel, atCurrent, atOverpotential, cdl | `kpa_echem_basic.mjs` | TOOL | Done in wave 1. — |
 | CAT-03 | EC.kWhPerKg, ErevT, cell | `kpa_echem_basic.mjs`, `kpa_numeric.hydrogen_energy` | TOOL | Done in wave 1. — |
-| RFB-01 | RFB.polarization, nernst, selfDischarge | REF | REF | P2 |
+| RFB-01 | RFB.polarization, nernst, selfDischarge | `kpa_gcd.mjs` | TOOL | Done in wave 4. — |
 | SIG-01 | Piezo.lockin, fft, mainFreq | REF | REF | Lock-in / FFT. P2 |
 | SIG-02 | Piezo.alignShift, noiseOf | REF | REF | P3 |
 | SIG-03 | Piezo.fitResponse, PzGlobal.filt | `kpa_peak_area.py` (partial) | TOOL-partial | Filters / response fit. P2 |
@@ -91,7 +91,7 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | Reference electrode / iR correction | applyPotential, rheEquation, REFS, ecCurves (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
 | Performance summaries | computePerf, stbCompute, durCompute (EA); knCompute → TOOL `kpa_cv.mjs` (wave 3); ecCompute → wave 1 | P2 |
 | Transients | trFit, trCompute (EA) | P2 |
-| GCD / RFB / polarization / OCV | gcdCompute, rfbCompute, polCompute, ocvCompute, pseudoOCV, sdCompute (EA) | P2 (after GCD-01/02) |
+| GCD / RFB / polarization / OCV | gcdCompute, rfbCompute, polCompute, ocvCompute, pseudoOCV, sdCompute (EA) | TOOL `kpa_gcd.mjs` (wave 4; theoretical capacity given directly as Qth) |
 | Cdl/ECSA and activities | cdlCompute, ecCompute (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
 | Faradaic efficiency, cell, mass balance | renderFE, cellCompute, mbCompute (EA) | P2 |
 | EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | TOOL `kpa_eis.mjs` (wave 2: fit, model, Bode data, roles; drawing not ported; Piezo.eisTimes in wave 7) |
@@ -153,6 +153,8 @@ are in the Library.
   SciPlotStudio's `nyquist` is a plot only (it flips the sign of Z'' when needed); use `spectrum()` for the same data.
 - **Wave 3 (done):** `toolbox/kpa_cv.mjs` (CV-01) covers CV-01 to CV-06 and the Dunn, Trasatti and kinetics
   code of the UI (automatic peaks; manual peak picking is UI-only). SciPlotStudio's `cv` is a plot only.
+- **Wave 4 (done):** `toolbox/kpa_gcd.mjs` (GCD-01) covers GCD-01/02, RFB-01 and the GCD/RFB/OCV/self-discharge
+  code of the UI. SciPlotStudio has no GCD analysis.
 
 ## Recommended next tools (in order)
 

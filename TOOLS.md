@@ -35,6 +35,7 @@ Keep the header: it records the source blobs the copy came from.
 | ECHEM-BASIC-01 | usable | [`toolbox/kpa_echem_basic.mjs`](toolbox/kpa_echem_basic.mjs) | JS: RHE conversion, iR correction, η at j (η@10), Tafel slope/j0, Cdl → RF/ECSA, mass/specific activity, TOF, electrolyzer breakdown, kWh/kg | none (Thuan PHAM code, used with permission; see header) |
 | EIS-01 | usable | [`toolbox/kpa_eis.mjs`](toolbox/kpa_eis.mjs) | JS: equivalent circuit from a string, impedance, circuit fit with errors, HF intercept, arc, membrane resistance, Bode | none (Thuan PHAM code, used with permission; see header) |
 | CV-01 | usable | [`toolbox/kpa_cv.mjs`](toolbox/kpa_cv.mjs) | JS: CV cycles/sweeps, Dunn k1/k2 and contributions, b-value, Trasatti, peaks and kinetic models (Randles-Ševčík, Nicholson, Laviron...) | none (Thuan PHAM code, used with permission; see header) |
+| GCD-01 | usable | [`toolbox/kpa_gcd.mjs`](toolbox/kpa_gcd.mjs) | JS: charge-discharge cycles, capacitance/capacity, energy, CE/EE/VE, ESR, retention, flow-cell utilization and fade, polarization ASR, OCV Nernst fit, self-discharge | none (Thuan PHAM code, used with permission; see header) |
 
 **usable** = in CI, the file is copied alone into an empty folder and its example runs; it matches the current
 component code; the component's tests pass. It does **not** mean independently validated for every scientific
