@@ -30,10 +30,10 @@ can take from the Library today. Levels used below:
 |---|---:|---:|---:|---:|---:|
 | Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
 | Thuan UI layer (not catalogued) | 12 areas | 7 areas | 0 | 0 | 5 areas (P2/P3) |
-| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 22 (12 full, 10 partial) | 8 | 0 | 7 |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 23 (13 full, 10 partial) | 8 | 0 | 6 |
 | SciPlotStudio features outside the catalogue | 13 | 13 (waves 8, 10, 11) | 0 | 0 | 0 |
 
-Counts updated after wave 11; the paragraph below describes the state before wave 1, kept for the record (see
+Counts updated after wave 12; the paragraph below describes the state before wave 1, kept for the record (see
 **Progress** for what each wave added).
 
 The Library covers the **generic** layer well (text/table import, OLS, peak
@@ -108,9 +108,9 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 
 | Group | Topic | Library today | Level |
 |---|---|---|---|
-| SP01, SP02 | number/decimal detection, text split/decode | `kpa_numeric.py`, `kpa_table_import.py` | TOOL |
-| SP03 | orientation detection, paste reading | — | NONE (P2) |
-| SP04, SP05 | XY auto-pairing, sheet editing | WB components; `kpa_table_import.py` | TOOL-partial |
+| SP01, SP02 | number/decimal detection, text split/decode | `kpa_numeric.py`, `kpa_table_import.py`; `kpa_sciplot_sheet.py` (wave 12: the SciPlot rules themselves, checked against the JS) | TOOL |
+| SP03 | orientation detection, paste reading | `kpa_sciplot_sheet.py` (wave 12: readPasted, looksHorizontal, detectDec, sheetPaste and pasteNewBook without the UI) | TOOL |
+| SP04, SP05 | XY auto-pairing, sheet editing | `kpa_sciplot_sheet.py` (wave 12: aoaToCols, autoXY, setXYPairs, xGroups, seriesFromSelection); WB components; the sheet editing UI is not ported | TOOL-partial |
 | SP06 | column designations, add/delete | WB-SNAPSHOT-01, WB-GRAPH-01 | COMPONENT |
 | SP07, SP08 | explorer/tabs, new book/graph | — | NONE (app shell, P3) |
 | SP09–SP12, SP21 | hit-testing, px↔data, drag, legend/text | GI components; `kpa_plot_geometry.mjs`, `kpa_curve_picking.mjs` | TOOL-partial |
@@ -184,6 +184,11 @@ are in the Library.
   generator learned to embed a Library module imported as `import <module> as <alias>`. Two upstream defects found
   and documented: the axis-label click boxes are off by the crop margin, and the reported image size can exceed the
   PNG by 1 px. The JS sheet UI (`docs/app.js`) is not ported.
+- **Wave 12 (done):** `toolbox/kpa_sciplot_sheet.py` (SCIPLOT-SHEET-01, MIT) is the worksheet input of SciPlot
+  Studio (`docs/app.js`: number and decimal-mark guessing, text splitting and decoding, orientation, header rows,
+  column designations, series from a selection) ported to Python with no dependencies. The test runs the original
+  JavaScript in Node and compares it with the port on generated inputs; upstream quirks are kept and documented
+  (`1,2e-3` alone, `s.d.` and `+/- x` names). Excel reading and the sheet editing UI are not ported.
 
 ## Recommended next tools (in order)
 
