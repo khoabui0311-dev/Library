@@ -19,3 +19,7 @@ There is no scheduled run. A red check is evidence to report in the task issue, 
 Known failures at bootstrap (`main` 35ff213, Linux, Chromium 1243): `test_studio_canonical::test_browser_dom_http` and
 `test_workspace_views::test_two_overlays_drag_and_previews` time out after dragging a legend/series: the expected
 next revision never appears. They need a separate CORE task.
+
+First CI runs (GitHub `ubuntu-24.04`, run 50001320904): attempt 1 = 291 passed, 3 failed; attempt 2 = 292 passed, 2 failed.
+The two drag failures above reproduce on every run. `test_checkpoint_app::test_browser_checkpoint` failed once
+(title edit form did not appear after double-click) and passed on re-run: treat it as flaky, not as fixed.
