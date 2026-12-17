@@ -40,6 +40,15 @@ membrane tab (temperatureSeries, conductivity, membraneResistance). Used with th
 the repository owner. Copy-paste file: [`toolbox/kpa_membrane.mjs`](../../toolbox/kpa_membrane.mjs).
 Tests: `node tests/membrane.test.mjs`.
 
+## PIEZO-01
+`piezo.mjs` -> [`toolbox/kpa_piezo.mjs`](../../toolbox/kpa_piezo.mjs). Piezoionic recordings: load channel to stress or
+strain, loading events, transient fits (step, relax, rd, rdp by AICc), sensitivity and median time constants, fit of a
+whole recording, lock-in and band-pass fit for periodic loading, alignment of a separate load log; Butler-Volmer
+polarisation fit and CV at several scan rates. VERBATIM Piezo and PzGlobal from Thuan PHAM's piezoionic V3 app (used
+with permission; no open-source license asserted); wrappers follow chan, srcEvents, srcAnalysis, sensitivity, medTaus,
+gfOf, perOf, estimateShift, lsvFit and cvRes. Tests: `tests/piezo.test.mjs` (101 checks) on recordings made by the
+module's own generators (self-consistency, not a comparison with real recordings).
+
 ## KPA-NUMERIC-01
 
 [core.py](core.py) is an independent Python/NumPy seed with explicit units. It is not a port or wrapper of Thuan's code.

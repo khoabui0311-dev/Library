@@ -74,10 +74,10 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 | CAT-02 | EC.tafel, atCurrent, atOverpotential, cdl | `kpa_echem_basic.mjs` | TOOL | Done in wave 1. — |
 | CAT-03 | EC.kWhPerKg, ErevT, cell | `kpa_echem_basic.mjs`, `kpa_numeric.hydrogen_energy` | TOOL | Done in wave 1. — |
 | RFB-01 | RFB.polarization, nernst, selfDischarge | `kpa_gcd.mjs` | TOOL | Done in wave 4. — |
-| SIG-01 | Piezo.lockin, fft, mainFreq | REF | REF | Lock-in / FFT. P2 |
-| SIG-02 | Piezo.alignShift, noiseOf | REF | REF | P3 |
-| SIG-03 | Piezo.fitResponse, PzGlobal.filt | `kpa_peak_area.py` (partial) | TOOL-partial | Filters / response fit. P2 |
-| SIM-01 | PzSim, PzFit, Piezo.simCV | REF | REF | Simulation is research-specific. P3 |
+| SIG-01 | Piezo.lockin, fft, mainFreq | `kpa_piezo.mjs` | TOOL | Done in wave 7 (periodicResponse, fitBandpass). — |
+| SIG-02 | Piezo.alignShift, noiseOf | `kpa_piezo.mjs` | TOOL | Done in wave 7 (alignLoadLog). — |
+| SIG-03 | Piezo.fitResponse, PzGlobal.filt | `kpa_piezo.mjs` | TOOL | Done in wave 7 (analyzeEvents, fitWholeRecording). — |
+| SIM-01 | PzSim, PzFit, Piezo.simCV | `kpa_piezo.mjs` (Piezo.simCV, synth only) | TOOL-partial | PzSim/PzFit in wave 9. P3 |
 | PLOT-TH-01 | Charts | `kpa_overlay_plot.py` | TOOL | — |
 
 ## Thuan PHAM — UI-layer computations not in the catalogue
@@ -95,10 +95,10 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | Cdl/ECSA and activities | cdlCompute, ecCompute (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
 | Faradaic efficiency, cell | renderFE, cellCompute (EA) | P2 (cell breakdown: `EC.cell` in wave 1) |
 | Membrane conductivity | mbCompute (EA) | TOOL `kpa_membrane.mjs` (wave 5) |
-| EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | TOOL `kpa_eis.mjs` (wave 2: fit, model, Bode data, roles; drawing not ported; Piezo.eisTimes in wave 7) |
+| EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | TOOL `kpa_eis.mjs` (wave 2: fit, model, Bode data, roles; drawing not ported; Piezo.eisTimes is in `kpa_piezo.mjs`, wave 7) |
 | Programs and plateaus | progSetpoints, renderPlateaus (EA); stepProgram (PZ) | P3 |
 | Workbook export | buildWorkbook, exportXlsx (EA) | P2 |
-| Piezo analysis | sensitivity, medTaus, pooled, lsvFit, cvRu, cvArea, cvRes, kinSummary, kinChecks, ifcAll, transportOf, estimateShift, spectrum (PZ) | P2–P3 |
+| Piezo analysis | sensitivity, medTaus, pooled, lsvFit, cvRu, cvArea, cvRes, kinSummary, kinChecks, ifcAll, transportOf, estimateShift, spectrum (PZ) | TOOL `kpa_piezo.mjs` (wave 7: sensitivity, medTaus, pooled, gfOf, perOf, estimateShift, lsvFit, cvRes; kinSummary/kinChecks/ifcAll/transportOf depend on the cell form and are left to the Piezo namespace) |
 | Simulation UI | compareMeasured, startMechFit, startVoltFit (PZ) | P3 |
 
 ## SciPlotStudio — catalogued groups
@@ -161,6 +161,9 @@ are in the Library.
 - **Wave 6 (done):** `toolbox/kpa_instrument_io.mjs` (INSTRUMENT-IO-01) covers IMP-03 to IMP-06 and the file
   reading of the UI (decodeText, mprSheets, tabOfSheet, instrDatasets, readFiles). Every test file is synthetic: the
   `.mpr` reader is checked against files built to the layout it decodes, not against a real EC-Lab file.
+- **Wave 7 (done):** `toolbox/kpa_piezo.mjs` (PIEZO-01) covers SIG-01/02/03 and the piezo analysis UI (events,
+  transient fits, sensitivity, whole-recording fit, periodic lock-in, log alignment, polarisation and multi-rate CV).
+  Checked against the module's own generators only. `Piezo.eisTimes` is in the Piezo namespace.
 
 ## Recommended next tools (in order)
 
