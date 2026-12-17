@@ -17,7 +17,7 @@ can take from the Library today. Levels used below:
 
 - **Thuan PHAM** (`sources/thuan-electrochemistry/`): on 2026-12-17 the owner
   recorded that Thuan PHAM has confirmed reuse of this code. No public license
-  file exists. Tools derived from his code should say "used with the author's
+  file exists. Tools derived from that code should say "used with the author's
   permission, confirmed to the repository owner" and must not claim an open
   license. The written confirmation itself is held by the owner, not in this
   public repository.
