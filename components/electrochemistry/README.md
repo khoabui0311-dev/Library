@@ -33,6 +33,13 @@ Copy-paste file: [`toolbox/kpa_cv.mjs`](../../toolbox/kpa_cv.mjs). Tests: `node 
 confirmed to the repository owner. Copy-paste file: [`toolbox/kpa_gcd.mjs`](../../toolbox/kpa_gcd.mjs).
 Tests: `node tests/gcd.test.mjs`.
 
+## MEMBRANE-01
+
+[membrane.mjs](membrane.mjs) contains Thuan PHAM's Memb and Instr modules unchanged and wrappers that follow the V3
+membrane tab (temperatureSeries, conductivity, membraneResistance). Used with the author's permission, confirmed to
+the repository owner. Copy-paste file: [`toolbox/kpa_membrane.mjs`](../../toolbox/kpa_membrane.mjs).
+Tests: `node tests/membrane.test.mjs`.
+
 ## KPA-NUMERIC-01
 
 [core.py](core.py) is an independent Python/NumPy seed with explicit units. It is not a port or wrapper of Thuan's code.

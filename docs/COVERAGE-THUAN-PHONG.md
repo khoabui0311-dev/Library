@@ -60,9 +60,9 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 | EIS-01 | Memb.orient, hfIntercept, findArc, inductance | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
 | EIS-02 | zElem, zCircuit, parseCircuit | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
 | EIS-03 | fitCircuit, fitCustom, lm | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
-| COND-01 | Memb.sigma, geoRel | `kpa_numeric.conductivity` | TOOL | Verified equal. — |
-| COND-02 | Memb.steps, plateaus, windowStats | REF | REF | Plateau detection. P2 |
-| COND-03 | Memb.arrhenius, vtf, linfit | `kpa_numeric.arrhenius` + `kpa_ols.py` | TOOL-partial | VTF fit missing. P2 |
+| COND-01 | Memb.sigma, geoRel | `kpa_membrane.mjs` (JS), `kpa_numeric.conductivity` (Python) | TOOL | Verified equal; wave 5. — |
+| COND-02 | Memb.steps, plateaus, windowStats | `kpa_membrane.mjs` | TOOL | Done in wave 5. — |
+| COND-03 | Memb.arrhenius, vtf, linfit | `kpa_membrane.mjs`; `kpa_numeric.arrhenius` (Python) | TOOL | Done in wave 5 (VTF included). — |
 | CV-01 | Dunn.segments, findCycles, pickCycles | `kpa_cv.mjs` | TOOL | Done in wave 3. — |
 | CV-02 | Dunn.interpBranch, buildGrid | `kpa_cv.mjs` | TOOL | Done in wave 3. — |
 | CV-03 | Dunn.fitPoint, fitAll, bValue, contributions | `kpa_cv.mjs` (JS); `kpa_numeric.dunn_point` (Python, one point) | TOOL | Done in wave 3. — |
@@ -93,7 +93,8 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | Transients | trFit, trCompute (EA) | P2 |
 | GCD / RFB / polarization / OCV | gcdCompute, rfbCompute, polCompute, ocvCompute, pseudoOCV, sdCompute (EA) | TOOL `kpa_gcd.mjs` (wave 4; theoretical capacity given directly as Qth) |
 | Cdl/ECSA and activities | cdlCompute, ecCompute (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
-| Faradaic efficiency, cell, mass balance | renderFE, cellCompute, mbCompute (EA) | P2 |
+| Faradaic efficiency, cell | renderFE, cellCompute (EA) | P2 (cell breakdown: `EC.cell` in wave 1) |
+| Membrane conductivity | mbCompute (EA) | TOOL `kpa_membrane.mjs` (wave 5) |
 | EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | TOOL `kpa_eis.mjs` (wave 2: fit, model, Bode data, roles; drawing not ported; Piezo.eisTimes in wave 7) |
 | Programs and plateaus | progSetpoints, renderPlateaus (EA); stepProgram (PZ) | P3 |
 | Workbook export | buildWorkbook, exportXlsx (EA) | P2 |
@@ -155,6 +156,8 @@ are in the Library.
   code of the UI (automatic peaks; manual peak picking is UI-only). SciPlotStudio's `cv` is a plot only.
 - **Wave 4 (done):** `toolbox/kpa_gcd.mjs` (GCD-01) covers GCD-01/02, RFB-01 and the GCD/RFB/OCV/self-discharge
   code of the UI. SciPlotStudio has no GCD analysis.
+- **Wave 5 (done):** `toolbox/kpa_membrane.mjs` (MEMBRANE-01) covers COND-01/02/03 and the membrane tab
+  (mbCompute). File/temperature-log readers are exported in the Memb namespace.
 
 ## Recommended next tools (in order)
 
