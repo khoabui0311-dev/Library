@@ -32,6 +32,8 @@ Example:
     assert abs(s - 1e-4) < 1e-18
     print('ok', s)
 
+License: KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.
+
 Sources:
     components/electrochemistry/core.py @ git blob 76cef8994ccde2a466790bb08d866843e661e162
 """

@@ -24,6 +24,8 @@ Example:
     assert w == ['Repeated X: independence of observations not established']
     print('ok', r['parameters'])
 
+License: KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.
+
 Sources:
     components/workbook/ols.py @ git blob e4ae194f0875234dd999d301c5c9eaadf7623c48
 """

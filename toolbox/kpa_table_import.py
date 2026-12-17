@@ -26,6 +26,8 @@ Example:
     assert book['columns'][1]['values'] == [1.5, 3.0, 4.5] and book['columns'][1]['unit'] == 'mA'
     print('ok', record['source_sha256'][:12])
 
+License: KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.
+
 Sources:
     components/electrochemistry/core.py @ git blob 76cef8994ccde2a466790bb08d866843e661e162
     components/workbook/workbook.py @ git blob 91b6e99015ecf8a2af470789b13761ebefb3b7c0

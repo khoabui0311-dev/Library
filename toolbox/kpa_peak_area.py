@@ -25,6 +25,8 @@ Example:
     assert net['area']['polarity_adjusted'] == -1
     print('ok', m['area'])
 
+License: KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.
+
 Sources:
     components/electrochemistry/core.py @ git blob 76cef8994ccde2a466790bb08d866843e661e162
     components/workbook/peak_measure.py @ git blob 6bd761c70cc91d989d94ec2758e8ba552920335d

@@ -10,7 +10,10 @@ again. Nothing here needs to run inside this Library repository for you to use i
 2. **Copy that one file** from `toolbox/` into your repository, e.g. `src/kpa_ols.py`.
    Raw download: `https://raw.githubusercontent.com/khoabui0311-dev/Library/main/toolbox/kpa_ols.py`
 3. Install the packages listed under *Requires* in the file's header (usually `numpy`, sometimes `scipy`).
-4. Import and call it, e.g. `from kpa_ols import fit_xy`. The header has the API, an example, limits and sources.
+4. Import and call it, e.g. `from kpa_ols import fit_xy` (Python) or `import {nearestCurve} from './kpa_curve_picking.mjs'` (JavaScript).
+   The header has the API, an example, limits, license and sources.
+5. **Keep the header.** It records where the copy came from and, for tools adapted from open-source code,
+   carries the upstream license text that must stay with the copy.
 
 Each file is self-contained (it does not import anything else from this Library) and is copied as is:
 do not edit the copy; if something must change, fix it here and copy the regenerated file again.
@@ -24,6 +27,11 @@ Keep the header: it records the source blobs the copy came from.
 | ANA-OLS-01 | usable | [`toolbox/kpa_ols.py`](toolbox/kpa_ols.py) | Straight-line least squares: slope, intercept, SEs, R², residuals, warnings | numpy, scipy |
 | ANA-PEAK-AREA-01 | usable | [`toolbox/kpa_peak_area.py`](toolbox/kpa_peak_area.py) | Baseline-corrected peak position/height/FWHM and signed area on one measured window | numpy |
 | KPA-NUMERIC-01 | usable | [`toolbox/kpa_numeric.py`](toolbox/kpa_numeric.py) | Strict number parsing, integration, conductivity, Arrhenius, Dunn, RC impedance, energy | numpy |
+| PUB-FIGURE-01 | usable | [`toolbox/kpa_pub_figure.py`](toolbox/kpa_pub_figure.py) | Matplotlib figure at exact mm size (journal column), publication style, multi-panel mosaic, exact-size export | matplotlib |
+| PUB-PREFLIGHT-01 | usable | [`toolbox/kpa_journal_preflight.py`](toolbox/kpa_journal_preflight.py) | Check a figure and its PNG/TIFF against journal rules (width, depth, text size, line width, DPI); ACS profiles | matplotlib, pillow |
+| KPA-OVERLAY-01 | usable | [`toolbox/kpa_overlay_plot.py`](toolbox/kpa_overlay_plot.py) | Quick overlay of several XY curves exported to PNG/SVG/PDF/TIFF, keeping order and NaN gaps | numpy, matplotlib |
+| GI-GEOMETRY-01 | usable | [`toolbox/kpa_plot_geometry.mjs`](toolbox/kpa_plot_geometry.mjs) | JS: pixel <-> data on linear/log axes, hit boxes, drag threshold for interactive plots | none (MIT notice inside) |
+| GI-PICK-01 | usable | [`toolbox/kpa_curve_picking.mjs`](toolbox/kpa_curve_picking.mjs) | JS: nearest curve point/segment to the mouse, with source row ID | none (Zlib notice inside) |
 
 **usable** = in CI, the file is copied alone into an empty folder and its example runs; it matches the current
 component code; the component's tests pass. It does **not** mean independently validated for every scientific

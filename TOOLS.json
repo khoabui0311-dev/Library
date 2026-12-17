@@ -23,7 +23,9 @@
       ],
       "limits": "Numeric columns only; caller declares quantity and unit for every mapped column (no unit conversion or guessing). Formula cells in mapped XLSX data are rejected. Size cap: see MAX_CELLS. No instrument-specific readers.",
       "validation": "Unit tests in tests/test_import_fit.py; no independent review.",
-      "example": "from kpa_table_import import csv_snapshot\nraw = b'E;I\\n0;1,5\\n1;3\\n2;4,5\\n'\nmapping = [dict(index=0, id='x', label='E', quantity='potential', unit='V'),\n           dict(index=1, id='y', label='I', quantity='current', unit='mA')]\nbook, record = csv_snapshot(raw, 'scan-1', encoding='utf-8', delimiter=';', header_rows=1, decimal=',', mapping=mapping)\nassert book['row_ids'] == ['record-2', 'record-3', 'record-4']\nassert book['columns'][1]['values'] == [1.5, 3.0, 4.5] and book['columns'][1]['unit'] == 'mA'\nprint('ok', record['source_sha256'][:12])\n"
+      "example": "from kpa_table_import import csv_snapshot\nraw = b'E;I\\n0;1,5\\n1;3\\n2;4,5\\n'\nmapping = [dict(index=0, id='x', label='E', quantity='potential', unit='V'),\n           dict(index=1, id='y', label='I', quantity='current', unit='mA')]\nbook, record = csv_snapshot(raw, 'scan-1', encoding='utf-8', delimiter=';', header_rows=1, decimal=',', mapping=mapping)\nassert book['row_ids'] == ['record-2', 'record-3', 'record-4']\nassert book['columns'][1]['values'] == [1.5, 3.0, 4.5] and book['columns'][1]['unit'] == 'mA'\nprint('ok', record['source_sha256'][:12])\n",
+      "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
+      "language": "python"
     },
     {
       "id": "ANA-OLS-01",
@@ -41,7 +43,9 @@
       ],
       "limits": "Needs >=3 finite points and >=2 distinct X. SE assumes independent homoscedastic residuals and exact X. No weighting, no units, no method-specific inference (e.g. no Tafel/Randles-Sevcik interpretation). Same numerical path as the workbook run_linear.",
       "validation": "Known-answer tests in tests/test_import_fit.py and tests/test_vendor_tools.py; no independent review.",
-      "example": "from kpa_ols import fit_xy\nr = fit_xy([0, 1, 2, 3, 4], [1, 3, 5, 7, 9])\nassert abs(r['parameters']['slope'] - 2) < 1e-12 and abs(r['parameters']['intercept'] - 1) < 1e-12\nassert r['statistics']['r_squared'] == 1.0 and r['warnings'] == []\nw = fit_xy([0, 1, 1, 2], [1, 3, 3, 5])['warnings']\nassert w == ['Repeated X: independence of observations not established']\nprint('ok', r['parameters'])\n"
+      "example": "from kpa_ols import fit_xy\nr = fit_xy([0, 1, 2, 3, 4], [1, 3, 5, 7, 9])\nassert abs(r['parameters']['slope'] - 2) < 1e-12 and abs(r['parameters']['intercept'] - 1) < 1e-12\nassert r['statistics']['r_squared'] == 1.0 and r['warnings'] == []\nw = fit_xy([0, 1, 1, 2], [1, 3, 3, 5])['warnings']\nassert w == ['Repeated X: independence of observations not established']\nprint('ok', r['parameters'])\n",
+      "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
+      "language": "python"
     },
     {
       "id": "ANA-PEAK-AREA-01",
@@ -58,7 +62,9 @@
       ],
       "limits": "One contiguous strictly monotone X window; baseline = {'kind':'zero'} or {'kind':'anchors','row_ids':[first, ..., last]} with measured endpoints. polarity_adjusted area is a NET signed integral (opposite-sign parts cancel, may be negative); units are Y unit x X unit and are NOT charge (needs scan rate/time). No smoothing, interpolation beyond measured points, or uncertainty. Multiple peaks require an explicit peak_row_id in peak mode.",
       "validation": "Known-answer tests in tests/test_peak_area.py and tests/test_vendor_tools.py; independent SCI oracles pending (PR #6).",
-      "example": "from kpa_peak_area import measure_window\nx = [0, 1, 2, 3, 4]; y = [1, 3, 5, 3, 1]; ids = ['r0', 'r1', 'r2', 'r3', 'r4']\nm = measure_window(x, y, ids, baseline={'kind': 'anchors', 'row_ids': ['r0', 'r4']}, polarity='positive', mode='peak')\nassert m['peak']['position'] == 2 and m['peak']['signed_height'] == 4 and m['peak']['fwhm'] == 2\nassert m['area']['polarity_adjusted'] == 8\nnet = measure_window(x, [0, 2, 0, -3, 0], ids, baseline={'kind': 'zero'}, polarity='positive', mode='area')\nassert net['area']['polarity_adjusted'] == -1\nprint('ok', m['area'])\n"
+      "example": "from kpa_peak_area import measure_window\nx = [0, 1, 2, 3, 4]; y = [1, 3, 5, 3, 1]; ids = ['r0', 'r1', 'r2', 'r3', 'r4']\nm = measure_window(x, y, ids, baseline={'kind': 'anchors', 'row_ids': ['r0', 'r4']}, polarity='positive', mode='peak')\nassert m['peak']['position'] == 2 and m['peak']['signed_height'] == 4 and m['peak']['fwhm'] == 2\nassert m['area']['polarity_adjusted'] == 8\nnet = measure_window(x, [0, 2, 0, -3, 0], ids, baseline={'kind': 'zero'}, polarity='positive', mode='area')\nassert net['area']['polarity_adjusted'] == -1\nprint('ok', m['area'])\n",
+      "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
+      "language": "python"
     },
     {
       "id": "KPA-NUMERIC-01",
@@ -84,7 +90,122 @@
       ],
       "limits": "Primitives, not full method workflows: no EIS fitting, no CV branch detection, no automatic unit conversion. Raises ValidationError (a ValueError) on bad input instead of guessing.",
       "validation": "Known-answer tests in tests/test_electrochemistry_core.py; numeric guard fixes pending review (PR #17); no independent scientific review.",
-      "example": "from kpa_numeric import parse_number, integrate, conductivity\nassert parse_number('1,5', decimal=',') == 1.5\nassert integrate([0, 1, 2], [0, 1, 0]).value == 1.0\ns = conductivity(100.0, geometry='through', thickness_um=100.0, area_cm2=1.0)\nassert abs(s - 1e-4) < 1e-18\nprint('ok', s)\n"
+      "example": "from kpa_numeric import parse_number, integrate, conductivity\nassert parse_number('1,5', decimal=',') == 1.5\nassert integrate([0, 1, 2], [0, 1, 0]).value == 1.0\ns = conductivity(100.0, geometry='through', thickness_um=100.0, area_cm2=1.0)\nassert abs(s - 1e-4) < 1e-18\nprint('ok', s)\n",
+      "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
+      "language": "python"
+    },
+    {
+      "id": "PUB-FIGURE-01",
+      "file": "toolbox/kpa_pub_figure.py",
+      "status": "usable",
+      "language": "python",
+      "need": "Make a Matplotlib figure at an exact physical size in mm (journal column width), with a publication rc style and multi-panel mosaic, and export PNG/TIFF/PDF/SVG at that exact size without tight-bbox cropping.",
+      "module": "components/publication/publication.py",
+      "entry_points": [
+        "size_inches(width_mm, height_mm)",
+        "validate_mosaic(rows)",
+        "publication_style(font_pt=8)  # context manager",
+        "create_mosaic(rows, width_mm, height_mm, **subplot_mosaic_kwargs) -> (fig, axes_dict)",
+        "save_exact(fig, path, width_mm, height_mm, dpi=300) -> Path"
+      ],
+      "returns": "Matplotlib Figure/Axes from create_mosaic; save_exact returns the written path and raises if the figure size differs from the requested mm size.",
+      "third_party": [
+        "matplotlib"
+      ],
+      "limits": "Layout/export helper only; no data processing. Uses constrained layout and pyplot (call matplotlib.use('Agg') in headless code). Panel IDs must form rectangles. Does not check journal rules: see PUB-PREFLIGHT-01.",
+      "validation": "Unit tests in tests/test_publication.py (exact pixel size, mosaic validation); no independent review.",
+      "license": "KPA original implementation using the public Matplotlib API; no upstream code copied. No public license asserted yet: for use in the repository owner's own projects.",
+      "example": "import matplotlib; matplotlib.use('Agg')\nfrom kpa_pub_figure import create_mosaic, publication_style, save_exact\nwith publication_style(8):\n    fig, ax = create_mosaic([['a', 'b']], 82.55, 60)\n    for k in ax:\n        ax[k].plot([0, 1, 2], [0, 1, 4], lw=1); ax[k].set_xlabel('E (V)')\n    path = save_exact(fig, 'figure.png', 82.55, 60, dpi=300)\nfrom PIL import Image\nassert Image.open(path).size == (975, 708)\nprint('ok', path)\n"
+    },
+    {
+      "id": "PUB-PREFLIGHT-01",
+      "file": "toolbox/kpa_journal_preflight.py",
+      "status": "usable",
+      "language": "python",
+      "need": "Check a live Matplotlib figure (and optionally its exported PNG/TIFF) against journal artwork rules: column width, depth with caption, minimum text size and line width, effective DPI and embedded physical size.",
+      "module": "components/publication/journal_preflight.py",
+      "entry_points": [
+        "preflight(fig, journal, column, *, stage, caption_lines=None, raster=None, artwork=None) -> list of {rule, status, detail}",
+        "PROFILES  # supported journals",
+        "DPI  # required DPI per artwork type: color, grayscale, bw-line"
+      ],
+      "returns": "List of checks; status is PASS, FAIL or UNKNOWN. Never certifies publisher acceptance.",
+      "third_party": [
+        "matplotlib",
+        "pillow"
+      ],
+      "limits": "Profiles only for ACS Macromolecules, ACS AMI and ACS Macro Letters (manuscript stage, checked 2026-12-15); other journals return UNKNOWN. Vector output, fonts, clipping and accessibility are not checked (reported as manual_review UNKNOWN).",
+      "validation": "Unit tests in tests/test_journal_preflight.py; journal rules transcribed from public author guidelines; no independent review.",
+      "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
+      "example": "import matplotlib; matplotlib.use('Agg')\nfrom matplotlib.figure import Figure\nfrom kpa_journal_preflight import preflight\nfig = Figure(figsize=(82.55 / 25.4, 60 / 25.4)); ax = fig.subplots()\nax.plot([0, 1, 2], [0, 1, 4], lw=1); ax.set_xlabel('E (V)', fontsize=7)\nfig.savefig('fig.png', dpi=300)\nchecks = {c['rule']: c['status'] for c in preflight(fig, 'macromolecules', 'single', stage='manuscript', caption_lines=3, raster='fig.png', artwork='color')}\nassert checks['column_width'] == 'PASS' and checks['effective_dpi'] == 'PASS' and checks['manual_review'] == 'UNKNOWN'\nassert preflight(fig, 'unknown-journal', 'single', stage='manuscript')[0]['status'] == 'UNKNOWN'\nprint('ok', checks)\n"
+    },
+    {
+      "id": "KPA-OVERLAY-01",
+      "file": "toolbox/kpa_overlay_plot.py",
+      "status": "usable",
+      "language": "python",
+      "need": "Quick overlay of several XY curves (e.g. repeated scans) in one Matplotlib figure, exported to PNG/SVG/PDF/TIFF, keeping acquisition order and NaN gaps.",
+      "module": "components/plotting/overlay.py",
+      "entry_points": [
+        "overlay(series, *, xlabel, ylabel, output, dpi=600) -> (path, fig, ax)  # series = [{'x':..., 'y':..., 'label':...}]"
+      ],
+      "returns": "(output path, Figure, Axes) so the caller can restyle and save again.",
+      "third_party": [
+        "numpy",
+        "matplotlib"
+      ],
+      "limits": "Fixed 5 x 3.6 in figure (use PUB-FIGURE-01 for journal sizes). No sorting, normalisation, unit conversion or aggregation; axis labels must carry the caller's units. Infinite values rejected, NaN breaks the line.",
+      "validation": "Unit tests in tests/test_overlay.py; no independent review.",
+      "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
+      "example": "import matplotlib; matplotlib.use('Agg')\nfrom kpa_overlay_plot import overlay\npath, fig, ax = overlay([{'x': [0, 1, 2], 'y': [0, 1, 4], 'label': 'scan 1'}, {'x': [0, 1, 2], 'y': [0, 2, float('nan')], 'label': 'scan 2'}], xlabel='E (V)', ylabel='I (mA)', output='overlay.svg')\nassert path.exists() and len(ax.get_lines()) == 2 and ax.get_xlabel() == 'E (V)'\nprint('ok', path)\n"
+    },
+    {
+      "id": "GI-GEOMETRY-01",
+      "file": "toolbox/kpa_plot_geometry.mjs",
+      "status": "usable",
+      "language": "javascript",
+      "need": "Browser/Node coordinate math for interactive plots on a rendered image: pixel <-> data on linear or log axes, CSS -> image pixels, Matplotlib extent -> image box, topmost hit box, drag threshold, legend/text anchor from a dragged box.",
+      "module": "components/graph-interaction/geometry.mjs",
+      "entry_points": [
+        "axisValueAtFraction(f, axis)",
+        "axisFractionAtValue(v, axis)",
+        "imagePointToData(point, box, xAxis, yAxis)",
+        "dataToImagePoint(point, box, xAxis, yAxis)",
+        "cssPointToImage(point, origin, scaleX, scaleY)",
+        "mplExtentToImageBox(extent, tightBoxInches, dpi)",
+        "hitTest(point, hits)",
+        "dragExceeded(start, now, cssThreshold=3)",
+        "anchorFromBox(objectBox, axesBox, delta)"
+      ],
+      "returns": "Plain objects/numbers; axis = {min, max, scale: 'linear'|'log'}; box = [left, top, right, bottom] in image pixels (y down).",
+      "third_party": [],
+      "limits": "Pure math, no DOM. Throws RangeError/TypeError on invalid input instead of clamping. Log axes need positive limits.",
+      "validation": "tests/geometry.test.mjs (Node assertions) and browser use in the Library figure studio tests; no independent review.",
+      "license": "MIT: adapted from SciPlotStudio (c) 2026 Lê Hoài Phong; the upstream MIT license text is included at the end of the header and must stay with the copy.",
+      "license_files": [
+        "sources/phong-sciplot/original/sciplot/LICENSE"
+      ],
+      "example": "import {imagePointToData, dataToImagePoint, hitTest} from './kpa_plot_geometry.mjs';\nconst box = [100, 50, 500, 350], X = {min: 0, max: 10, scale: 'linear'}, Y = {min: 1, max: 1000, scale: 'log'};\nconst d = imagePointToData({x: 300, y: 200}, box, X, Y);\nif (d.x !== 5 || Math.abs(d.y - Math.sqrt(1000)) > 1e-9 || !d.inside) throw Error('imagePointToData');\nconst p = dataToImagePoint({x: 5, y: 10}, box, X, Y);\nif (p.x !== 300 || Math.abs(p.y - 250) > 1e-9) throw Error('dataToImagePoint');\nconst hit = hitTest({x: 120, y: 60}, [{id: 'axes', box, priority: 0}, {id: 'legend', box: [110, 55, 200, 90], priority: 2}]);\nif (hit.id !== 'legend') throw Error('hitTest');\nconsole.log('ok', d);\n"
+    },
+    {
+      "id": "GI-PICK-01",
+      "file": "toolbox/kpa_curve_picking.mjs",
+      "status": "usable",
+      "language": "javascript",
+      "need": "Find the curve point or segment nearest to the mouse in screen pixels (for hover/click picking on an interactive plot), returning the source row identity.",
+      "module": "components/graph-interaction/curve-picking.mjs",
+      "entry_points": [
+        "nearestCurve(point, series, {mode='segment'|'point', radius=6}) -> pick or null"
+      ],
+      "returns": "{seriesId, screen:{x,y}, distance, kind:'point'|'segment', rowId (points) or fromRowId/toRowId/t (segments)} or null when nothing is within radius.",
+      "third_party": [],
+      "limits": "Points must already be projected to one CSS-pixel frame (use GI-GEOMETRY-01) and clipped by the caller. A segment pick is an interpolated screen position, not a measured row. Each point needs a rowId; series IDs must be unique. No DOM.",
+      "validation": "tests/curve-picking.test.mjs (Node assertions); no independent review.",
+      "license": "Zlib: concept adapted from mplcursors (c) 2016-present Antony Lee; altered implementation, not the upstream code. The upstream Zlib license text is included at the end of the header and must stay with the copy.",
+      "license_files": [
+        "sources/external/mplcursors/LICENSE.txt"
+      ],
+      "example": "import {nearestCurve} from './kpa_curve_picking.mjs';\nconst s = {id: 's1', points: [{x: 0, y: 0, rowId: 'a'}, {x: 10, y: 0, rowId: 'b'}]};\nconst pick = nearestCurve({x: 5, y: 2}, [s]);\nif (pick.kind !== 'segment' || pick.t !== 0.5 || pick.fromRowId !== 'a' || pick.distance !== 2) throw Error('segment pick');\nif (nearestCurve({x: 10, y: 1}, [s], {mode: 'point'}).rowId !== 'b') throw Error('point pick');\nif (nearestCurve({x: 5, y: 8}, [s]) !== null) throw Error('radius');\nconsole.log('ok', pick.seriesId);\n"
     }
   ]
 }

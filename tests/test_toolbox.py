@@ -22,7 +22,7 @@ def run(code, cwd):
 
 
 def test_index_entries_are_complete():
-    keys = {'id', 'file', 'status', 'need', 'module', 'entry_points', 'returns', 'third_party', 'limits', 'validation', 'example'}
+    keys = {'id', 'file', 'status', 'language', 'need', 'module', 'entry_points', 'returns', 'third_party', 'limits', 'validation', 'license', 'example'}
     assert len({t['id'] for t in TOOLS}) == len(TOOLS) and len({t['file'] for t in TOOLS}) == len(TOOLS)
     for t in TOOLS:
         assert keys <= set(t) and t['status'] in ('usable', 'experimental'), t['id']
@@ -34,18 +34,38 @@ def test_toolbox_files_are_up_to_date():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+HEAVY = {'matplotlib': 'matplotlib', 'openpyxl': 'openpyxl', 'scipy': 'scipy', 'PIL': 'pillow', 'numpy': 'numpy'}
+
+
 @pytest.mark.parametrize('tool', USABLE, ids=[t['id'] for t in USABLE])
 def test_single_file_runs_alone(tmp_path, tool):
     shutil.copy(ROOT/tool['file'], tmp_path)
     assert [p.name for p in tmp_path.iterdir()] == [Path(tool['file']).name]
+    if tool['file'].endswith('.mjs'):
+        r = subprocess.run(['node', '--input-type=module', '-e', tool['example']], cwd=tmp_path, env=CLEAN, capture_output=True, text=True)
+        assert r.returncode == 0 and r.stdout.startswith('ok'), r.stdout + r.stderr
+        return
     r = run(tool['example'], tmp_path)
     assert r.returncode == 0 and r.stdout.startswith('ok'), r.stdout + r.stderr
+    # Importing the file must not pull in heavy packages it does not declare.
+    declared = ' '.join(tool['third_party'])
+    if 'matplotlib' in declared:
+        declared += ' numpy pillow'  # matplotlib's own required dependencies
+    banned = [m for m, pkg in HEAVY.items() if pkg not in declared]
     name = Path(tool['file']).stem
-    r = run(f"import sys, {name}\nassert 'matplotlib' not in sys.modules and 'openpyxl' not in sys.modules\nprint('ok')", tmp_path)
+    r = run(f"import sys, {name}\nloaded = [m for m in {banned!r} if m in sys.modules]\nassert not loaded, loaded\nprint('ok')", tmp_path)
     assert r.stdout.startswith('ok'), r.stderr
 
 
-@pytest.mark.parametrize('tool', TOOLS, ids=[t['id'] for t in TOOLS])
+@pytest.mark.parametrize('tool', [t for t in TOOLS if t['file'].endswith('.mjs')], ids=lambda t: t['id'])
+def test_js_copy_is_component_plus_header(tool):
+    text, src = (ROOT/tool['file']).read_text(), (ROOT/tool['module']).read_text()
+    assert text.startswith('/*\n') and text.endswith(src) and 'import ' not in src.split('\n', 1)[0]
+    for lic in tool.get('license_files', []):
+        assert (ROOT/lic).read_text().strip().splitlines()[0] in text
+
+
+@pytest.mark.parametrize('tool', [t for t in TOOLS if t['file'].endswith('.py')], ids=lambda t: t['id'])
 def test_no_library_imports_left(tool):
     import ast
     tree = ast.parse((ROOT/tool['file']).read_text())
