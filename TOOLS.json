@@ -206,6 +206,30 @@
         "sources/external/mplcursors/LICENSE.txt"
       ],
       "example": "import {nearestCurve} from './kpa_curve_picking.mjs';\nconst s = {id: 's1', points: [{x: 0, y: 0, rowId: 'a'}, {x: 10, y: 0, rowId: 'b'}]};\nconst pick = nearestCurve({x: 5, y: 2}, [s]);\nif (pick.kind !== 'segment' || pick.t !== 0.5 || pick.fromRowId !== 'a' || pick.distance !== 2) throw Error('segment pick');\nif (nearestCurve({x: 10, y: 1}, [s], {mode: 'point'}).rowId !== 'b') throw Error('point pick');\nif (nearestCurve({x: 5, y: 8}, [s]) !== null) throw Error('radius');\nconsole.log('ok', pick.seriesId);\n"
+    },
+    {
+      "id": "ECHEM-BASIC-01",
+      "file": "toolbox/kpa_echem_basic.mjs",
+      "status": "usable",
+      "language": "javascript",
+      "need": "Electrocatalysis basics for LSV/CV data: convert potentials to RHE, correct the iR drop, potential at a target current density (eta@10), current at an overpotential, Tafel slope and exchange current, Cdl from a scan-rate series with roughness factor and ECSA, mass/specific activity and TOF, electrolyzer polarization breakdown, kWh per kg, drift.",
+      "module": "components/electrochemistry/echem-basic.mjs",
+      "entry_points": [
+        "rheOffset(ref, pH) / toRHE(E, ref, pH) / rheEquation(ref, pH) - ref is a key of REFERENCE_ELECTRODES or a number in V vs SHE",
+        "iRCorrect(E, I_A, Ru_ohm, comp=1) -> E - comp*I*Ru",
+        "reaction(key, product?) -> {name, dir, Eeq, n, product}; REACTIONS table (HER, OER, ORR, CO2RR, AOR, NO3RR, UOR, MOR, HzOR, ox, red)",
+        "polarization(E, j, {dir, Eeq, targets=[10], eta=0.3, tafelRange={lo, hi}}) -> {at, jAtEta, tafel}",
+        "atCurrent(E, j, dir, jt, Eeq) / atOverpotential(E, j, dir, eta, Eeq) / tafel(E, j, dir, Eeq, {lo, hi})",
+        "cdl(sets=[{v (V/s), E, j}], Em) -> {C, c0, r2, pts}; ecsa(Cdl, {Cs=0.040, area}) -> {RF, ECSA}; activity(jEta, {load, RF, n, sites})",
+        "cell(j_Acm2, U, {hfr, Erev, lo, hi}) -> polarization breakdown; kWhPerKg(U, FE, n, M); ErevWater(Tc); ErevT(E25, Etn, Tc); feedMol(flow, conc, gas); drift(t, y, from)",
+        "linfit(x, y), interp(xs, ys, x) helpers"
+      ],
+      "returns": "Plain numbers and objects. tafel -> {b (V/dec), a, j0 (same unit as j), r2, lo, hi, n, auto, alpha} or {error}; cdl -> {C (mF cm-2 when j is mA cm-2 and v is V/s), c0, r2, pts} or {error}; atCurrent -> {E, eta} or null.",
+      "third_party": [],
+      "limits": "E must already be in V; j in one consistent unit (mA cm-2 for activity/ECSA units). RHE conversion uses 0.0591 V per pH (25 C) and tabulated reference potentials at 25 C. Tafel auto window picks the most linear decade below half the highest current; check r2 and the window, or pass lo/hi. alpha assumes 298.15 K. cdl needs CVs in a non-faradaic window that cross Em. No cycle/sweep selection: pass one sweep (see the CV tools when available). Not independently validated against instrument software.",
+      "validation": "tests/echem-basic.test.mjs (Node, 73 checks): VERBATIM block identical to Thuan's EC module; reference electrodes and reaction table equal the tables in the original V3 HTML; electrode values equal SciPlotStudio REF_ELECTRODES; Tafel slope 30 mV/dec, j0, eta@10, Cdl 2 mF cm-2 and cell Tafel slope recovered from synthetic data; results equal Thuan's EC functions.",
+      "license": "Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and UI tables). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking. Reference electrode values also match SciPlotStudio (Le Hoai Phong, MIT); no SciPlotStudio code is copied.",
+      "example": "import {reaction, rheOffset, iRCorrect, polarization, cdl, ecsa} from './kpa_echem_basic.mjs';\nconst Eref = [], I = [];  // synthetic HER LSV vs Ag/AgCl (sat.), pH 14, Ru 5 ohm, 0.196 cm2, b = 30 mV/dec\nfor (let k = 0; k <= 200; k++) { const e = -0.45 * k / 200, ImA = -0.196 * 10 ** (-e / 0.03); I.push(ImA / 1000); Eref.push(e - rheOffset('agcl_sat', 14) + I[k] * 5); }\nconst E = iRCorrect(Eref.map(e => e + rheOffset('agcl_sat', 14)), I, 5), j = I.map(i => i * 1000 / 0.196);\nconst her = reaction('HER'), r = polarization(E, j, {dir: her.dir, Eeq: her.Eeq, targets: [10]});\nif (Math.abs(r.tafel.b - 0.03) > 1e-3 || Math.abs(r.at[0].eta - 0.03) > 1e-3) throw Error('tafel');\nconst sets = [0.01, 0.02, 0.05].map(v => ({v, E: [0.1, 0.15, 0.2, 0.15, 0.1], j: [2 * v, 2 * v, 2 * v, -2 * v, -2 * v]}));\nconst c = cdl(sets, 0.15);\nif (Math.abs(c.C - 2) > 1e-9 || Math.abs(ecsa(c.C, {area: 0.196}).RF - 50) > 1e-6) throw Error('cdl');\nconsole.log('ok', r.tafel.b.toFixed(4), c.C);\n"
     }
   ]
 }

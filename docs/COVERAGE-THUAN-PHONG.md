@@ -71,8 +71,8 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 | CV-06 | Kin.analyze, psiOf, k0Irrev (Nicholson etc.) | REF | REF | Kinetics models. P2 |
 | GCD-01 | GCD.build, refineByCurrent | REF | REF | Charge/discharge segmentation. **P1** |
 | GCD-02 | GCD.cycleMetrics | `kpa_numeric.integrate_power` | TOOL-partial | Capacity, CE, energy per cycle. **P1** (with GCD-01) |
-| CAT-02 | EC.tafel, atCurrent, atOverpotential, cdl | REF | REF | Tafel slope, η@j, Cdl. **P1** |
-| CAT-03 | EC.kWhPerKg, ErevT, cell | `kpa_numeric.hydrogen_energy` | TOOL-partial | ErevT / feed / drift. P3 |
+| CAT-02 | EC.tafel, atCurrent, atOverpotential, cdl | `kpa_echem_basic.mjs` | TOOL | Done in wave 1. — |
+| CAT-03 | EC.kWhPerKg, ErevT, cell | `kpa_echem_basic.mjs`, `kpa_numeric.hydrogen_energy` | TOOL | Done in wave 1. — |
 | RFB-01 | RFB.polarization, nernst, selfDischarge | REF | REF | P2 |
 | SIG-01 | Piezo.lockin, fft, mainFreq | REF | REF | Lock-in / FFT. P2 |
 | SIG-02 | Piezo.alignShift, noiseOf | REF | REF | P3 |
@@ -88,11 +88,12 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 
 | Area | Functions (file) | Priority |
 |---|---|---|
-| Reference electrode / iR correction | applyPotential, rheEquation (EA) | **P1** (same need as SciPlotStudio SP35) |
+| Reference electrode / iR correction | applyPotential, rheEquation, REFS, ecCurves (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
 | Performance summaries | computePerf, knCompute, ecCompute, stbCompute, durCompute (EA) | P2 |
 | Transients | trFit, trCompute (EA) | P2 |
 | GCD / RFB / polarization / OCV | gcdCompute, rfbCompute, polCompute, ocvCompute, pseudoOCV, sdCompute (EA) | P2 (after GCD-01/02) |
-| Cdl, Faradaic efficiency, cell, mass balance | cdlCompute, renderFE, cellCompute, mbCompute (EA) | P2 |
+| Cdl/ECSA and activities | cdlCompute, ecCompute (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
+| Faradaic efficiency, cell, mass balance | renderFE, cellCompute, mbCompute (EA) | P2 |
 | EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | P1 with EIS-02/03 |
 | Programs and plateaus | progSetpoints, renderPlateaus (EA); stepProgram (PZ) | P3 |
 | Workbook export | buildWorkbook, exportXlsx (EA) | P2 |
@@ -122,7 +123,7 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | SP31, SP32 | browser download/copy image, code export | — | NONE (P3) |
 | SP33 | line/bar/histogram/box statistics | — | NONE (**P1**: common figure types) |
 | SP34 | PCA with confidence ellipse, heatmap | — | NONE (P2) |
-| SP35 | lsv (η@10 mA cm⁻²), tafel, cv, cdl, nyquist, RHE conversion | `kpa_ols.py` for slopes only | TOOL-partial (**P1**) |
+| SP35 | lsv (η@10 mA cm⁻²), tafel, cv, cdl, nyquist, RHE conversion | `kpa_echem_basic.mjs` (JS) for RHE, iR, η@j, Tafel, Cdl; plots and Python version not yet | TOOL-partial |
 | SP36 | BET surface area, Tauc band gap | — | NONE (**P1**) |
 | SP37, SP38 | service worker, docs build hash | — | NONE (not needed) |
 
@@ -140,6 +141,14 @@ are in the Library.
 | `xrd` with phase reference sticks | P2 |
 | `results()` summary table | P3 |
 | `_smooth`, `_kde`, `_gradient_bars`, `_cross`, `_xps_role`, `_plot_bars`, `_plot_sciplot` helpers | P3 |
+
+## Progress
+
+- **Wave 1 (done):** `toolbox/kpa_echem_basic.mjs` (ECHEM-BASIC-01) covers CAT-02, CAT-03 and the
+  RHE/iR/Cdl/activity code of the Thuan UI layer. Differences from SciPlotStudio SP35 to know when comparing
+  results: SciPlotStudio uses E0 = 1.23 V for OER (Thuan 1.229 V), fits Tafel on a fixed 1–10 mA cm⁻² range
+  (pass `{lo: 1, hi: 10}` to reproduce) and takes η = |E − E0| for every point; Thuan picks the most linear
+  window automatically and only uses points with reaction current and positive overpotential.
 
 ## Recommended next tools (in order)
 
