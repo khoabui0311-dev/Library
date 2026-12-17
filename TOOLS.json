@@ -464,6 +464,39 @@
         "sources/phong-sciplot/original/sciplot/LICENSE"
       ],
       "example": "import numpy as np, pandas as pd\nimport matplotlib; matplotlib.use(\"Agg\")\nimport kpa_sciplot_plots as sp\nrng = np.random.default_rng(1)\ndf = pd.DataFrame({\"group\": np.repeat([\"ctrl\", \"drug\"], 12), \"sex\": np.tile([\"m\", \"f\"], 12),\n                   \"y\": np.r_[rng.normal(10, 1, 12), rng.normal(13, 1, 12)]})\nsp.set_theme(\"boxed\", font=\"sans\", fontsize=11)\nfig, ax = sp.box(df, \"group\", \"y\", hue=\"sex\", stats_test=\"t\")\nsp.save(fig, \"box.png\", dpi=150)\nlj = np.linspace(-1, 2, 100)                                  # Tafel: 65 mV/dec\nfig, ax = sp.tafel(pd.DataFrame({\"E\": 1.23 + 0.25 + 0.065 * lj, \"j\": 10 ** lj}), \"E\", \"j\")\ns = sp.results(ax).iloc[0][\"slope_mV_dec\"]\nif abs(s - 65) > 1e-6: raise SystemExit(\"tafel\")\nprint(\"ok box.png written; Tafel slope\", round(s, 3), \"mV/dec\")\n"
+    },
+    {
+      "id": "SCIPLOT-STUDIO-01",
+      "file": "toolbox/kpa_sciplot_studio.py",
+      "status": "usable",
+      "language": "python",
+      "need": "The plotting engine of SciPlot Studio for a desktop or web app: workbooks of columns (long name, units, comment, X/Y/yEr/L designation), computed columns from formulas, unstack of long tables, and graphs described by a JSON dict (line, scatter, line+symbol, area, column/bar with stack and 100 %, XPS, spectra, LSV, Tafel, CV, Nyquist, Tauc, Cdl, BET, box, histogram, PCA, heatmap, volcano; fits on series; second Y axis; axis, legend, frame, text and reference-line settings) drawn with Matplotlib, returned as a PNG with the pixel box of every clickable part (plot, axes, labels, title, legend entries, texts) so the app can hit-test, drag and edit, plus vector export of one graph or a lettered panel of several.",
+      "module": "components/plotting/sciplot_studio.py",
+      "entry_points": [
+        "set_book(book_json) -> JSON {ok, numeric}: register a workbook {id, name, cols: [{name, lname, units, comment, desig, data}]}",
+        "set_column_values(book_id, target, formula) -> JSON list: values of a formula such as 'col(A)*1000', 'log10(abs(col(B)))', 'col(B)/col(C)', 'i'",
+        "unstack(book_id, xcol, ycol, gcol) -> JSON list of X/Y column dicts, one pair per group",
+        "render_graph(graph_json, dpi=110) -> JSON {png (base64), w, h, hits: [{kind, box [x0, y0, x1, y1] px from top-left, prio, ...}], axes: [{box, xlim, ylim, xscale, yscale}], results, nleg}",
+        "export_graph(graph_json, fmt='png'|'pdf'|'svg'|'tiff'|..., dpi=600, transparent) -> base64; export_panel({graphs, ncol, tags}, fmt, dpi) -> base64",
+        "set_lang('vi'|'en'); BOOKS (registered workbooks); sp (the embedded SCIPLOT-PLOTS-01 module)"
+      ],
+      "returns": "JSON strings (the app talks to it in JSON, as the web version does from JavaScript); images base64-encoded.",
+      "third_party": [
+        "numpy",
+        "pandas",
+        "matplotlib",
+        "scipy",
+        "openpyxl (optional, Excel)",
+        "statsmodels (optional, LOWESS)",
+        "adjustText (optional, label placement)"
+      ],
+      "limits": "Unchanged upstream code except the import line (sciplot -> sciplot_plots, embedded whole in the toolbox file as its own module). Importing it switches Matplotlib to the Agg backend and applies the SciPlot theme for the whole process, so it suits an app that shows the returned PNG, not plt.show(). Workbooks are kept in the module-level BOOKS dict (one per process). Formulas are run by eval with no builtins and a keyword blacklist (__, import, lambda, open, exec, eval): fine for the user's own formulas, do not run formulas from untrusted files. A column counts as numeric when at least 80 % of its filled cells parse; the others become text. Pixel boxes are those of the PNG of render_graph (bbox_inches tight, padded 0.06 in), with two upstream defects found by the tests: the xlabel and ylabel boxes are off across their axis by the margin of the crop box (about 9 px left and 7 px up at 100 dpi, more with a second axis), because the labels are measured after savefig without a new draw; and w, h are rounded from the box while the PNG is truncated, so they can exceed the image size by 1 px (use the PNG size). The plot, axes, title, legend, legend-entry and text boxes are exact. The JSON graph format is the one of the web Studio (docs/app.js); it is not separately specified here.",
+      "validation": "tests/test_sciplot_studio.py (38 tests): the component equals docs/studio.py except the one import line; the toolbox file embeds sciplot_plots.py unchanged as a separate module; workbook typing (decimal comma, 80 % rule); formulas against numpy, no builtins and refusal of forbidden keywords; unstack; scatter fits (linear, through the origin, quadratic): coefficients, standard errors, R2 and n against numpy least squares; columns grouped, stacked and 100 % stacked with the legend order and series index; second Y axis, log axis and limits, reference lines, texts; XPS roles and reversed axis; LSV eta10 and Tafel slope through the engine equal to SCIPLOT-PLOTS-01; Tauc gap and BET area; 13 further kinds render; hit boxes of the plot, title and legend entries equal the Matplotlib extents to 0.2 px and the axis-label offset is pinned to the crop margin; export_graph and export_panel to PNG, PDF, SVG and TIFF; empty graph and unknown kind; language switch.",
+      "license": "MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/studio.py and sciplot/sciplot.py, commit cde89d0); the license text is reproduced in the toolbox file.",
+      "license_files": [
+        "sources/phong-sciplot/original/sciplot/LICENSE"
+      ],
+      "example": "import json, base64\nimport kpa_sciplot_studio as st\nbook = {\"id\": \"b1\", \"name\": \"Book1\", \"cols\": [\n    {\"name\": \"A\", \"lname\": \"Time\", \"units\": \"s\", \"desig\": \"X\", \"data\": [0, 1, 2, 3, 4, 5]},\n    {\"name\": \"B\", \"lname\": \"Signal\", \"units\": \"mV\", \"desig\": \"Y\", \"data\": [0.1, 1.9, 4.2, 5.8, 8.1, 9.9]}]}\nst.set_book(json.dumps(book))\nvolts = json.loads(st.set_column_values(\"b1\", \"C\", \"col(B)/1000\"))      # computed column, V\ngraph = {\"kind\": \"scatter\", \"book\": \"b1\", \"size\": [4, 3], \"series\": [{\"x\": \"A\", \"y\": \"B\", \"fit\": \"linear\"}],\n         \"title\": \"Calibration\", \"legend\": {\"show\": True}}\nr = json.loads(st.render_graph(json.dumps(graph), dpi=100))\nkinds = sorted({h[\"kind\"] for h in r[\"hits\"]})\nopen(\"graph.png\", \"wb\").write(base64.b64decode(r[\"png\"]))\nopen(\"graph.pdf\", \"wb\").write(base64.b64decode(st.export_graph(json.dumps(graph), \"pdf\")))\nif \"plot\" not in kinds or abs(volts[5] - 0.0099) > 1e-12: raise SystemExit(\"render\")\nprint(\"ok\", r[\"w\"], \"x\", r[\"h\"], \"px; clickable parts:\", \", \".join(kinds))\n"
     }
   ]
 }

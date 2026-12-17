@@ -30,10 +30,10 @@ can take from the Library today. Levels used below:
 |---|---:|---:|---:|---:|---:|
 | Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
 | Thuan UI layer (not catalogued) | 12 areas | 7 areas | 0 | 0 | 5 areas (P2/P3) |
-| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 19 (9 full, 10 partial) | 8 | 0 | 10 |
-| SciPlotStudio features outside the catalogue | 13 | 10 (waves 8 and 10) | 0 | 0 | 3 (Studio renderer helpers) |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 22 (12 full, 10 partial) | 8 | 0 | 7 |
+| SciPlotStudio features outside the catalogue | 13 | 13 (waves 8, 10, 11) | 0 | 0 | 0 |
 
-Counts updated after wave 10; the paragraph below describes the state before wave 1, kept for the record (see
+Counts updated after wave 11; the paragraph below describes the state before wave 1, kept for the record (see
 **Progress** for what each wave added).
 
 The Library covers the **generic** layer well (text/table import, OLS, peak
@@ -118,9 +118,9 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | SP18 | plot details | `kpa_overlay_plot.py` | TOOL-partial |
 | SP19 | style copy/templates | GI/app components | COMPONENT |
 | SP20 | undo/redo/autosave | GI-TRANSACTION-01 | COMPONENT (P2: undo/redo tool) |
-| SP23 | `_fit_series` (fits on series) | — | NONE (HOLD) |
-| SP24 | results to workbook | ANA components | TOOL-partial |
-| SP25, SP26 | unstack, formula columns | — | NONE (P2) |
+| SP23 | `_fit_series` (fits on series) | `kpa_sciplot_studio.py` (wave 11: linear, through origin, poly2, poly3 with SE and adjusted R²) | TOOL |
+| SP24 | results to workbook | ANA components; `kpa_sciplot_studio.py` returns the results table as JSON (wave 11) | TOOL-partial |
+| SP25, SP26 | unstack, formula columns | `kpa_sciplot_studio.py` (wave 11, Python side; the JS sheet UI is not ported) | TOOL |
 | SP27 | area fill, XY plot | `kpa_overlay_plot.py`, `kpa_peak_area.py` | TOOL |
 | SP28 | spectra (offset/stacked) | `kpa_overlay_plot.py` | TOOL-partial |
 | SP29, SP30 | multi-panel figure, export | `kpa_pub_figure.py`, `kpa_journal_preflight.py` | TOOL |
@@ -144,7 +144,7 @@ are in the Library.
 | `volcano` plot | Done (wave 10: `kpa_sciplot_plots.py`) |
 | `xrd` with phase reference sticks | Done (wave 10: `kpa_sciplot_plots.py`; reference sticks drawn, not separately tested) |
 | `results()` summary table | Done (wave 10) |
-| `_smooth`, `_kde`, `_gradient_bars`, `_cross` (wave 10, inside `kpa_sciplot_plots.py`); `_xps_role`, `_plot_bars`, `_plot_sciplot` (Studio renderer `docs/studio.py`) | TOOL-partial (Studio renderer: next wave) |
+| `_smooth`, `_kde`, `_gradient_bars`, `_cross` (wave 10, inside `kpa_sciplot_plots.py`); `_xps_role`, `_plot_bars`, `_plot_sciplot` (wave 11, `kpa_sciplot_studio.py`) | Done |
 
 ## Progress
 
@@ -179,6 +179,11 @@ are in the Library.
   unchanged, with pandas as a dependency (approved for the SciPlot tools: the owner's desktop app will be Python).
   The numbers behind every plot are checked against references computed without the module. `kpa_sciplot.py`
   stays as the numpy-only core.
+- **Wave 11 (done):** `toolbox/kpa_sciplot_studio.py` (SCIPLOT-STUDIO-01, MIT) is the Python engine of SciPlot
+  Studio (`docs/studio.py`, one import line changed) with SCIPLOT-PLOTS-01 embedded as a separate module; the toolbox
+  generator learned to embed a Library module imported as `import <module> as <alias>`. Two upstream defects found
+  and documented: the axis-label click boxes are off by the crop margin, and the reported image size can exceed the
+  PNG by 1 px. The JS sheet UI (`docs/app.js`) is not ported.
 
 ## Recommended next tools (in order)
 

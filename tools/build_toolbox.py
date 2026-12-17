@@ -45,8 +45,40 @@ def local_deps(tree, index, path):
                 raise SystemExit(f'{path}: function-level Library import of {node.module} cannot be bundled')
             deps.append(node.module)
         elif isinstance(node, ast.Import) and any(a.name.split('.')[0] in index for a in node.names):
-            raise SystemExit(f'{path}: use "from <module> import <names>" for Library modules')
+            if node not in tree.body or len(node.names) != 1 or not node.names[0].asname or '.' in node.names[0].name:
+                raise SystemExit(f'{path}: use "from <module> import <names>" for Library modules, or a top-level '
+                                 '"import <module> as <alias>" to embed the module as a separate module object')
     return deps
+
+
+def embeds(tree, index):
+    """Top-level "import <Library module> as <alias>": the module is embedded whole, as its own module object."""
+    return [(n.names[0].name, n.names[0].asname, n) for n in tree.body
+            if isinstance(n, ast.Import) and n.names[0].name in index]
+
+
+EMBED_HELPER = '''def _kpa_embed(name, source):
+    """Run an embedded Library module as its own module object (added by the KPA toolbox generator)."""
+    import linecache, sys, types
+    mod = types.ModuleType("_kpa_" + name)
+    mod.__file__ = "<kpa embedded %s>" % name
+    linecache.cache[mod.__file__] = (len(source), None, source.splitlines(True), mod.__file__)
+    sys.modules.setdefault(mod.__name__, mod)
+    exec(compile(source, mod.__file__, "exec"), mod.__dict__)
+    return mod'''
+
+
+def embed_block(name, alias, path):
+    text = path.read_text()
+    tree = ast.parse(text)
+    if local_deps(tree, module_index(), path) or embeds(tree, module_index()):
+        raise SystemExit(f'{path}: an embedded module must not import other Library modules')
+    if "\'\'\'" in text or text.endswith('\\'):
+        raise SystemExit(f'{path}: cannot be embedded in a raw triple-quoted string')
+    rel = path.relative_to(ROOT).as_posix()
+    head = (f'# ---- embedded: {rel}, unchanged, run as its own module and bound to the name {alias}\n'
+            f'# (kept apart so that its names do not mix with the names of this file)')
+    return head + f"\n_KPA_SRC_{name} = r'''{text}'''\n{alias} = _kpa_embed({name!r}, _KPA_SRC_{name})"
 
 
 def order(start, index):
@@ -76,7 +108,7 @@ def defined(tree):
 
 def bundle(tool, index):
     mods = order(Path(tool['module']).stem, index)
-    owners, imports, bodies, sources, third, bound_by = {}, [], [], [], set(), {}
+    owners, imports, bodies, sources, third, bound_by, embedded = {}, [], [], [], set(), {}, []
     for name in mods:
         path = index[name]; text = path.read_text(); tree = ast.parse(text); lines = text.splitlines()
         for sym in defined(tree):
@@ -84,8 +116,25 @@ def bundle(tool, index):
                 raise SystemExit(f'Name clash {sym!r} in {owners[sym]} and {name}; rename before bundling')
             owners[sym] = name
         drop, aliases = set(), []
+        for mname, alias, n in embeds(tree, index):
+            drop |= set(range(n.lineno, n.end_lineno + 1))
+            for sym in (alias, f'_KPA_SRC_{mname}', '_kpa_embed'):
+                if sym in owners and sym != '_kpa_embed':
+                    raise SystemExit(f'Name clash {sym!r} in {owners[sym]} and {name}')
+                owners[sym] = name
+            epath = index[mname]; etree = ast.parse(epath.read_text())
+            for node in ast.walk(etree):
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    top = node in etree.body
+                    for m in ([node.module] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names]):
+                        if m and m.split('.')[0] not in sys.stdlib_module_names and m != '__future__':
+                            third.add(m.split('.')[0] + ('' if top else ' (optional, imported inside a function)'))
+            embedded.append(embed_block(mname, alias, epath))
+            sources.append(f'{epath.relative_to(ROOT).as_posix()} @ git blob {blob(epath.read_bytes())} (embedded)')
         for n in tree.body:
             span = set(range(n.lineno, n.end_lineno + 1))
+            if n.lineno in drop:
+                continue
             if isinstance(n, ast.Expr) and isinstance(getattr(n, 'value', None), ast.Constant) and isinstance(n.value.value, str) and n is tree.body[0]:
                 drop |= span
             elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module.split('.')[0] in index:
@@ -139,7 +188,8 @@ def bundle(tool, index):
         raise SystemExit(f'Defined names shadow imports: {sorted(clash)}')
     std = sorted(i for i in imports if i.split()[1].split('.')[0] in sys.stdlib_module_names)
     ext = sorted(i for i in imports if i not in std)
-    return header + '\n' + '\n'.join(std) + ('\n\n' + '\n'.join(ext) if ext else '') + '\n\n\n' + '\n\n\n'.join(bodies) + '\n'
+    parts = ([EMBED_HELPER] + embedded if embedded else []) + bodies
+    return header + '\n' + '\n'.join(std) + ('\n\n' + '\n'.join(ext) if ext else '') + '\n\n\n' + '\n\n\n'.join(parts) + '\n'
 
 
 def license_texts(tool):
