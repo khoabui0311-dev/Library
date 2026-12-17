@@ -1,58 +1,90 @@
 {
   "schema": "kpa-tools-1",
-  "usage": "python tools/vendor.py <TOOL-ID> [<TOOL-ID> ...] --into <your-repo>/<dir>  -> copies the tool and its internal dependencies into <dir>/kpa_lib/ as a self-contained package with VENDORED.json provenance.",
+  "usage": "Copy the single file named in \"file\" into your repository (or download it from the raw GitHub URL) and import from it. Install the packages listed in its header. Nothing else is needed.",
   "status_meaning": {
-    "usable": "Vendoring works, the example below runs in CI in a clean directory, and the tool's existing tests pass. Use it; read the limits.",
-    "experimental": "Code exists and has tests, but the API may still change or the example is not yet CI-checked."
+    "usable": "The single file runs its example in CI after being copied alone into an empty directory, it matches the current components, and the component tests pass. Read limits and validation before scientific use.",
+    "experimental": "Code and tests exist, but the API may change or the single-file copy is not yet CI-checked."
   },
   "tools": [
     {
       "id": "WB-IMPORT-01",
+      "file": "toolbox/kpa_table_import.py",
       "status": "usable",
       "need": "Read numeric columns from a CSV/TSV/TXT or XLSX file with explicit decimal separator and units, keeping stable row IDs and a SHA-256 of the original bytes.",
       "module": "components/workbook/table_import.py",
-      "entry_points": ["csv_snapshot(raw_bytes, dataset_id, *, encoding, delimiter, header_rows, decimal, mapping)", "xlsx_snapshot(raw_bytes, dataset_id, *, sheet, bounds, header_rows, decimal, mapping)"],
+      "entry_points": [
+        "csv_snapshot(raw_bytes, dataset_id, *, encoding, delimiter, header_rows, decimal, mapping)",
+        "xlsx_snapshot(raw_bytes, dataset_id, *, sheet, bounds, header_rows, decimal, mapping)"
+      ],
       "returns": "(book, record): book = {dataset_id, revision, row_ids, columns:[{id,label,quantity,unit,values}], excluded, sha256}; record = import provenance (source hash, options, omitted columns).",
-      "third_party": ["numpy", "openpyxl (XLSX only, imported lazily)"],
+      "third_party": [
+        "numpy",
+        "openpyxl (XLSX only, imported lazily)"
+      ],
       "limits": "Numeric columns only; caller declares quantity and unit for every mapped column (no unit conversion or guessing). Formula cells in mapped XLSX data are rejected. Size cap: see MAX_CELLS. No instrument-specific readers.",
       "validation": "Unit tests in tests/test_import_fit.py; no independent review.",
-      "example": "from kpa_lib.table_import import csv_snapshot\nraw = b'E;I\\n0;1,5\\n1;3\\n2;4,5\\n'\nmapping = [dict(index=0, id='x', label='E', quantity='potential', unit='V'),\n           dict(index=1, id='y', label='I', quantity='current', unit='mA')]\nbook, record = csv_snapshot(raw, 'scan-1', encoding='utf-8', delimiter=';', header_rows=1, decimal=',', mapping=mapping)\nassert book['row_ids'] == ['record-2', 'record-3', 'record-4']\nassert book['columns'][1]['values'] == [1.5, 3.0, 4.5] and book['columns'][1]['unit'] == 'mA'\nprint('ok', record['source_sha256'][:12])\n"
+      "example": "from kpa_table_import import csv_snapshot\nraw = b'E;I\\n0;1,5\\n1;3\\n2;4,5\\n'\nmapping = [dict(index=0, id='x', label='E', quantity='potential', unit='V'),\n           dict(index=1, id='y', label='I', quantity='current', unit='mA')]\nbook, record = csv_snapshot(raw, 'scan-1', encoding='utf-8', delimiter=';', header_rows=1, decimal=',', mapping=mapping)\nassert book['row_ids'] == ['record-2', 'record-3', 'record-4']\nassert book['columns'][1]['values'] == [1.5, 3.0, 4.5] and book['columns'][1]['unit'] == 'mA'\nprint('ok', record['source_sha256'][:12])\n"
     },
     {
       "id": "ANA-OLS-01",
+      "file": "toolbox/kpa_ols.py",
       "status": "usable",
       "need": "Unweighted least-squares straight line with intercept (slope, intercept, standard errors, R², residuals) on plain arrays, with warnings for constant Y and repeated X.",
       "module": "components/workbook/ols.py",
-      "entry_points": ["fit_xy(x, y)"],
+      "entry_points": [
+        "fit_xy(x, y)"
+      ],
       "returns": "{method, engine, parameters:{slope, intercept, slope_se, intercept_se}, statistics:{n, degrees_of_freedom, r_squared (None if Y constant), rss}, fitted_y, residual_y, warnings, assumptions}",
-      "third_party": ["numpy", "scipy"],
+      "third_party": [
+        "numpy",
+        "scipy"
+      ],
       "limits": "Needs >=3 finite points and >=2 distinct X. SE assumes independent homoscedastic residuals and exact X. No weighting, no units, no method-specific inference (e.g. no Tafel/Randles-Sevcik interpretation). Same numerical path as the workbook run_linear.",
       "validation": "Known-answer tests in tests/test_import_fit.py and tests/test_vendor_tools.py; no independent review.",
-      "example": "from kpa_lib.ols import fit_xy\nr = fit_xy([0, 1, 2, 3, 4], [1, 3, 5, 7, 9])\nassert abs(r['parameters']['slope'] - 2) < 1e-12 and abs(r['parameters']['intercept'] - 1) < 1e-12\nassert r['statistics']['r_squared'] == 1.0 and r['warnings'] == []\nw = fit_xy([0, 1, 1, 2], [1, 3, 3, 5])['warnings']\nassert w == ['Repeated X: independence of observations not established']\nprint('ok', r['parameters'])\n"
+      "example": "from kpa_ols import fit_xy\nr = fit_xy([0, 1, 2, 3, 4], [1, 3, 5, 7, 9])\nassert abs(r['parameters']['slope'] - 2) < 1e-12 and abs(r['parameters']['intercept'] - 1) < 1e-12\nassert r['statistics']['r_squared'] == 1.0 and r['warnings'] == []\nw = fit_xy([0, 1, 1, 2], [1, 3, 3, 5])['warnings']\nassert w == ['Repeated X: independence of observations not established']\nprint('ok', r['parameters'])\n"
     },
     {
       "id": "ANA-PEAK-AREA-01",
+      "file": "toolbox/kpa_peak_area.py",
       "status": "usable",
       "need": "Baseline-corrected peak position, height, FWHM and signed trapezoidal area over one measured window (e.g. one CV branch, one spectrum band).",
       "module": "components/workbook/peak_measure.py",
-      "entry_points": ["measure_window(x, y, row_ids, *, baseline, polarity, mode, peak_row_id=None)"],
+      "entry_points": [
+        "measure_window(x, y, row_ids, *, baseline, polarity, mode, peak_row_id=None)"
+      ],
       "returns": "{baseline, polarity, mode, acquisition_direction, actual_x_bounds, area:{signed_increasing_x, signed_acquisition, polarity_adjusted, coverage}, peak_candidates, peak (mode='peak'), rows, warnings}",
-      "third_party": ["numpy"],
+      "third_party": [
+        "numpy"
+      ],
       "limits": "One contiguous strictly monotone X window; baseline = {'kind':'zero'} or {'kind':'anchors','row_ids':[first, ..., last]} with measured endpoints. polarity_adjusted area is a NET signed integral (opposite-sign parts cancel, may be negative); units are Y unit x X unit and are NOT charge (needs scan rate/time). No smoothing, interpolation beyond measured points, or uncertainty. Multiple peaks require an explicit peak_row_id in peak mode.",
       "validation": "Known-answer tests in tests/test_peak_area.py and tests/test_vendor_tools.py; independent SCI oracles pending (PR #6).",
-      "example": "from kpa_lib.peak_measure import measure_window\nx = [0, 1, 2, 3, 4]; y = [1, 3, 5, 3, 1]; ids = ['r0', 'r1', 'r2', 'r3', 'r4']\nm = measure_window(x, y, ids, baseline={'kind': 'anchors', 'row_ids': ['r0', 'r4']}, polarity='positive', mode='peak')\nassert m['peak']['position'] == 2 and m['peak']['signed_height'] == 4 and m['peak']['fwhm'] == 2\nassert m['area']['polarity_adjusted'] == 8\nnet = measure_window(x, [0, 2, 0, -3, 0], ids, baseline={'kind': 'zero'}, polarity='positive', mode='area')\nassert net['area']['polarity_adjusted'] == -1\nprint('ok', m['area'])\n"
+      "example": "from kpa_peak_area import measure_window\nx = [0, 1, 2, 3, 4]; y = [1, 3, 5, 3, 1]; ids = ['r0', 'r1', 'r2', 'r3', 'r4']\nm = measure_window(x, y, ids, baseline={'kind': 'anchors', 'row_ids': ['r0', 'r4']}, polarity='positive', mode='peak')\nassert m['peak']['position'] == 2 and m['peak']['signed_height'] == 4 and m['peak']['fwhm'] == 2\nassert m['area']['polarity_adjusted'] == 8\nnet = measure_window(x, [0, 2, 0, -3, 0], ids, baseline={'kind': 'zero'}, polarity='positive', mode='area')\nassert net['area']['polarity_adjusted'] == -1\nprint('ok', m['area'])\n"
     },
     {
       "id": "KPA-NUMERIC-01",
+      "file": "toolbox/kpa_numeric.py",
       "status": "usable",
       "need": "Small electrochemistry/materials number utilities: strict number parsing with explicit decimal separator, trapezoidal integration with coverage, energy from I·V·t, film conductivity from resistance and geometry, Arrhenius fit, Dunn k1/k2 point, RC impedance, propagated sum uncertainty.",
       "module": "components/electrochemistry/core.py",
-      "entry_points": ["parse_number(value, *, decimal)", "read_table(text, *, delimiter, header_rows=1)", "integrate(x, y, *, allow_partial=False)", "integrate_power(time_s, current_A, voltage_V)", "conductivity(resistance_ohm, *, geometry, thickness_um, area_cm2=None, gap_cm=None, width_cm=None)", "arrhenius(temperature_K, conductivity_S_cm)", "dunn_point(scan_rate_V_s, current_A)", "rc_impedance(frequency_Hz, rs_ohm, r_ohm, c_F)", "propagate_sum(covariance)", "hydrogen_energy(cell_voltage_V, faradaic_efficiency_fraction)"],
+      "entry_points": [
+        "parse_number(value, *, decimal)",
+        "read_table(text, *, delimiter, header_rows=1)",
+        "integrate(x, y, *, allow_partial=False)",
+        "integrate_power(time_s, current_A, voltage_V)",
+        "conductivity(resistance_ohm, *, geometry, thickness_um, area_cm2=None, gap_cm=None, width_cm=None)",
+        "arrhenius(temperature_K, conductivity_S_cm)",
+        "dunn_point(scan_rate_V_s, current_A)",
+        "rc_impedance(frequency_Hz, rs_ohm, r_ohm, c_F)",
+        "propagate_sum(covariance)",
+        "hydrogen_energy(cell_voltage_V, faradaic_efficiency_fraction)"
+      ],
       "returns": "Plain floats / dicts / numpy arrays; units are in argument names.",
-      "third_party": ["numpy"],
+      "third_party": [
+        "numpy"
+      ],
       "limits": "Primitives, not full method workflows: no EIS fitting, no CV branch detection, no automatic unit conversion. Raises ValidationError (a ValueError) on bad input instead of guessing.",
       "validation": "Known-answer tests in tests/test_electrochemistry_core.py; numeric guard fixes pending review (PR #17); no independent scientific review.",
-      "example": "from kpa_lib.core import parse_number, integrate, conductivity\nassert parse_number('1,5', decimal=',') == 1.5\nassert integrate([0, 1, 2], [0, 1, 0]).value == 1.0\ns = conductivity(100.0, geometry='through', thickness_um=100.0, area_cm2=1.0)\nassert abs(s - 1e-4) < 1e-18\nprint('ok', s)\n"
+      "example": "from kpa_numeric import parse_number, integrate, conductivity\nassert parse_number('1,5', decimal=',') == 1.5\nassert integrate([0, 1, 2], [0, 1, 0]).value == 1.0\ns = conductivity(100.0, geometry='through', thickness_um=100.0, area_cm2=1.0)\nassert abs(s - 1e-4) < 1e-18\nprint('ok', s)\n"
     }
   ]
 }

@@ -1,39 +1,40 @@
-# Tools you can take — start here
+# Tools you can copy — start here
 
-**Purpose of this repository:** a toolbox. When you build another app, take a tool from here and drop it into
-your code base instead of developing and testing it again. `TOOLS.json` is the machine-readable index;
-this page is the short version.
+**Purpose of this repository:** a toolbox of tested code. When an agent builds a new app, it copies the
+tool it needs from here into the new repository and uses it directly, without developing and testing it
+again. Nothing here needs to run inside this Library repository for you to use it.
 
-## Take a tool (one command)
+## How to take a tool
 
-```bash
-python tools/vendor.py --list                                # what is available
-python tools/vendor.py --show ANA-OLS-01                     # API, limits, example
-python tools/vendor.py ANA-OLS-01 WB-IMPORT-01 --into <your-repo>/src   # -> <your-repo>/src/kpa_lib/
-```
+1. Find the tool you need in the table below (or in [`TOOLS.json`](TOOLS.json), the machine-readable index).
+2. **Copy that one file** from `toolbox/` into your repository, e.g. `src/kpa_ols.py`.
+   Raw download: `https://raw.githubusercontent.com/khoabui0311-dev/Library/main/toolbox/kpa_ols.py`
+3. Install the packages listed under *Requires* in the file's header (usually `numpy`, sometimes `scipy`).
+4. Import and call it, e.g. `from kpa_ols import fit_xy`. The header has the API, an example, limits and sources.
 
-- Copies the tool plus the Library modules it needs into one package (`kpa_lib` by default, change with `--package`),
-  with imports rewritten so it works without any path setup.
-- `kpa_lib/VENDORED.json` records the Library commit, each file's git blob, third-party requirements
-  and each tool's limits; `kpa_lib/provenance/` holds the source/licence records. Commit both with your app.
-- Install the listed third-party packages in your app (versions CI uses: `requirements-test.txt`).
-- To update: re-run with `--upgrade`. Do not edit vendored files in place; fix upstream here and re-vendor.
+Each file is self-contained (it does not import anything else from this Library) and is copied as is:
+do not edit the copy; if something must change, fix it here and copy the regenerated file again.
+Keep the header: it records the source blobs the copy came from.
 
 ## Available tools
 
-| ID | Status | Use it for | Entry point | Needs |
+| ID | Status | File | Use it for | Requires |
 |---|---|---|---|---|
-| WB-IMPORT-01 | usable | Numeric CSV/XLSX columns with explicit decimal and units, stable row IDs, source hash | `table_import.csv_snapshot`, `xlsx_snapshot` | numpy, openpyxl (XLSX) |
-| ANA-OLS-01 | usable | Straight-line least squares: slope, intercept, SEs, R², residuals, warnings | `ols.fit_xy(x, y)` | numpy, scipy |
-| ANA-PEAK-AREA-01 | usable | Baseline-corrected peak position/height/FWHM and signed area on one window | `peak_measure.measure_window(...)` | numpy |
-| KPA-NUMERIC-01 | usable | Number parsing, integration, conductivity, Arrhenius, Dunn, RC impedance, energy | `core.*` | numpy |
+| WB-IMPORT-01 | usable | [`toolbox/kpa_table_import.py`](toolbox/kpa_table_import.py) | Numeric CSV/XLSX columns with explicit decimal separator and units, stable row IDs, source hash | numpy; openpyxl for XLSX |
+| ANA-OLS-01 | usable | [`toolbox/kpa_ols.py`](toolbox/kpa_ols.py) | Straight-line least squares: slope, intercept, SEs, R², residuals, warnings | numpy, scipy |
+| ANA-PEAK-AREA-01 | usable | [`toolbox/kpa_peak_area.py`](toolbox/kpa_peak_area.py) | Baseline-corrected peak position/height/FWHM and signed area on one measured window | numpy |
+| KPA-NUMERIC-01 | usable | [`toolbox/kpa_numeric.py`](toolbox/kpa_numeric.py) | Strict number parsing, integration, conductivity, Arrhenius, Dunn, RC impedance, energy | numpy |
 
-**usable** = vendoring works, the example in `TOOLS.json` runs in CI in a clean directory, and the tool's tests pass.
-It does **not** mean independently validated for every scientific use: read `limits` and `validation` for each tool.
+**usable** = in CI, the file is copied alone into an empty folder and its example runs; it matches the current
+component code; the component's tests pass. It does **not** mean independently validated for every scientific
+use: read *Limits* and *Validation* in each file.
 
-## Adding or promoting a tool
+## For Library maintainers: adding a tool
 
-1. Pure function(s) on plain Python/NumPy data in their own module; no UI, graph or workbook binding needed to call them.
-2. Imports of other Library modules only by bare module name (the vendor tool rewrites them); module names unique.
-3. A `TOOLS.json` entry with a runnable `example` that asserts known answers and prints `ok ...`; a row in the table above.
-4. Tests pass in CI (`tools/run_tests.sh`). Then status `usable`. One PR per tool; the owner merges.
+1. Write the tool as pure function(s) on plain Python/NumPy data in `components/` (no UI, graph or workbook
+   binding needed to call it). Other Library modules are imported with `from <module> import <names>` at top level.
+2. Add a `TOOLS.json` entry (`file` under `toolbox/`, runnable `example` that asserts known answers and prints `ok ...`)
+   and a row in the table above.
+3. Run `python tools/build_toolbox.py` to generate the single file, then `tools/run_tests.sh`.
+   CI fails if `toolbox/` is out of date or a copied file does not run on its own.
+4. One PR per tool; the owner merges.
