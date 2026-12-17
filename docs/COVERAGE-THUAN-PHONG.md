@@ -1,0 +1,158 @@
+# Coverage: Library vs. Thuan PHAM V3 apps and SciPlotStudio (Lê Hoài Phong)
+
+Date: 2026-12-17. Base: `work/lib-toolbox-2` (PR #25), 9 toolbox tools.
+
+This page compares what the two upstream sources contain with what an agent
+can take from the Library today. Levels used below:
+
+| Level | Meaning for an agent building another repo |
+|---|---|
+| **TOOL** | A single file in `toolbox/` that can be copied as is (see `TOOLS.json`). |
+| **TOOL-partial** | A tool covers the core computation but not every feature of the source group. |
+| **COMPONENT** | Tested code under `components/`, but no single-file tool yet: copying needs the dependency closure. |
+| **REF** | Only the verbatim upstream code (`sources/…/modules/*.mjs` for Thuan) plus reference tests. Usable, but not reviewed, not KPA-owned, not a tool. |
+| **NONE** | Nothing in the Library apart from the archived original. |
+
+## Permission note
+
+- **Thuan PHAM** (`sources/thuan-electrochemistry/`): on 2026-12-17 the owner
+  recorded that Thuan PHAM has confirmed reuse of his code. No public license
+  file exists. Tools derived from his code should say "used with the author's
+  permission, confirmed to the repository owner" and must not claim an open
+  license. The written confirmation itself is held by the owner, not in this
+  public repository.
+- **SciPlotStudio** (`sources/phong-sciplot/`, Lê Hoài Phong): MIT. Copied code
+  must carry the MIT notice (as `toolbox/kpa_plot_geometry.mjs` already does).
+
+## Summary
+
+| Source | Groups | TOOL / TOOL-partial | COMPONENT only | REF only | NONE |
+|---|---:|---:|---:|---:|---:|
+| Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 13 (most partial) | 0 | 13 | 0 |
+| Thuan UI layer (not catalogued) | ~35 functions | 0 | 0 | 0 | ~35 |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 16 | 8 | 0 | 13 |
+| SciPlotStudio features outside the catalogue | 13 | 0 | 0 | 0 | 13 |
+
+The Library covers the **generic** layer well (text/table import, OLS, peak
+area, numeric helpers, publication figure, journal preflight, overlay plot,
+plot geometry, curve picking). The **domain electrochemistry** layer
+(EIS circuit fitting, CV segmentation and Dunn analysis, Tafel/Cdl/RHE, GCD
+cycles, RFB, piezo signal processing, simulation) exists only as Thuan's
+verbatim reference modules or not at all.
+
+Spot check done for this page: `KPA-NUMERIC-01` and Thuan's modules give the
+same values for `conductivity` ↔ `Memb.sigma` (through-plane 1.0e-4 S/cm,
+in-plane 1.0 S/cm on the same inputs) and `hydrogen_energy` ↔ `EC.kWhPerKg`
+(53.1807 kWh/kg).
+
+## Thuan PHAM — catalogued groups
+
+Files: `sources/thuan-electrochemistry/original/electrochemical-analysis V3.html`
+(EA) and `piezoionic-analysis-simulation V3.html` (PZ). All groups are
+EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
+
+| Group | Source functions | Library today | Level | Gap / priority |
+|---|---|---|---|---|
+| IMP-03 | Instr.parseRows, decodeText, unitFactor | `kpa_table_import.py`, `kpa_numeric.py` | TOOL-partial | Instrument-specific headers/unit factors not ported. P2 |
+| IMP-04 | Mpr.parse (BioLogic .mpr binary) | REF | REF | No KPA reader. **P1** (common lab format) |
+| IMP-05 | XLSXIO, Dunn.parseText | `kpa_table_import.py` | TOOL-partial | XLSX writer not a tool. P2 |
+| IMP-06 | Instr.startOf, hms | REF | REF | Small. P3 |
+| EIS-01 | Memb.orient, hfIntercept, findArc, inductance | REF | REF | HF intercept / arc finder. **P1** |
+| EIS-02 | zElem, zCircuit, parseCircuit | `kpa_numeric.rc_impedance` only | TOOL-partial | Circuit-string model (R, C, CPE, W, L) missing. **P1** |
+| EIS-03 | fitCircuit, fitCustom, lm | REF | TOOL-partial (name only) | Levenberg–Marquardt circuit fit missing. **P1** |
+| COND-01 | Memb.sigma, geoRel | `kpa_numeric.conductivity` | TOOL | Verified equal. — |
+| COND-02 | Memb.steps, plateaus, windowStats | REF | REF | Plateau detection. P2 |
+| COND-03 | Memb.arrhenius, vtf, linfit | `kpa_numeric.arrhenius` + `kpa_ols.py` | TOOL-partial | VTF fit missing. P2 |
+| CV-01 | Dunn.segments, findCycles, pickCycles | GI-RANGE-01 (manual range only) | REF | Automatic cycle/branch segmentation. **P1** |
+| CV-02 | Dunn.interpBranch, buildGrid | REF | REF | Needed by CV-03 on real data. **P1** |
+| CV-03 | Dunn.fitPoint, fitAll, bValue, contributions | `kpa_numeric.dunn_point`, `kpa_ols.py` | TOOL-partial | Single point only; no full-sweep Dunn/b-value. **P1** |
+| CV-04 | Dunn.charges, trapz | `kpa_numeric.integrate`, `kpa_peak_area.py` | TOOL-partial | Capacitive/diffusive charge split. P2 |
+| CV-05 | Kin.findPeak, peakAt | `kpa_peak_area.py` | TOOL-partial | — P3 |
+| CV-06 | Kin.analyze, psiOf, k0Irrev (Nicholson etc.) | REF | REF | Kinetics models. P2 |
+| GCD-01 | GCD.build, refineByCurrent | REF | REF | Charge/discharge segmentation. **P1** |
+| GCD-02 | GCD.cycleMetrics | `kpa_numeric.integrate_power` | TOOL-partial | Capacity, CE, energy per cycle. **P1** (with GCD-01) |
+| CAT-02 | EC.tafel, atCurrent, atOverpotential, cdl | REF | REF | Tafel slope, η@j, Cdl. **P1** |
+| CAT-03 | EC.kWhPerKg, ErevT, cell | `kpa_numeric.hydrogen_energy` | TOOL-partial | ErevT / feed / drift. P3 |
+| RFB-01 | RFB.polarization, nernst, selfDischarge | REF | REF | P2 |
+| SIG-01 | Piezo.lockin, fft, mainFreq | REF | REF | Lock-in / FFT. P2 |
+| SIG-02 | Piezo.alignShift, noiseOf | REF | REF | P3 |
+| SIG-03 | Piezo.fitResponse, PzGlobal.filt | `kpa_peak_area.py` (partial) | TOOL-partial | Filters / response fit. P2 |
+| SIM-01 | PzSim, PzFit, Piezo.simCV | REF | REF | Simulation is research-specific. P3 |
+| PLOT-TH-01 | Charts | `kpa_overlay_plot.py` | TOOL | — |
+
+## Thuan PHAM — UI-layer computations not in the catalogue
+
+These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
+~6654–8992 and ~9342–10712). They were never extracted, so the Library has
+**nothing** for them. Several are simple, high-value formulas.
+
+| Area | Functions (file) | Priority |
+|---|---|---|
+| Reference electrode / iR correction | applyPotential, rheEquation (EA) | **P1** (same need as SciPlotStudio SP35) |
+| Performance summaries | computePerf, knCompute, ecCompute, stbCompute, durCompute (EA) | P2 |
+| Transients | trFit, trCompute (EA) | P2 |
+| GCD / RFB / polarization / OCV | gcdCompute, rfbCompute, polCompute, ocvCompute, pseudoOCV, sdCompute (EA) | P2 (after GCD-01/02) |
+| Cdl, Faradaic efficiency, cell, mass balance | cdlCompute, renderFE, cellCompute, mbCompute (EA) | P2 |
+| EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | P1 with EIS-02/03 |
+| Programs and plateaus | progSetpoints, renderPlateaus (EA); stepProgram (PZ) | P3 |
+| Workbook export | buildWorkbook, exportXlsx (EA) | P2 |
+| Piezo analysis | sensitivity, medTaus, pooled, lsvFit, cvRu, cvArea, cvRes, kinSummary, kinChecks, ifcAll, transportOf, estimateShift, spectrum (PZ) | P2–P3 |
+| Simulation UI | compareMeasured, startMechFit, startVoltFit (PZ) | P3 |
+
+## SciPlotStudio — catalogued groups
+
+| Group | Topic | Library today | Level |
+|---|---|---|---|
+| SP01, SP02 | number/decimal detection, text split/decode | `kpa_numeric.py`, `kpa_table_import.py` | TOOL |
+| SP03 | orientation detection, paste reading | — | NONE (P2) |
+| SP04, SP05 | XY auto-pairing, sheet editing | WB components; `kpa_table_import.py` | TOOL-partial |
+| SP06 | column designations, add/delete | WB-SNAPSHOT-01, WB-GRAPH-01 | COMPONENT |
+| SP07, SP08 | explorer/tabs, new book/graph | — | NONE (app shell, P3) |
+| SP09–SP12, SP21 | hit-testing, px↔data, drag, legend/text | GI components; `kpa_plot_geometry.mjs`, `kpa_curve_picking.mjs` | TOOL-partial |
+| SP13–SP17 | rubber-band zoom, viewport, dialogs | GI-VIEWPORT-01, GI-DOM-01 … | COMPONENT (P2: make a zoom/viewport tool) |
+| SP18 | plot details | `kpa_overlay_plot.py` | TOOL-partial |
+| SP19 | style copy/templates | GI/app components | COMPONENT |
+| SP20 | undo/redo/autosave | GI-TRANSACTION-01 | COMPONENT (P2: undo/redo tool) |
+| SP23 | `_fit_series` (fits on series) | — | NONE (HOLD) |
+| SP24 | results to workbook | ANA components | TOOL-partial |
+| SP25, SP26 | unstack, formula columns | — | NONE (P2) |
+| SP27 | area fill, XY plot | `kpa_overlay_plot.py`, `kpa_peak_area.py` | TOOL |
+| SP28 | spectra (offset/stacked) | `kpa_overlay_plot.py` | TOOL-partial |
+| SP29, SP30 | multi-panel figure, export | `kpa_pub_figure.py`, `kpa_journal_preflight.py` | TOOL |
+| SP31, SP32 | browser download/copy image, code export | — | NONE (P3) |
+| SP33 | line/bar/histogram/box statistics | — | NONE (**P1**: common figure types) |
+| SP34 | PCA with confidence ellipse, heatmap | — | NONE (P2) |
+| SP35 | lsv (η@10 mA cm⁻²), tafel, cv, cdl, nyquist, RHE conversion | `kpa_ols.py` for slopes only | TOOL-partial (**P1**) |
+| SP36 | BET surface area, Tauc band gap | — | NONE (**P1**) |
+| SP37, SP38 | service worker, docs build hash | — | NONE (not needed) |
+
+## SciPlotStudio — features outside the catalogue
+
+All in `sources/phong-sciplot/original/sciplot/sciplot.py` unless noted; none
+are in the Library.
+
+| Feature | Priority |
+|---|---|
+| `scatter` with linear / poly2 / LOWESS fit | P1 |
+| `set_theme` (boxed, boxed-in, classic, bw, minimal) | P2 (fold into `kpa_pub_figure.py`) |
+| `load_table` long / wide / pairs formats | P1 (extend `kpa_table_import.py`) |
+| `volcano` plot | P3 |
+| `xrd` with phase reference sticks | P2 |
+| `results()` summary table | P3 |
+| `_smooth`, `_kde`, `_gradient_bars`, `_cross`, `_xps_role`, `_plot_bars`, `_plot_sciplot` helpers | P3 |
+
+## Recommended next tools (in order)
+
+1. **`kpa_echem_basic.py`** — RHE/iR conversion (SP35 + Thuan rheEquation/applyPotential),
+   Tafel slope and η@j (CAT-02, SP35), Cdl from scan-rate series (CAT-02, SP35),
+   LSV overpotential at 10 mA cm⁻².
+2. **`kpa_eis.py`** — circuit-string model, LM fit, HF intercept and arc (EIS-01/02/03), Nyquist/Bode data.
+3. **`kpa_cv.py`** — cycle/branch segmentation, interpolation grid, full-sweep Dunn and b-value, charge split (CV-01…04).
+4. **`kpa_gcd.py`** — charge/discharge segmentation and per-cycle capacity, CE, energy (GCD-01/02).
+5. **`kpa_stats_plots.py`** — line/bar/histogram/box with summaries, scatter fits (SP33 + scatter).
+6. **`kpa_materials.py`** — BET area and Tauc band gap (SP36).
+7. **`kpa_mpr_reader.py`** — BioLogic .mpr reader (IMP-04).
+8. Arrhenius + VTF fit, plateau detection (COND-02/03).
+
+Each one must ship with tests against Thuan's/Phong's reference values on
+synthetic data, as `tests/test_toolbox.py` already does for the existing tools.
