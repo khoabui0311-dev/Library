@@ -4,6 +4,8 @@ A public, versioned collection of source references, extracted utilities, techni
 
 ## Start here
 
+**Building another app? Take tools from [TOOLS.md](TOOLS.md):** `python tools/vendor.py --list`, then `python tools/vendor.py <ID> --into <your-repo>/src`.
+
 **Current Figure Studio P0:** [Direct Matplotlib figure editing — renderer, hitboxes, drag and object editors](research/FIGURE-STUDIO-P0.md). This takes priority over further journal profile work; browser integration not yet demonstrated.
 
 - [Component catalog](CATALOG.md) and [machine-readable manifest](MANIFEST.json)
