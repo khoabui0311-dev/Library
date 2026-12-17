@@ -30,10 +30,10 @@ can take from the Library today. Levels used below:
 |---|---:|---:|---:|---:|---:|
 | Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
 | Thuan UI layer (not catalogued) | 12 areas | 7 areas | 0 | 0 | 5 areas (P2/P3) |
-| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 19 (6 full, 13 partial) | 8 | 0 | 10 |
-| SciPlotStudio features outside the catalogue | 13 | 5 (wave 8, some partial) | 0 | 0 | 8 |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 19 (9 full, 10 partial) | 8 | 0 | 10 |
+| SciPlotStudio features outside the catalogue | 13 | 10 (waves 8 and 10) | 0 | 0 | 3 (Studio renderer helpers) |
 
-Counts updated after wave 9; the paragraph below describes the state before wave 1, kept for the record (see
+Counts updated after wave 10; the paragraph below describes the state before wave 1, kept for the record (see
 **Progress** for what each wave added).
 
 The Library covers the **generic** layer well (text/table import, OLS, peak
@@ -125,9 +125,9 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | SP28 | spectra (offset/stacked) | `kpa_overlay_plot.py` | TOOL-partial |
 | SP29, SP30 | multi-panel figure, export | `kpa_pub_figure.py`, `kpa_journal_preflight.py` | TOOL |
 | SP31, SP32 | browser download/copy image, code export | — | NONE (P3) |
-| SP33 | line/bar/histogram/box statistics | `kpa_sciplot.py` (summary, KDE, bar and histogram plots; box/violin not ported) | TOOL-partial |
-| SP34 | PCA with confidence ellipse, heatmap | `kpa_sciplot.py` (PCA, ellipses, PCA plot, heatmap scaling and clustering; heatmap drawing not ported) | TOOL-partial |
-| SP35 | lsv (η@10 mA cm⁻²), tafel, cv, cdl, nyquist, RHE conversion | `kpa_echem_basic.mjs` (JS) for RHE, iR, η@j, Tafel, Cdl; plots and Python version not yet | TOOL-partial |
+| SP33 | line/bar/histogram/box statistics | `kpa_sciplot_plots.py` (wave 10, all plots); `kpa_sciplot.py` (numpy-only computations) | TOOL |
+| SP34 | PCA with confidence ellipse, heatmap | `kpa_sciplot_plots.py` (wave 10: PCA plot, clustered heatmap); `kpa_sciplot.py` (computations) | TOOL |
+| SP35 | lsv (η@10 mA cm⁻²), tafel, cv, cdl, nyquist, RHE conversion | `kpa_sciplot_plots.py` (wave 10, Python plots and numbers); `kpa_echem_basic.mjs` (JS) | TOOL |
 | SP36 | BET surface area, Tauc band gap | `kpa_sciplot.py` (bet, tauc, plot_tauc) | TOOL |
 | SP37, SP38 | service worker, docs build hash | — | NONE (not needed) |
 
@@ -141,10 +141,10 @@ are in the Library.
 | `scatter` with linear / poly2 / LOWESS fit | Done (wave 8): `fit_line`, `plot_scatter_fit` |
 | `set_theme` (boxed, boxed-in, classic, bw, minimal) | Done (wave 8): `theme_rc`, `set_theme` (same rcParams as the original) |
 | `load_table` long / wide / pairs formats | Done (wave 8): `load_table`, `series`, `pairs_to_long` |
-| `volcano` plot | Classes and counts done (wave 8: `volcano_classes`); plot not ported |
-| `xrd` with phase reference sticks | Stacking done (wave 8: `stack_spectra`, `plot_spectra`); reference sticks, hkl and phase markers not ported |
-| `results()` summary table | P3 |
-| `_smooth`, `_kde`, `_gradient_bars`, `_cross`, `_xps_role`, `_plot_bars`, `_plot_sciplot` helpers | P3 |
+| `volcano` plot | Done (wave 10: `kpa_sciplot_plots.py`) |
+| `xrd` with phase reference sticks | Done (wave 10: `kpa_sciplot_plots.py`; reference sticks drawn, not separately tested) |
+| `results()` summary table | Done (wave 10) |
+| `_smooth`, `_kde`, `_gradient_bars`, `_cross` (wave 10, inside `kpa_sciplot_plots.py`); `_xps_role`, `_plot_bars`, `_plot_sciplot` (Studio renderer `docs/studio.py`) | TOOL-partial (Studio renderer: next wave) |
 
 ## Progress
 
@@ -175,6 +175,10 @@ are in the Library.
   voltage fit). The PNP benchmark of the app's guide is reproduced (0.985 / 0.839 mV against 0.986 / 0.835 mV, and the
   analytic hold value within 0.1 % on a refined mesh) and the 1D mechanics follows Terzaghi within 1.2 %. Not
   compared with a real recording; the split of the voltage by mechanism is not ported.
+- **Wave 10 (done):** `toolbox/kpa_sciplot_plots.py` (SCIPLOT-PLOTS-01, MIT) is SciPlotStudio's `sciplot.py`
+  unchanged, with pandas as a dependency (approved for the SciPlot tools: the owner's desktop app will be Python).
+  The numbers behind every plot are checked against references computed without the module. `kpa_sciplot.py`
+  stays as the numpy-only core.
 
 ## Recommended next tools (in order)
 

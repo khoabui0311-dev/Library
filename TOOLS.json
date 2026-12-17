@@ -428,6 +428,42 @@
       "validation": "tests/pzsim.test.mjs (Node, 58 checks, about 7 s): verbatim PzSim and PzFit blocks identical to the extracted modules and UI blocks (DEF, CASES, MAT, engineParams, problems, FP) identical to the lines of the app; unit conversions; Debye length and L/lamD = 10.3 of the guide; the guide's benchmark: 256 cells give 0.985 mV at the end of the ramp (guide 0.986) and 0.839 mV at the end of the hold (guide 0.835), and the value extrapolated from 128 and 256 cells is within 0.1 % of dOmega dp/2F (1 - 2 lamD/L); 1D mechanics within 1.2 % of Terzaghi's series (one or both ends drained) and the drained settlement L/HA; mechanicsFit recovering E (2 %) and kappa (4 %) from a Terzaghi displacement under a ramp-hold-unload load and to 0.3 % / 1 % from the tool's own response; voltageFit recovering D+ and Omega+ within 2 % from a noisy bench recording; the neutral, charged and eutectogel cases run.",
       "license": "Ported from Thuan PHAM, piezoionic-analysis-simulation V3 (modules PzSim and PzFit; simulation UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.",
       "example": "import {caseParams, simulate, scalesOf} from './kpa_pzsim.mjs';\n// the benchmark of the app's guide: 100 nm of 1 mM electrolyte between blocking walls, 10 MPa pressure gradient,\n// barodiffusion with Omega+ = 30 and Omega- = 10 cm3/mol; at the end of the hold V -> dOmega dp / 2F (1 - 2 lamD / L)\nconst p = caseParams('bench', {nz: 128});\nconst r = simulate(p), s = scalesOf(p);\nconst at = t => r.V[r.t.findIndex(x => x >= t * (1 - 1e-9))];\nconst ana = 20e-6 * 1e7 / (2 * 96485.33212) * (1 - 2 / s.ratio);\nif (!r.ok || Math.abs(at(1.2e-4) / ana - 1) > 0.02) throw Error('bench');\n// a gel pressed on its centre (2D axisymmetric, thin double layers): runs in about a second\nconst g = simulate(caseParams('charged'));\nif (!g.ok) throw Error(g.failed);\nconsole.log('ok bench', (at(2e-5) * 1e3).toFixed(3), 'mV end of ramp,', (at(1.2e-4) * 1e3).toFixed(3), 'mV end of hold (analytic', (ana * 1e3).toFixed(3) + ');', 'charged gel peak', (Math.max(...g.V) * 1e3).toFixed(2), 'mV');\n"
+    },
+    {
+      "id": "SCIPLOT-PLOTS-01",
+      "file": "toolbox/kpa_sciplot_plots.py",
+      "status": "usable",
+      "language": "python",
+      "need": "Publication figures from pandas tables with SciPlotStudio's plotting library, unchanged: scatter (colour/shape/size groups, facets, linear/poly2/LOWESS fit with 95 % band, point labels), line (mean +/- SD/SE/CI95 of replicates), PCA with confidence ellipses and loadings, volcano, bar (count/mean/identity, dodge/stack, gradient, value labels), histogram with KDE, box/violin with Welch t or Mann-Whitney stars, clustered heatmap (pheatmap-like: z-score, dendrograms, annotations, cutree), stacked spectra (XRD with hkl and reference sticks, Raman, FTIR, XPS, UV-Vis, PL), LSV (eta at j, reference electrode and iR), Tafel, CV, Cdl, Nyquist, BET (S_BET, inset PSD), Tauc gap, multi-panel figures from a dict/JSON, five themes and journal palettes, PNG/PDF/SVG/TIFF export, and a command line.",
+      "module": "components/plotting/sciplot_plots.py",
+      "entry_points": [
+        "set_theme(theme='boxed'|'boxed-in'|'classic'|'bw'|'minimal', font='sans'|'serif'|..., fontsize=11); PALETTES, THEMES",
+        "scatter(df, x, y, color, shape, size, label, facet, fit=None|'linear'|'poly2'|'lowess', ...) -> (fig, ax); line(df, x, y, color, agg='mean', error='sd'|'se'|'ci95')",
+        "pca(df, columns, group, scale=True, ellipse=True, level=0.95, loadings, return_result) -> (fig, ax[, {scores, pve, loadings}]); volcano(df, fc, p, label, fc_thr, p_thr, top)",
+        "bar(df, x, y, hue, stat='mean'|'count'|'identity', error, position='dodge'|'stack', points, value_labels, gradient); histogram(df, x, hue, bins, binwidth, density, kde, multiple)",
+        "box(df, x, y, hue, kind='box'|'violin', points, show_mean, notch, stats_test=None|'t'|'mw'); heatmap(df, index, scale='row', cluster_rows, cluster_cols, distance, method, annotation_col, cutree_rows, ...)",
+        "spectra(df, x, y, sample, pairs, kind='xrd'|'raman'|'ftir'|'xps'|'uvvis'|'pl', normalize, offset, smooth, refs, hkl, phases); xrd(df, ...)",
+        "lsv / tafel / cv (df, E, j, sample, ref='RHE'|'Ag/AgCl'|'SCE'|'Hg/HgO'|..., pH, R (ohm), area (cm2), current_unit, ...); cdl(df, x, y | ja, jc); nyquist(df, zre, zim); bet(df, p, v, branch, bet_range, psd_x, psd_y); tauc(df, wl, A, transition, fit_range)",
+        "results(ax) -> DataFrame/Series of the numbers computed by the last plot (eta_mV, slope_mV_dec, Cdl mF cm-2, S_BET_m2_g, Eg_eV)",
+        "panel(spec dict | JSON path, base_dir) -> (fig, axes dict); load_table(path) -> DataFrame; save(fig, path, dpi, transparent); pairs_to_long(df); main(argv) (command line)"
+      ],
+      "returns": "(fig, ax) Matplotlib objects (panel: (fig, dict of axes); scatter with facet: (fig, axes array)); computed numbers through results(ax).",
+      "third_party": [
+        "numpy",
+        "pandas",
+        "matplotlib",
+        "scipy",
+        "openpyxl (optional, Excel)",
+        "statsmodels (optional, LOWESS)",
+        "adjustText (optional, label placement)"
+      ],
+      "limits": "Unchanged upstream code. Importing it calls set_theme() and so changes matplotlib.rcParams for the whole process (wrap the import in matplotlib.rc_context() to avoid that). numbers follow sciplot.py, including its conventions: E0 = 1.23 V for OER, E(RHE) = E + E_ref + 0.0591 pH (25 degC), BET with sigma(N2) = 0.162 nm2, Tauc automatic window around the steepest slope. Text cells are silently dropped from means (pd.to_numeric coerce); a missing heatmap cell is drawn as the row mean (z = 0), not as a gap; current units other than A, mA, uA, nA (e.g. pA) are read as mA without warning; LOWESS falls back to poly2 without statsmodels. Plots are checked through the numbers behind them, not pixel by pixel. pandas 2 and 3 work (tests run on 3.1).",
+      "validation": "tests/test_sciplot_plots.py (23 tests): the component is byte-identical to sources/phong-sciplot/original/sciplot/sciplot.py (blob in SOURCE.json); numbers read back from the drawn artists against references computed without the module: bar means and SD/SE/CI95 bars, counts, stacking; box quartiles and medians (numpy percentiles) and Welch t stars (t and Welch-Satterthwaite dof by hand); histogram counts; PCA variance fractions against eigenvalues of the correlation matrix; volcano counts; heatmap cell values (row z-scores) and cluster order; line means and SE; scatter fit and R2 against polyfit/Pearson; LSV eta10 = 300 mV on an analytic curve, also measured vs Hg/HgO at pH 14 and with 2 ohm iR; Tafel 65 mV/dec; Cdl 1.2 mF cm-2; BET area and C of an exact BET isotherm; Tauc gap of exact direct and indirect absorption edges (fixed window exact, automatic window within 0.01 eV); spectra, Nyquist sign, CV, panel and PNG/PDF/SVG/TIFF export run.",
+      "license": "MIT, SciPlotStudio by Le Hoai Phong (sciplot/sciplot.py, commit cde89d0); the license text is reproduced in the toolbox file.",
+      "license_files": [
+        "sources/phong-sciplot/original/sciplot/LICENSE"
+      ],
+      "example": "import numpy as np, pandas as pd\nimport matplotlib; matplotlib.use(\"Agg\")\nimport kpa_sciplot_plots as sp\nrng = np.random.default_rng(1)\ndf = pd.DataFrame({\"group\": np.repeat([\"ctrl\", \"drug\"], 12), \"sex\": np.tile([\"m\", \"f\"], 12),\n                   \"y\": np.r_[rng.normal(10, 1, 12), rng.normal(13, 1, 12)]})\nsp.set_theme(\"boxed\", font=\"sans\", fontsize=11)\nfig, ax = sp.box(df, \"group\", \"y\", hue=\"sex\", stats_test=\"t\")\nsp.save(fig, \"box.png\", dpi=150)\nlj = np.linspace(-1, 2, 100)                                  # Tafel: 65 mV/dec\nfig, ax = sp.tafel(pd.DataFrame({\"E\": 1.23 + 0.25 + 0.065 * lj, \"j\": 10 ** lj}), \"E\", \"j\")\ns = sp.results(ax).iloc[0][\"slope_mV_dec\"]\nif abs(s - 65) > 1e-6: raise SystemExit(\"tafel\")\nprint(\"ok box.png written; Tafel slope\", round(s, 3), \"mV/dec\")\n"
     }
   ]
 }
