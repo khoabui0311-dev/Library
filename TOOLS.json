@@ -230,6 +230,29 @@
       "validation": "tests/echem-basic.test.mjs (Node, 73 checks): VERBATIM block identical to Thuan's EC module; reference electrodes and reaction table equal the tables in the original V3 HTML; electrode values equal SciPlotStudio REF_ELECTRODES; Tafel slope 30 mV/dec, j0, eta@10, Cdl 2 mF cm-2 and cell Tafel slope recovered from synthetic data; results equal Thuan's EC functions.",
       "license": "Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and UI tables). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking. Reference electrode values also match SciPlotStudio (Le Hoai Phong, MIT); no SciPlotStudio code is copied.",
       "example": "import {reaction, rheOffset, iRCorrect, polarization, cdl, ecsa} from './kpa_echem_basic.mjs';\nconst Eref = [], I = [];  // synthetic HER LSV vs Ag/AgCl (sat.), pH 14, Ru 5 ohm, 0.196 cm2, b = 30 mV/dec\nfor (let k = 0; k <= 200; k++) { const e = -0.45 * k / 200, ImA = -0.196 * 10 ** (-e / 0.03); I.push(ImA / 1000); Eref.push(e - rheOffset('agcl_sat', 14) + I[k] * 5); }\nconst E = iRCorrect(Eref.map(e => e + rheOffset('agcl_sat', 14)), I, 5), j = I.map(i => i * 1000 / 0.196);\nconst her = reaction('HER'), r = polarization(E, j, {dir: her.dir, Eeq: her.Eeq, targets: [10]});\nif (Math.abs(r.tafel.b - 0.03) > 1e-3 || Math.abs(r.at[0].eta - 0.03) > 1e-3) throw Error('tafel');\nconst sets = [0.01, 0.02, 0.05].map(v => ({v, E: [0.1, 0.15, 0.2, 0.15, 0.1], j: [2 * v, 2 * v, 2 * v, -2 * v, -2 * v]}));\nconst c = cdl(sets, 0.15);\nif (Math.abs(c.C - 2) > 1e-9 || Math.abs(ecsa(c.C, {area: 0.196}).RF - 50) > 1e-6) throw Error('cdl');\nconsole.log('ok', r.tafel.b.toFixed(4), c.C);\n"
+    },
+    {
+      "id": "EIS-01",
+      "file": "toolbox/kpa_eis.mjs",
+      "status": "usable",
+      "language": "javascript",
+      "need": "Electrochemical impedance spectroscopy: build an equivalent circuit from a string (R, C, L, CPE/Q, W, Wo, Ws; '-' series, p(a,b) parallel), compute its impedance, fit it to a measured spectrum with standard errors, find the high-frequency intercept, the arc and the cable inductance, get a membrane/bulk resistance by several methods, Bode data.",
+      "module": "components/electrochemistry/eis.mjs",
+      "entry_points": [
+        "spectrum(f_Hz, zRe, zIm) -> {f, x: Z', y: -Z''} (the convention every function uses)",
+        "circuit(text) -> {tree, text, params}; parseCircuit(text) -> {tree} or {error}",
+        "fitEIS(spectrum, circuitTextOrTree, {fixed, init, use, starts}) -> {P, se, chi, R, Rse, free, circuit, roles} or {error}",
+        "model(circuit, P, freqs) -> {f, re, im, mod, phase}; zCircuit(tree, P, f) -> [Z', Z'']",
+        "resistance(spectrum, {method: auto|hf|arc|min|spike|fit, take: total|diam, fmin, fmax, blank, circuit}) -> {R, used, note, ...}",
+        "hfIntercept(s), findArc(s), inductance(s), orient(s), windowed(s, fmin, fmax), bode(s), logFreqs(fHi, fLo, ppd)",
+        "lm(fun, p0, opts), circle(xs, ys), linfit(x, y, w), solve(A, b), invert(A) numerical helpers"
+      ],
+      "returns": "fitEIS -> P maps parameter keys (R1, CPE1.Q, CPE1.n, Wo1.R, Wo1.τ ...) to fitted values, se their standard errors, chi the rms residual relative to |Z|, R the sum of the resistances (or those in opt.use) with Rse; roles names the bulk resistance, interface resistance and CPE.",
+      "third_party": [],
+      "limits": "Modulus-weighted complex least squares on log-parameters (CPE exponents bounded to 0.3-1); multi-start, so a fit can still land in a local minimum for circuits with many elements: check chi and the standard errors. Spectra need frequencies for fitting. Standard errors come from the local Jacobian. No Kramers-Kronig check, no distribution of relaxation times. The y = -Z'' convention must be respected (use spectrum()).",
+      "validation": "tests/eis.test.mjs (Node, 67 checks): verbatim blocks identical to Thuan's Memb module and piezo UI code; analytic impedances of R||C, Warburg, Ws, L and CPE(n=1); fits identical to Memb.fitCustom and Memb.resistance; exact parameter recovery for 5 circuits incl. inductance and Warburg; with 1 % noise R within 3 % and 5 standard errors.",
+      "license": "Ported from Thuan PHAM, electrochemical-analysis / piezoionic-analysis-simulation V3 (module Memb, EIS part; impedance roles). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.",
+      "example": "import {model, spectrum, fitEIS, logFreqs, resistance} from './kpa_eis.mjs';\nconst f = logFreqs(1e5, 0.1, 10), truth = {R1: 10, R2: 100, 'CPE1.Q': 1e-5, 'CPE1.n': 0.9};\nconst m = model('R1-p(R2,CPE1)', truth, f);           // Z' and Z'' in ohm\nconst s = spectrum(f, m.re, m.im);                     // {f, x: Z', y: -Z''}\nconst fit = fitEIS(s, 'R1-p(R2,CPE1)');\nif (Math.abs(fit.P.R2 - 100) > 1e-6 || fit.chi > 1e-9 || fit.roles.Rp !== 'R2') throw Error('fit');\nconst r = resistance(s, {method: 'hf'});\nif (Math.abs(r.R - 10) > 0.5) throw Error('hf intercept');\nconsole.log('ok', fit.P.R1.toFixed(3), fit.P.R2.toFixed(3), r.R.toFixed(2));\n"
     }
   ]
 }

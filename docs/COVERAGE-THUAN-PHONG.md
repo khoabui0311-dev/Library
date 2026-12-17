@@ -57,9 +57,9 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 | IMP-04 | Mpr.parse (BioLogic .mpr binary) | REF | REF | No KPA reader. **P1** (common lab format) |
 | IMP-05 | XLSXIO, Dunn.parseText | `kpa_table_import.py` | TOOL-partial | XLSX writer not a tool. P2 |
 | IMP-06 | Instr.startOf, hms | REF | REF | Small. P3 |
-| EIS-01 | Memb.orient, hfIntercept, findArc, inductance | REF | REF | HF intercept / arc finder. **P1** |
-| EIS-02 | zElem, zCircuit, parseCircuit | `kpa_numeric.rc_impedance` only | TOOL-partial | Circuit-string model (R, C, CPE, W, L) missing. **P1** |
-| EIS-03 | fitCircuit, fitCustom, lm | REF | TOOL-partial (name only) | Levenberg–Marquardt circuit fit missing. **P1** |
+| EIS-01 | Memb.orient, hfIntercept, findArc, inductance | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
+| EIS-02 | zElem, zCircuit, parseCircuit | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
+| EIS-03 | fitCircuit, fitCustom, lm | `kpa_eis.mjs` | TOOL | Done in wave 2. — |
 | COND-01 | Memb.sigma, geoRel | `kpa_numeric.conductivity` | TOOL | Verified equal. — |
 | COND-02 | Memb.steps, plateaus, windowStats | REF | REF | Plateau detection. P2 |
 | COND-03 | Memb.arrhenius, vtf, linfit | `kpa_numeric.arrhenius` + `kpa_ols.py` | TOOL-partial | VTF fit missing. P2 |
@@ -94,7 +94,7 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | GCD / RFB / polarization / OCV | gcdCompute, rfbCompute, polCompute, ocvCompute, pseudoOCV, sdCompute (EA) | P2 (after GCD-01/02) |
 | Cdl/ECSA and activities | cdlCompute, ecCompute (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
 | Faradaic efficiency, cell, mass balance | renderFE, cellCompute, mbCompute (EA) | P2 |
-| EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | P1 with EIS-02/03 |
+| EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | TOOL `kpa_eis.mjs` (wave 2: fit, model, Bode data, roles; drawing not ported; Piezo.eisTimes in wave 7) |
 | Programs and plateaus | progSetpoints, renderPlateaus (EA); stepProgram (PZ) | P3 |
 | Workbook export | buildWorkbook, exportXlsx (EA) | P2 |
 | Piezo analysis | sensitivity, medTaus, pooled, lsvFit, cvRu, cvArea, cvRes, kinSummary, kinChecks, ifcAll, transportOf, estimateShift, spectrum (PZ) | P2–P3 |
@@ -149,6 +149,8 @@ are in the Library.
   results: SciPlotStudio uses E0 = 1.23 V for OER (Thuan 1.229 V), fits Tafel on a fixed 1–10 mA cm⁻² range
   (pass `{lo: 1, hi: 10}` to reproduce) and takes η = |E − E0| for every point; Thuan picks the most linear
   window automatically and only uses points with reaction current and positive overpotential.
+- **Wave 2 (done):** `toolbox/kpa_eis.mjs` (EIS-01) covers EIS-01/02/03 and the impedance-fit code of both UIs.
+  SciPlotStudio's `nyquist` is a plot only (it flips the sign of Z'' when needed); use `spectrum()` for the same data.
 
 ## Recommended next tools (in order)
 

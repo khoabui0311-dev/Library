@@ -33,6 +33,7 @@ Keep the header: it records the source blobs the copy came from.
 | GI-GEOMETRY-01 | usable | [`toolbox/kpa_plot_geometry.mjs`](toolbox/kpa_plot_geometry.mjs) | JS: pixel <-> data on linear/log axes, hit boxes, drag threshold for interactive plots | none (MIT notice inside) |
 | GI-PICK-01 | usable | [`toolbox/kpa_curve_picking.mjs`](toolbox/kpa_curve_picking.mjs) | JS: nearest curve point/segment to the mouse, with source row ID | none (Zlib notice inside) |
 | ECHEM-BASIC-01 | usable | [`toolbox/kpa_echem_basic.mjs`](toolbox/kpa_echem_basic.mjs) | JS: RHE conversion, iR correction, η at j (η@10), Tafel slope/j0, Cdl → RF/ECSA, mass/specific activity, TOF, electrolyzer breakdown, kWh/kg | none (Thuan PHAM code, used with permission; see header) |
+| EIS-01 | usable | [`toolbox/kpa_eis.mjs`](toolbox/kpa_eis.mjs) | JS: equivalent circuit from a string, impedance, circuit fit with errors, HF intercept, arc, membrane resistance, Bode | none (Thuan PHAM code, used with permission; see header) |
 
 **usable** = in CI, the file is copied alone into an empty folder and its example runs; it matches the current
 component code; the component's tests pass. It does **not** mean independently validated for every scientific

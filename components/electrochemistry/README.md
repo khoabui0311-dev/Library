@@ -12,6 +12,14 @@ tables generated from the original HTML. Used with the author's permission, conf
 license is asserted. Copy-paste file: [`toolbox/kpa_echem_basic.mjs`](../../toolbox/kpa_echem_basic.mjs).
 Tests: `node tests/echem-basic.test.mjs`.
 
+## EIS-01
+
+[eis.mjs](eis.mjs) contains the EIS part of Thuan PHAM's Memb module unchanged (circuit parser, element impedances,
+multi-start Levenberg-Marquardt fit, HF intercept, arc, inductance, resistance methods), the impedance
+role guessing (from the piezoionic V3 app), and small wrappers (spectrum, circuit, fitEIS, model, bode, logFreqs). Used with the author's
+permission, confirmed to the repository owner. Copy-paste file: [`toolbox/kpa_eis.mjs`](../../toolbox/kpa_eis.mjs).
+Tests: `node tests/eis.test.mjs`.
+
 ## KPA-NUMERIC-01
 
 [core.py](core.py) is an independent Python/NumPy seed with explicit units. It is not a port or wrapper of Thuan's code.
