@@ -1,0 +1,649 @@
+"""SciPlotStudio computations without pandas: group summaries (mean with SD, SE or 95 % CI), linear / quadratic fits with
+a 95 % confidence band, PCA as prcomp(scale = TRUE) with confidence ellipses, histogram edges and KDE, row/column
+z-scores and hierarchical clustering for heatmaps, volcano classes, Savitzky-Golay smoothing and stacked spectra
+(XRD, Raman, FTIR, XPS, UV-Vis, PL), BET surface area, Tauc band gap, table shapes (long, wide, column pairs), the
+palettes and the five figure themes, and a few Matplotlib plots built on them.
+
+Ported from SciPlotStudio by Le Hoai Phong (sciplot/sciplot.py, commit cde89d0, MIT License; the license text is
+reproduced in the toolbox file). The formulas and defaults are those of sciplot.py; the pandas data-frame layer is
+replaced by plain sequences and dicts of columns. Matplotlib is imported only by the theme and plot functions.
+"""
+from __future__ import annotations
+
+import csv
+import math
+from pathlib import Path
+
+import numpy as np
+
+PALETTES = {
+    "okabe": ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#F0E442", "#000000"],
+    "npg": ["#E64B35", "#4DBBD5", "#00A087", "#3C5488", "#F39B7F", "#8491B4", "#91D1C2", "#DC0000"],
+    "aaas": ["#3B4992", "#EE0000", "#008B45", "#631879", "#008280", "#BB0021", "#5F559B", "#A20056"],
+    "tableau": ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"],
+    "gray": ["#222222", "#777777", "#AAAAAA", "#555555", "#CCCCCC", "#333333"],
+    "pastel": ["#F06EAA", "#F08A8A", "#F5B98A", "#F2E3A0", "#8FD3F2", "#8F8FEA", "#B86FE6", "#7FD3A8"],
+    "bold": ["#000000", "#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00", "#A65628", "#F781BF"],
+    "paper": ["#FF7FC6", "#FC9898", "#F8BF92", "#F4D897", "#82D0FF", "#8E9CFF", "#BC75FF", "#7FD3A8"],
+    "npg_soft": ["#F0937F", "#94D6E6", "#66C6B7", "#8A98B8", "#F8C3B2", "#B5BDD2", "#BDE3DA", "#EA6666"],
+    "tol_light": ["#77AADD", "#EE8866", "#EEDD88", "#FFAABB", "#99DDFF", "#44BB99", "#BBCC33", "#AAAA00"],
+    "tol_muted": ["#CC6677", "#332288", "#DDCC77", "#117733", "#88CCEE", "#882255", "#44AA99", "#999933"],
+    "seq_warm": ["#FFD8A8", "#FDB48C", "#F9917E", "#EE6F7B", "#D6527F", "#A83C82"],
+    "seq_blue": ["#C6DBEF", "#9ECAE1", "#6BAED6", "#4292C6", "#2171B5", "#08519C"],
+    "seq_green": ["#C7E9C0", "#A1D99B", "#74C476", "#41AB5D", "#238B45", "#005A32"],
+    "seq_purple": ["#DADAEB", "#BCBDDC", "#9E9AC8", "#807DBA", "#6A51A3", "#4A1486"],
+    "viridis": ["#440154", "#443983", "#31688E", "#21918C", "#35B779", "#90D743", "#FDE725"],
+}
+MARKERS = ["o", "^", "s", "D", "v", "P", "X", "*", "<", ">"]
+FONTS = {
+    "sans": ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"],
+    "serif": ["Times New Roman", "Times", "Liberation Serif", "DejaVu Serif"],
+    "mono": ["Courier New", "Liberation Mono", "DejaVu Sans Mono"],
+}
+THEMES = ["boxed", "boxed-in", "classic", "bw", "minimal"]
+HEATMAP_CMAPS = {
+    "navy-white-red": ["navy", "white", "firebrick"],
+    "blue-white-red": ["#2166AC", "#F7F7F7", "#B2182B"],
+    "green-black-red": ["#00A000", "black", "#E00000"],
+    "pheatmap": ["#4575B4", "#91BFDB", "#E0F3F8", "#FFFFBF", "#FEE090", "#FC8D59", "#D73027"],
+}
+SPECTRA_PRESETS = {
+    "xrd": dict(xlabel=r"2$\theta$ (degree)", ylabel="Intensity (a.u.)", invert_x=False),
+    "raman": dict(xlabel=r"Raman shift (cm$^{-1}$)", ylabel="Intensity (a.u.)", invert_x=False),
+    "ftir": dict(xlabel=r"Wavenumber (cm$^{-1}$)", ylabel="Transmittance (a.u.)", invert_x=True),
+    "xps": dict(xlabel="Binding energy (eV)", ylabel="Intensity (a.u.)", invert_x=True),
+    "uvvis": dict(xlabel="Wavelength (nm)", ylabel="Absorbance (a.u.)", invert_x=False),
+    "pl": dict(xlabel="Wavelength (nm)", ylabel="PL intensity (a.u.)", invert_x=False),
+}
+
+
+# ---------------------------------------------------------------- theme and colours
+def theme_rc(theme: str = "boxed", font: str = "sans", fontsize: float = 11) -> dict:
+    """Matplotlib rcParams of a theme: boxed (closed frame, ticks out, minor ticks), boxed-in (ticks in on four sides),
+    classic (left/bottom axes), bw (frame and light grid), minimal (grid, no frame). Unknown names map to boxed/boxed-in."""
+    from matplotlib import cycler
+    if theme not in THEMES:
+        theme = "boxed-in" if str(theme).endswith("-in") else "boxed"
+    family = FONTS.get(font, [font] + FONTS["sans"])
+    rc = {
+        "font.family": "sans-serif" if font != "serif" else "serif",
+        "font.sans-serif": family if font != "serif" else FONTS["sans"],
+        "font.serif": FONTS["serif"], "font.size": fontsize, "axes.titlesize": fontsize + 1, "axes.labelsize": fontsize,
+        "xtick.labelsize": fontsize - 1, "ytick.labelsize": fontsize - 1, "legend.fontsize": fontsize - 1,
+        "legend.title_fontsize": fontsize - 1, "legend.frameon": False, "axes.linewidth": 0.9,
+        "xtick.major.width": 0.9, "ytick.major.width": 0.9, "xtick.direction": "out", "ytick.direction": "out",
+        "savefig.bbox": "tight", "savefig.dpi": 300, "figure.dpi": 110, "pdf.fonttype": 42, "ps.fonttype": 42,
+        "svg.fonttype": "none", "axes.prop_cycle": cycler(color=PALETTES["okabe"]),
+    }
+    if font == "mono":
+        rc["font.family"] = "monospace"
+        rc["font.monospace"] = FONTS["mono"]
+    rc.update({"xtick.minor.visible": False, "ytick.minor.visible": False, "xtick.top": False,
+               "ytick.right": False, "axes.spines.left": True, "axes.spines.bottom": True})
+    if theme in ("boxed", "boxed-in"):
+        inward = theme == "boxed-in"
+        rc.update({"axes.spines.top": True, "axes.spines.right": True, "axes.grid": False,
+                   "axes.linewidth": 1.2, "xtick.major.width": 1.2, "ytick.major.width": 1.2,
+                   "xtick.minor.width": 1.0, "ytick.minor.width": 1.0,
+                   "xtick.major.size": 5, "ytick.major.size": 5, "xtick.minor.size": 3, "ytick.minor.size": 3,
+                   "xtick.minor.visible": True, "ytick.minor.visible": True,
+                   "xtick.direction": "in" if inward else "out", "ytick.direction": "in" if inward else "out",
+                   "xtick.top": inward, "ytick.right": inward})
+    elif theme == "classic":
+        rc.update({"axes.spines.top": False, "axes.spines.right": False, "axes.grid": False})
+    elif theme == "bw":
+        rc.update({"axes.spines.top": True, "axes.spines.right": True, "axes.grid": True,
+                   "grid.color": "#DDDDDD", "grid.linewidth": 0.5})
+    elif theme == "minimal":
+        rc.update({"axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+                   "axes.grid": True, "grid.color": "#E5E5E5", "grid.linewidth": 0.6})
+    return rc
+
+
+def set_theme(theme: str = "boxed", font: str = "sans", fontsize: float = 11) -> dict:
+    """Apply theme_rc() to matplotlib.pyplot.rcParams (SciPlotStudio applies 'boxed' on import; here nothing changes
+    until this is called). Returns the rc dict."""
+    import matplotlib.pyplot as plt
+    rc = theme_rc(theme, font, fontsize)
+    plt.rcParams.update(rc)
+    return rc
+
+
+def palette(levels, name="okabe", colors=None) -> dict:
+    """{level: colour}. name: a PALETTES key, a Matplotlib colormap name or a list; colors overrides: a dict,
+    a list or a string 'a=red,b=#00f' / 'red,blue'."""
+    levels = list(levels)
+    if isinstance(colors, str) and colors:
+        colors = dict(kv.split("=", 1) for kv in colors.split(",")) if "=" in colors else [c.strip() for c in colors.split(",")]
+    base = PALETTES.get(name) if isinstance(name, str) else list(name)
+    if base is None:
+        import matplotlib.pyplot as plt
+        cmap = plt.get_cmap(name)
+        base = [cmap(i / max(1, len(levels) - 1)) for i in range(len(levels))]
+    out = {lv: base[i % len(base)] for i, lv in enumerate(levels)}
+    if isinstance(colors, dict):
+        out.update(colors)
+        out.update({lv: colors[str(lv)] for lv in levels if str(lv) in colors})
+    elif isinstance(colors, (list, tuple)):
+        out.update({lv: colors[i % len(colors)] for i, lv in enumerate(levels)})
+    return out
+
+
+# ---------------------------------------------------------------- statistics
+def _num(values) -> np.ndarray:
+    out = []
+    for v in values:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(f):
+            out.append(f)
+    return np.asarray(out, float)
+
+
+def summary(values, error="sd"):
+    """(mean, error, n) of the numeric values: error 'sd' | 'se' | 'ci' / 'ci95' (t-based) | 'none'.
+    Non-numeric and missing values are dropped; one value gives an error of 0."""
+    from scipy import stats
+    v = _num(values)
+    m = v.mean() if len(v) else np.nan
+    if error == "sd":
+        e = v.std(ddof=1) if len(v) > 1 else 0
+    elif error == "se":
+        e = v.std(ddof=1) / np.sqrt(len(v)) if len(v) > 1 else 0
+    elif error in ("ci", "ci95"):
+        e = stats.t.ppf(0.975, len(v) - 1) * v.std(ddof=1) / np.sqrt(len(v)) if len(v) > 1 else 0
+    else:
+        e = 0
+    return m, e, len(v)
+
+
+def group_summary(groups: dict, error="sd") -> dict:
+    """{group: (mean, error, n)} for {group: values} in the given order."""
+    return {g: summary(v, error) for g, v in groups.items()}
+
+
+def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
+    """Least-squares 'linear' or 'poly2' fit with the 95 % confidence band of the mean (geom_smooth(method='lm')).
+    'lowess' uses statsmodels (frac 0.66) when installed and falls back to 'poly2' otherwise, as SciPlotStudio does.
+    -> {kind, beta (highest power first), r2 (linear only), xs, ys, lo, hi} or None with fewer than 3 points."""
+    from scipy import stats
+    xv, yv = np.asarray(x, float), np.asarray(y, float)
+    m = np.isfinite(xv) & np.isfinite(yv)
+    xv, yv = xv[m], yv[m]
+    if len(xv) < 3:
+        return None
+    xs = np.linspace(xv.min(), xv.max(), n)
+    if kind == "lowess":
+        try:
+            from statsmodels.nonparametric.smoothers_lowess import lowess
+            r = lowess(yv, xv, frac=0.66)
+            return {"kind": "lowess", "beta": None, "r2": None, "xs": r[:, 0], "ys": r[:, 1], "lo": None, "hi": None}
+        except ImportError:
+            kind = "poly2"
+    deg = 2 if kind == "poly2" else 1
+    X = np.vander(xv, deg + 1)
+    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)
+    Xs = np.vander(xs, deg + 1)
+    ys = Xs @ beta
+    lo = hi = None
+    if ci:
+        nn, p = X.shape
+        resid = yv - X @ beta
+        s2 = resid @ resid / max(nn - p, 1)
+        cov = s2 * np.linalg.pinv(X.T @ X)
+        se = np.sqrt(np.einsum("ij,jk,ik->i", Xs, cov, Xs))
+        t = stats.t.ppf(0.975, max(nn - p, 1))
+        lo, hi = ys - t * se, ys + t * se
+    r2 = 1 - ((yv - X @ beta) ** 2).sum() / ((yv - yv.mean()) ** 2).sum() if kind == "linear" else None
+    return {"kind": kind, "beta": beta, "r2": r2, "xs": xs, "ys": ys, "lo": lo, "hi": hi}
+
+
+def pca(X, scale=True) -> dict:
+    """PCA as R prcomp(center = TRUE, scale. = scale): rows = observations (rows with a missing value dropped).
+    -> {scores (n x k), pve (proportion of variance), sdev, rotation (p x k loadings), keep (row mask)}"""
+    A = np.asarray(X, float)
+    keep = np.isfinite(A).all(axis=1)
+    A = A[keep]
+    A = A - A.mean(axis=0)
+    if scale:
+        sd = A.std(axis=0, ddof=1)
+        A = A / np.where(sd == 0, 1, sd)
+    U, S, Vt = np.linalg.svd(A, full_matrices=False)
+    var = S ** 2 / (len(A) - 1)
+    return {"scores": U * S, "pve": var / var.sum(), "sdev": np.sqrt(var), "rotation": Vt.T, "keep": keep}
+
+
+def conf_ellipse(x, y, level=0.95) -> dict:
+    """Confidence ellipse of a 2-D group (close to ggplot2 stat_ellipse): F-based radius for n > 3, chi-square
+    otherwise. -> {center, width, height (full axes), angle (degrees)}"""
+    from scipy import stats
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    cov = np.cov(x, y)
+    vals, vecs = np.linalg.eigh(cov)
+    order = vals.argsort()[::-1]
+    vals, vecs = vals[order], vecs[:, order]
+    n = len(x)
+    r = np.sqrt(2 * (n - 1) / (n - 2) * stats.f.ppf(level, 2, n - 2)) if n > 3 else np.sqrt(stats.chi2.ppf(level, 2))
+    w, h = 2 * r * np.sqrt(vals)
+    ang = np.degrees(np.arctan2(*vecs[:, 0][::-1]))
+    return {"center": (x.mean(), y.mean()), "width": w, "height": h, "angle": ang}
+
+
+def hist_edges(values, bins=30, binwidth=None) -> np.ndarray:
+    """Bin edges: a fixed width from the minimum, or numpy's equal bins."""
+    v = _num(values)
+    if binwidth:
+        return np.arange(v.min(), v.max() + float(binwidth), float(binwidth))
+    return np.histogram_bin_edges(v, bins=int(bins))
+
+
+def kde_curve(values, edges, density=False, n=300):
+    """Gaussian KDE (Scott bandwidth) on 300 points over the edges; scaled to counts unless density. None below 3 values."""
+    from scipy.stats import gaussian_kde
+    v = _num(values)
+    if len(v) < 3:
+        return None
+    xs = np.linspace(edges[0], edges[-1], n)
+    ys = gaussian_kde(v)(xs)
+    if not density:
+        ys = ys * len(v) * (edges[1] - edges[0])
+    return xs, ys
+
+
+def heatmap_order(M, scale="row", cluster_rows=True, cluster_cols=True, distance="euclidean", method="complete",
+                  cutree_rows=None, cutree_cols=None) -> dict:
+    """pheatmap-style preparation: z-score by 'row' | 'column' | 'none', NaN -> 0, hierarchical clustering
+    (scipy linkage; 'ward' on euclidean) of rows and columns when there are more than 2.
+    -> {M (scaled), row_order, col_order, Zr, Zc, row_clusters, col_clusters (in display order, or None)}"""
+    from scipy.cluster import hierarchy as sch
+    from scipy.spatial.distance import pdist
+    M = np.asarray(M, float)
+    if scale == "row":
+        M = (M - np.nanmean(M, 1, keepdims=True)) / np.nanstd(M, 1, ddof=1, keepdims=True)
+    elif scale in ("column", "col"):
+        M = (M - np.nanmean(M, 0, keepdims=True)) / np.nanstd(M, 0, ddof=1, keepdims=True)
+    M = np.nan_to_num(M)
+
+    def link(A):
+        if method == "ward":
+            return sch.linkage(A, method="ward", metric="euclidean")
+        return sch.linkage(pdist(A, metric=distance), method=method)
+
+    Zr = link(M) if (cluster_rows and M.shape[0] > 2) else None
+    Zc = link(M.T) if (cluster_cols and M.shape[1] > 2) else None
+    ro = sch.leaves_list(Zr) if Zr is not None else np.arange(M.shape[0])
+    co = sch.leaves_list(Zc) if Zc is not None else np.arange(M.shape[1])
+    rc = sch.fcluster(Zr, int(cutree_rows), "maxclust")[ro] if (cutree_rows and Zr is not None) else None
+    cc = sch.fcluster(Zc, int(cutree_cols), "maxclust")[co] if (cutree_cols and Zc is not None) else None
+    return {"M": M, "row_order": ro, "col_order": co, "Zr": Zr, "Zc": Zc, "row_clusters": rc, "col_clusters": cc}
+
+
+def volcano_classes(fc, p, fc_thr=1.0, p_thr=0.05) -> dict:
+    """'Up' (fc >= thr and p < p_thr), 'Down' (fc <= -thr and p < p_thr) or 'NS', with -log10 p (p clipped at the
+    smallest float). Rows with a missing value dropped. -> {fc, nlp, cls, keep, counts}"""
+    f = np.array([_to_float(v) for v in fc]); pv = np.array([_to_float(v) for v in p])
+    pv = np.clip(pv, np.finfo(float).tiny, None)
+    nlp = -np.log10(pv)
+    keep = np.isfinite(f) & np.isfinite(nlp)
+    f, pv, nlp = f[keep], pv[keep], nlp[keep]
+    up = (f >= fc_thr) & (pv < p_thr)
+    down = (f <= -fc_thr) & (pv < p_thr)
+    cls = np.select([down, up], ["Down", "Up"], "NS")
+    return {"fc": f, "nlp": nlp, "cls": cls, "keep": keep, "counts": {k: int((cls == k).sum()) for k in ("Up", "Down", "NS")}}
+
+
+# ---------------------------------------------------------------- tables and series
+def _to_float(v):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return np.nan
+    return f
+
+
+def load_table(path, sheet=0) -> dict:
+    """Read CSV / TSV / TXT (separator sniffed among , ; tab and space) or XLSX (openpyxl, imported only then) into
+    {column: list}; numbers become floats, empty cells None. sheet: index or name for workbooks."""
+    path = Path(path)
+    suf = path.suffix.lower()
+    if suf in (".xlsx", ".xlsm"):
+        from openpyxl import load_workbook
+        wb = load_workbook(path, read_only=True, data_only=True)
+        ws = wb.worksheets[sheet] if isinstance(sheet, int) else wb[sheet]
+        rows = [list(r) for r in ws.iter_rows(values_only=True)]
+        wb.close()
+    else:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        if suf in (".tsv", ".tab"):
+            delim = "\t"
+        else:
+            try:
+                delim = csv.Sniffer().sniff(text[:20000], delimiters=",;\t ").delimiter
+            except csv.Error:
+                delim = ","
+        rows = [r for r in csv.reader(text.splitlines(), delimiter=delim) if any(c.strip() for c in r)]
+    if not rows:
+        return {}
+    head = [str(h).strip() if h is not None else f"col{i + 1}" for i, h in enumerate(rows[0])]
+    out = {h: [] for h in head}
+    for r in rows[1:]:
+        for i, h in enumerate(head):
+            c = r[i] if i < len(r) else None
+            if isinstance(c, str):
+                c = c.strip()
+                if c == "":
+                    c = None
+                else:
+                    f = _to_float(c)
+                    c = f if np.isfinite(f) or c.lower() in ("nan", "inf", "-inf") else c
+            out[h].append(c)
+    return out
+
+
+def pairs_to_long(table: dict, xname="x", yname="y", sample="sample") -> dict:
+    """Column pairs (x1, y1, x2, y2, ...) -> long {x, y, sample}; the sample name is the y column header."""
+    cols = list(table)
+    out = {xname: [], yname: [], sample: []}
+    for i in range(0, len(cols) - 1, 2):
+        xs, ys = table[cols[i]], table[cols[i + 1]]
+        for a, b in zip(xs, ys):
+            fa, fb = _to_float(a), _to_float(b)
+            if np.isfinite(fa) and np.isfinite(fb):
+                out[xname].append(fa); out[yname].append(fb); out[sample].append(str(cols[i + 1]))
+    return out
+
+
+def series(table: dict, x=None, y=None, sample=None, pairs=False, order=None, sort=True) -> list:
+    """[(name, x array, y array)] from a long table (x, y, sample columns), a wide table (x + several y columns;
+    y=None: every numeric column but x) or column pairs (pairs=True). Non-finite points dropped; sorted by x."""
+    d = pairs_to_long(table) if pairs else table
+    if pairs:
+        x, y, sample = "x", "y", "sample"
+    cols = list(d)
+    x = x or cols[0]
+    out = []
+    if sample:
+        names = []
+        for v in d[sample]:
+            if v is not None and str(v) not in names:
+                names.append(str(v))
+        if order:
+            order = [o.strip() for o in order.split(",")] if isinstance(order, str) else [str(o) for o in order]
+            names = [nm for nm in order if nm in names]
+        sv = [None if v is None else str(v) for v in d[sample]]
+        for nm in names:
+            idx = [i for i, v in enumerate(sv) if v == nm]
+            out.append((nm, np.array([_to_float(d[x][i]) for i in idx]), np.array([_to_float(d[y][i]) for i in idx])))
+    else:
+        if y is not None:
+            ys = [c.strip() for c in y.split(",")] if isinstance(y, str) else list(y)
+        else:
+            ys = [c for c in cols if c != x and all(v is None or isinstance(v, (int, float)) for v in d[c])]
+        if order:
+            order = [o.strip() for o in order.split(",")] if isinstance(order, str) else list(order)
+            ys = [c for c in order if c in ys]
+        xv = np.array([_to_float(v) for v in d[x]])
+        for c in ys:
+            out.append((str(c), xv.copy(), np.array([_to_float(v) for v in d[c]])))
+    res = []
+    for nm, xv, yv in out:
+        m = np.isfinite(xv) & np.isfinite(yv)
+        xv, yv = xv[m], yv[m]
+        if sort:
+            o = np.argsort(xv, kind="stable")
+            xv, yv = xv[o], yv[o]
+        res.append((nm, xv, yv))
+    return res
+
+
+# ---------------------------------------------------------------- spectra, BET, Tauc
+def smooth(y, window):
+    """Savitzky-Golay (order 2) over an odd window; unchanged below 3 points or when the series is not longer."""
+    window = int(window or 0)
+    y = np.asarray(y, float)
+    if window < 3 or len(y) <= window:
+        return y
+    from scipy.signal import savgol_filter
+    window += (window + 1) % 2
+    return savgol_filter(y, window, 2)
+
+
+def stack_spectra(ser, normalize=True, offset=None, smooth_window=0, first_on_top=False, xlim=None) -> dict:
+    """Stacked spectra: each [(name, x, y)] optionally cut to xlim, smoothed, scaled to [0, 1] and raised by i * offset
+    (default 1.05 when normalised, else 1.1 x the largest span). -> {traces: [(name, x, y_shifted, base)], offset}"""
+    if xlim is not None:
+        lo, hi = xlim
+        ser = [(n, xv[(xv >= lo) & (xv <= hi)], yv[(xv >= lo) & (xv <= hi)]) for n, xv, yv in ser]
+    proc = []
+    for n, xv, yv in ser:
+        yv = smooth(yv, smooth_window)
+        if normalize:
+            rng_ = np.nanmax(yv) - np.nanmin(yv)
+            yv = (yv - np.nanmin(yv)) / (rng_ if rng_ else 1)
+        proc.append((n, xv, yv))
+    if first_on_top:
+        proc = proc[::-1]
+    span_y = max(np.nanmax(p[2]) - np.nanmin(p[2]) for p in proc) if proc else 1
+    off = float(offset) if offset is not None else (1.05 if normalize else 1.1 * span_y)
+    traces = []
+    for i, (n, xv, yv) in enumerate(proc):
+        base = i * off - (np.nanmin(yv) if not normalize else 0)
+        traces.append((n, xv, yv + base, base))
+    return {"traces": traces, "offset": off}
+
+
+def bet_area(p, v, lo=0.05, hi=0.30, sigma=0.162):
+    """BET surface area (m2/g) and C from an N2 adsorption branch: p = P/P0, v in cm3/g STP; linear BET plot over
+    [lo, hi]; sigma = N2 cross-section (nm2). (nan, nan) with fewer than 3 points in the range."""
+    p, v = np.asarray(p, float), np.asarray(v, float)
+    w = (p >= lo) & (p <= hi) & (v > 0)
+    if w.sum() < 3:
+        return np.nan, np.nan
+    yv = 1.0 / (v[w] * (1.0 / p[w] - 1.0))
+    s, i = np.polyfit(p[w], yv, 1)
+    vm = 1.0 / (s + i)
+    C = s / i + 1
+    return vm * 6.022e23 * sigma * 1e-18 / 22414.0, C
+
+
+def bet(p, v, branch=None, bet_range=(0.05, 0.30)) -> dict:
+    """An isotherm: adsorption branch from branch labels ('a...' = adsorption) or up to the largest P/P0, then
+    bet_area on it sorted by pressure. -> {S_BET_m2_g, C, ads (mask)}"""
+    pp, vv = np.asarray(p, float), np.asarray(v, float)
+    ok = np.isfinite(pp) & np.isfinite(vv)
+    if branch is not None:
+        br = np.array([str(b).lower() for b in branch])[ok]
+        pp, vv = pp[ok], vv[ok]
+        ads = np.array([b.startswith("a") for b in br])
+    else:
+        pp, vv = pp[ok], vv[ok]
+        kmax = int(np.argmax(pp)) if len(pp) else 0
+        ads = np.zeros(len(pp), bool)
+        ads[:kmax + 1] = True
+    o = np.argsort(pp[ads])
+    area, C = bet_area(pp[ads][o], vv[ads][o], *bet_range)
+    return {"S_BET_m2_g": area, "C": C, "ads": ads, "p": pp, "v": vv}
+
+
+def tauc(x, A, transition="direct", fit_range=None, energy_input=False, normalize=True) -> dict:
+    """Tauc band gap: h nu = 1239.84 / wavelength (nm) unless energy_input; y = (A h nu)^2 (direct) or ^(1/2)
+    (indirect), optionally scaled to 1; linear fit over fit_range (eV) or around the steepest point between 10 % and
+    85 % of the maximum (window of max(3, n/30) points each side); Eg = the x intercept.
+    -> {Eg_eV, slope, intercept, hv, y, window (mask)} (Eg nan with fewer than 3 points in the window)"""
+    xv, av = np.asarray(x, float), np.asarray(A, float)
+    pw = 2.0 if transition == "direct" else 0.5
+    hv = xv if energy_input else 1239.84 / xv
+    yv = np.clip(av * hv, 0, None) ** pw
+    o = np.argsort(hv)
+    hv, yv = hv[o], yv[o]
+    if normalize:
+        yv = yv / np.nanmax(yv)
+    if fit_range is not None:
+        a, b = fit_range
+        w = (hv >= a) & (hv <= b)
+    else:
+        ys = smooth(yv, max(5, len(yv) // 40))
+        dy = np.gradient(ys, hv)
+        cand = np.where((ys > 0.1 * ys.max()) & (ys < 0.85 * ys.max()))[0]
+        k0 = cand[np.argmax(dy[cand])] if len(cand) else int(np.argmax(dy))
+        half = max(3, len(hv) // 30)
+        w = np.zeros(len(hv), bool)
+        w[max(0, k0 - half):k0 + half + 1] = True
+    if w.sum() >= 3:
+        k, b0 = np.polyfit(hv[w], yv[w], 1)
+        return {"Eg_eV": -b0 / k, "slope": k, "intercept": b0, "hv": hv, "y": yv, "window": w}
+    return {"Eg_eV": np.nan, "slope": np.nan, "intercept": np.nan, "hv": hv, "y": yv, "window": w}
+
+
+# ---------------------------------------------------------------- plots (Matplotlib)
+def _ax(ax, figsize):
+    import matplotlib.pyplot as plt
+    if ax is None:
+        return plt.subplots(figsize=figsize)
+    return ax.figure, ax
+
+
+def plot_scatter_fit(groups: dict, fit="linear", ci=True, palette_name="okabe", ax=None, xlabel=None, ylabel=None,
+                     point_size=36, figsize=(5, 4)):
+    """Scatter of {group: (x, y)} with one marker and colour per group and an optional fit per group (fit_line).
+    -> (fig, ax, {group: fit dict})"""
+    fig, ax = _ax(ax, figsize)
+    cmap = palette(list(groups), palette_name)
+    fits = {}
+    for i, (g, (x, y)) in enumerate(groups.items()):
+        c = cmap[g]
+        ax.scatter(x, y, s=point_size, c=[c], marker=MARKERS[i % len(MARKERS)], alpha=0.9, edgecolors="none", label=str(g), zorder=3)
+        if fit:
+            f = fit_line(x, y, fit, ci)
+            fits[g] = f
+            if f is not None:
+                ax.plot(f["xs"], f["ys"], color=c, lw=1.5, zorder=4)
+                if f["lo"] is not None:
+                    ax.fill_between(f["xs"], f["lo"], f["hi"], color=c, alpha=0.15, lw=0, zorder=1)
+    if xlabel is not None:
+        ax.set_xlabel(xlabel)
+    if ylabel is not None:
+        ax.set_ylabel(ylabel)
+    if len(groups) > 1:
+        ax.legend()
+    return fig, ax, fits
+
+
+def plot_bar(groups: dict, error="sd", points=False, palette_name="okabe", ax=None, ylabel=None, capsize=3,
+             width=0.8, figsize=(5, 4)):
+    """Bars of the mean of {group: values} with SD / SE / CI95 error bars (summary) and optional raw points.
+    -> (fig, ax, {group: (mean, error, n)})"""
+    fig, ax = _ax(ax, figsize)
+    names = list(groups)
+    cmap = palette(names, palette_name)
+    stats_ = group_summary(groups, error)
+    xs = np.arange(len(names))
+    ax.bar(xs, [stats_[g][0] for g in names], width=width, color=[cmap[g] for g in names], edgecolor="black",
+           yerr=[stats_[g][1] for g in names], capsize=capsize, zorder=2)
+    if points:
+        rng = np.random.default_rng(0)
+        for k, g in enumerate(names):
+            v = _num(groups[g])
+            ax.scatter(xs[k] + rng.uniform(-0.15, 0.15, len(v)) * width, v, s=12, color="#333", zorder=3)
+    ax.set_xticks(xs, [str(g) for g in names])
+    if ylabel is not None:
+        ax.set_ylabel(ylabel)
+    return fig, ax, stats_
+
+
+def plot_hist(values, bins=30, binwidth=None, density=False, kde=False, ax=None, xlabel=None, color="cornflowerblue",
+              figsize=(5, 4)):
+    """Histogram with optional KDE. -> (fig, ax, edges)"""
+    fig, ax = _ax(ax, figsize)
+    v = _num(values)
+    edges = hist_edges(v, bins, binwidth)
+    ax.hist(v, bins=edges, density=density, color=color, edgecolor="black", linewidth=0.6)
+    if kde:
+        k = kde_curve(v, edges, density)
+        if k is not None:
+            ax.plot(*k, color="#333", lw=1.6)
+    ax.set_ylim(bottom=0)
+    if xlabel is not None:
+        ax.set_xlabel(xlabel)
+    ax.set_ylabel("Density" if density else "Count")
+    return fig, ax, edges
+
+
+def plot_pca(X, groups=None, scale=True, ellipse=True, level=0.95, pcs=(1, 2), palette_name="okabe", ax=None,
+             figsize=(5.2, 4.2)):
+    """Scores of two components with an ellipse per group, axis labels with the % of variance. -> (fig, ax, pca dict)"""
+    from matplotlib.colors import to_rgba
+    from matplotlib.patches import Ellipse
+    r = pca(X, scale)
+    i1, i2 = pcs[0] - 1, pcs[1] - 1
+    sc = r["scores"]
+    g = np.array([None] * len(sc), dtype=object) if groups is None else np.asarray(groups, dtype=object)[r["keep"]]
+    levels = [None] if groups is None else list(dict.fromkeys(g.tolist()))
+    cmap = palette(levels, palette_name)
+    fig, ax = _ax(ax, figsize)
+    for k, lv in enumerate(levels):
+        m = np.array([gg == lv for gg in g])
+        c = cmap[lv]
+        ax.scatter(sc[m, i1], sc[m, i2], s=36, c=[c], marker=MARKERS[k % len(MARKERS)], edgecolors="none",
+                   label=None if lv is None else str(lv), zorder=3)
+        if ellipse and m.sum() > 2:
+            e = conf_ellipse(sc[m, i1], sc[m, i2], level)
+            ax.add_patch(Ellipse(e["center"], e["width"], e["height"], angle=e["angle"], facecolor=to_rgba(c, 0.15),
+                                 edgecolor=c, lw=1, zorder=1))
+    ax.axhline(0, color="#BBBBBB", lw=0.6, zorder=0)
+    ax.axvline(0, color="#BBBBBB", lw=0.6, zorder=0)
+    ax.set_xlabel(f"PC{i1 + 1}: {r['pve'][i1] * 100:.1f}%")
+    ax.set_ylabel(f"PC{i2 + 1}: {r['pve'][i2] * 100:.1f}%")
+    if groups is not None:
+        ax.legend()
+    return fig, ax, r
+
+
+def plot_spectra(ser, kind="xrd", normalize=True, offset=None, smooth_window=0, labels="right", palette_name="auto",
+                 ax=None, figsize=(4.5, 5)):
+    """Stacked spectra (stack_spectra) with the axis labels of kind and FTIR/XPS axes reversed; names written at the
+    right end of each trace (labels='right') or in a legend. -> (fig, ax, stack dict)"""
+    pre = SPECTRA_PRESETS.get(kind, SPECTRA_PRESETS["xrd"])
+    st = stack_spectra(ser, normalize, offset, smooth_window)
+    names = [t[0] for t in st["traces"]]
+    if palette_name in (None, "auto"):
+        palette_name = "okabe" if len(names) <= 8 else "viridis"
+    cmap = palette(names, palette_name)
+    fig, ax = _ax(ax, figsize)
+    xmin = min(t[1].min() for t in st["traces"])
+    xmax = max(t[1].max() for t in st["traces"])
+    for n, xv, yv, _ in st["traces"]:
+        ax.plot(xv, yv, color=cmap[n], lw=1.2, label=n, zorder=3)
+        if labels == "right":
+            xr = xmin if pre["invert_x"] else xmax
+            xr_in = xr + (0.02 if pre["invert_x"] else -0.02) * (xmax - xmin)
+            ax.text(xr_in, np.interp(xr_in, xv, yv) + 0.12 * st["offset"], n, color=cmap[n], ha="right", va="bottom")
+    ax.set_xlim(*((xmax, xmin) if pre["invert_x"] else (xmin, xmax)))
+    ax.set_yticks([])
+    ax.set_xlabel(pre["xlabel"])
+    ax.set_ylabel(pre["ylabel"])
+    if labels == "legend":
+        h, lab = ax.get_legend_handles_labels()
+        ax.legend(h[::-1], lab[::-1])
+    return fig, ax, st
+
+
+def plot_tauc(x, A, transition="direct", fit_range=None, energy_input=False, ax=None, label="sample", color="#0072B2",
+              figsize=(4.5, 4)):
+    """Tauc plot with the fitted line extended to the x axis and Eg in the legend. -> (fig, ax, tauc dict)"""
+    r = tauc(x, A, transition, fit_range, energy_input)
+    fig, ax = _ax(ax, figsize)
+    lab = label
+    if np.isfinite(r["Eg_eV"]):
+        Eg, hw = r["Eg_eV"], r["hv"][r["window"]]
+        xs = np.linspace(Eg, hw.max() + 0.1 * (hw.max() - Eg + 0.05), 20)
+        ax.plot(xs, r["slope"] * xs + r["intercept"], ls="--", color=color, lw=1.1, zorder=4)
+        lab = f"{label} ({Eg:.2f} eV)"
+    ax.plot(r["hv"], r["y"], color=color, lw=1.5, label=lab, zorder=3)
+    ax.set_ylim(bottom=0)
+    ax.set_xlabel(r"h$\nu$ (eV)")
+    ax.set_ylabel(r"$(\alpha h\nu)^{2}$ (a.u.)" if transition == "direct" else r"$(\alpha h\nu)^{1/2}$ (a.u.)")
+    ax.legend(loc="upper left")
+    return fig, ax, r

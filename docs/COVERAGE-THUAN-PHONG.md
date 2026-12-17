@@ -122,10 +122,10 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | SP28 | spectra (offset/stacked) | `kpa_overlay_plot.py` | TOOL-partial |
 | SP29, SP30 | multi-panel figure, export | `kpa_pub_figure.py`, `kpa_journal_preflight.py` | TOOL |
 | SP31, SP32 | browser download/copy image, code export | — | NONE (P3) |
-| SP33 | line/bar/histogram/box statistics | — | NONE (**P1**: common figure types) |
-| SP34 | PCA with confidence ellipse, heatmap | — | NONE (P2) |
+| SP33 | line/bar/histogram/box statistics | `kpa_sciplot.py` (summary, KDE, bar and histogram plots; box/violin not ported) | TOOL-partial |
+| SP34 | PCA with confidence ellipse, heatmap | `kpa_sciplot.py` (PCA, ellipses, PCA plot, heatmap scaling and clustering; heatmap drawing not ported) | TOOL-partial |
 | SP35 | lsv (η@10 mA cm⁻²), tafel, cv, cdl, nyquist, RHE conversion | `kpa_echem_basic.mjs` (JS) for RHE, iR, η@j, Tafel, Cdl; plots and Python version not yet | TOOL-partial |
-| SP36 | BET surface area, Tauc band gap | — | NONE (**P1**) |
+| SP36 | BET surface area, Tauc band gap | `kpa_sciplot.py` (bet, tauc, plot_tauc) | TOOL |
 | SP37, SP38 | service worker, docs build hash | — | NONE (not needed) |
 
 ## SciPlotStudio — features outside the catalogue
@@ -135,11 +135,11 @@ are in the Library.
 
 | Feature | Priority |
 |---|---|
-| `scatter` with linear / poly2 / LOWESS fit | P1 |
-| `set_theme` (boxed, boxed-in, classic, bw, minimal) | P2 (fold into `kpa_pub_figure.py`) |
-| `load_table` long / wide / pairs formats | P1 (extend `kpa_table_import.py`) |
-| `volcano` plot | P3 |
-| `xrd` with phase reference sticks | P2 |
+| `scatter` with linear / poly2 / LOWESS fit | Done (wave 8): `fit_line`, `plot_scatter_fit` |
+| `set_theme` (boxed, boxed-in, classic, bw, minimal) | Done (wave 8): `theme_rc`, `set_theme` (same rcParams as the original) |
+| `load_table` long / wide / pairs formats | Done (wave 8): `load_table`, `series`, `pairs_to_long` |
+| `volcano` plot | Classes and counts done (wave 8: `volcano_classes`); plot not ported |
+| `xrd` with phase reference sticks | Stacking done (wave 8: `stack_spectra`, `plot_spectra`); reference sticks, hkl and phase markers not ported |
 | `results()` summary table | P3 |
 | `_smooth`, `_kde`, `_gradient_bars`, `_cross`, `_xps_role`, `_plot_bars`, `_plot_sciplot` helpers | P3 |
 
@@ -164,6 +164,10 @@ are in the Library.
 - **Wave 7 (done):** `toolbox/kpa_piezo.mjs` (PIEZO-01) covers SIG-01/02/03 and the piezo analysis UI (events,
   transient fits, sensitivity, whole-recording fit, periodic lock-in, log alignment, polarisation and multi-rate CV).
   Checked against the module's own generators only. `Piezo.eisTimes` is in the Piezo namespace.
+- **Wave 8 (done):** `toolbox/kpa_sciplot.py` (SCIPLOT-01, MIT) ports the computations of SciPlotStudio without
+  pandas (no new dependency) and six plots. A reference test gives the same numbers as the original `sciplot.py` when
+  pandas is installed. Not ported: box/violin, heatmap drawing, volcano plot, XRD reference sticks, panels, the
+  Python version of SP35 (the JS `kpa_echem_basic.mjs` covers those calculations).
 
 ## Recommended next tools (in order)
 
