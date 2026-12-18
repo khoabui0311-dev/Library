@@ -41,7 +41,7 @@ License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/studio.py and sciplot
 
 Sources:
     components/plotting/sciplot_plots.py @ git blob 04b864caee5f7515d1060f2ddc87a50bab8e5351 (embedded)
-    components/plotting/sciplot_studio.py @ git blob 08ec06b2490e4b69f02168f225bf73b55162c17d
+    components/plotting/sciplot_studio.py @ git blob 34be69b405be765a636df885c606328e80a108f2
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -2100,7 +2100,8 @@ def _safe_eval(expr, ns):
         raise ValueError(f"{bad}: {type(n).__name__}")
 
     try:
-        return ev(tree.body)
+        with np.errstate(all="ignore"):  # non-finite results become None (review #39 PROJ-04)
+            return ev(tree.body)
     except (OverflowError, ZeroDivisionError) as e:
         raise ValueError(str(e)) from None
 

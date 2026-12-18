@@ -892,7 +892,10 @@ def _random_ops(seed, n=70):
             op = rng.choice([["duplicate", {"id": o["id"]}], ["rename", {"id": o["id"], "prompt": rng.choice(["", "  ", "New"])}],
                              ["delete", {"id": o["id"]}]])
         elif choice < 0.8:
-            op = ["repaste_flipped", {}]
+            # review #39 PROJ-02 (documented deviation): re-pasting flipped is refused once another step
+            # followed the paste, where upstream reverted that step; generate it only right after a paste
+            lp = r.p.last_paste
+            op = ["repaste_flipped", {}] if lp and lp.get("op") == r.p._ops else [rng.choice(["undo", "redo"]), {}]
         else:
             op = [rng.choice(["undo", "redo"]), {}]
         ops.append(op)
@@ -1189,3 +1192,84 @@ def test_autosave_and_restore():
     assert big.autosave_text() is None                    # 4.5 million UTF-16 units (2.25 million astral characters): not kept
     big.P["books"][0]["cols"][0]["lname"] = "ư" * 2_250_000
     assert big.autosave_text() is not None
+
+
+# ------------------------------------------------------------------ review #39 (fix round 2)
+
+@pytest.mark.parametrize("locale", [".", ","])
+def test_review39_comma_decimal_paste_and_import(locale):
+    """PROJ-01 (via SHEET-01): 0,125 columns are not multiplied by 1000, whatever the locale."""
+    p = spj.Project(locale_dec=locale)
+    b = p.paste_new_book("E/V\tI/mA\n0,125\t0,350\n0,250\t0,700\n")
+    assert [c["data"] for c in b["cols"]] == [[0.125, 0.25], [0.35, 0.7]]
+    b = p.import_file("cv.csv", "t;v\n0,125;-0,500\n0,250;-1,000\n".encode())
+    assert [c["data"] for c in b["cols"]] == [[0.125, 0.25], [-0.5, -1.0]]
+
+
+def test_review39_repaste_flipped_only_right_after_the_paste():
+    """PROJ-02: a later command is not undone; the data and the later step stay."""
+    p = spj.Project()
+    b = p.new_book()
+    p.paste(b["id"], "1\t2\t3\n")
+    p.add_column(b["id"])
+    before = json.dumps(p.P["books"])
+    assert p.repaste_flipped() is None and json.dumps(p.P["books"]) == before and "sau lần dán" in p.status
+    p.undo()                                       # an undo after the paste also blocks it
+    assert p.repaste_flipped() is None
+    q = spj.Project()
+    b = q.new_book()
+    first = q.paste(b["id"], "1\t2\t3\n")
+    flipped = q.repaste_flipped()                  # right after the paste: allowed, as upstream
+    assert flipped is not None and flipped["transposed"] != first["transposed"]
+
+
+def test_review39_text_ids_unique_in_the_same_millisecond():
+    """PROJ-03."""
+    p = spj.Project()
+    p.now = lambda: 1797578201348
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    g = p.plot("linesymbol", b["id"])
+    gid = g["id"] if isinstance(g, dict) else g
+    t1, t2 = p.add_text(gid, "a"), p.add_text(gid, "b")
+    assert t1 != t2 and t1.startswith("t") and t2.startswith("t")
+    p.delete_text(gid, t1)
+    assert [t["text"] for t in p._graph(gid)["texts"]] == ["b"]
+
+
+def test_review39_formula_warnings_do_not_break(recwarn):
+    """PROJ-04: division by zero, log(0), sqrt(<0) under the default warning filters give None."""
+    import warnings
+    eng = pytest.importorskip("sciplot_studio")
+    warnings.resetwarnings()
+    p = spj.Project(eng)
+    b = p.paste_new_book("x\ty\n1\t2\n-1\t4\n0\t0\n")
+    v = lambda f: json.loads(eng.set_column_values(b["id"], "Z", f))
+    assert v("col(B)/col(A)") == [2.0, -4.0, None]
+    assert v("log(col(B))")[2] is None and v("sqrt(col(A))") == [1.0, None, 0.0]
+
+
+def test_review39_saved_json_is_strict():
+    """PROJ-05 (NaN/inf -> null) and PROJ-06 (lone surrogate escaped), as JSON.stringify writes them."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    p.P["books"][0]["note"] = [float("nan"), float("inf"), 1.5]
+    p.P["books"][0]["name"] = "a" + "\U0001D400"[:1] + "\ud835"
+    t = p.to_json()
+    def no_const(c):
+        raise ValueError(c)
+    d = json.loads(t, parse_constant=no_const)
+    assert d["books"][0]["note"] == [None, None, 1.5] and "\\ud835" in t
+    t.encode("utf-8")
+    assert d["books"][0]["name"] == "a\U0001D400"[:1] + "\U0001D400"[:1] + "\ud835"
+
+
+@pytest.mark.parametrize("s,v", [("12", 12.0), (" 1.5e3 ", 1500.0), (".5", 0.5), ("5.", 5.0), ("0x10", 16.0),
+                                 ("0b11", 3.0), ("Infinity", float("inf")), ("-Infinity", float("-inf")), ("", 0.0)])
+def test_review39_js_number_grammar(s, v):
+    """PROJ-07: JavaScript unary + spellings."""
+    assert spj._js_number(s) == v
+
+
+@pytest.mark.parametrize("s", ["1_000", "inf", "nan", "infinity", "-0x10", "1,5", "12px"])
+def test_review39_js_number_refuses_python_only_spellings(s):
+    assert spj._js_number(s) != spj._js_number(s)                   # NaN

@@ -176,7 +176,8 @@ def _safe_eval(expr, ns):
         raise ValueError(f"{bad}: {type(n).__name__}")
 
     try:
-        return ev(tree.body)
+        with np.errstate(all="ignore"):  # non-finite results become None (review #39 PROJ-04)
+            return ev(tree.body)
     except (OverflowError, ZeroDivisionError) as e:
         raise ValueError(str(e)) from None
 
