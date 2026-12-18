@@ -67,7 +67,7 @@ export function attachAnalysisPanel({article,layer,image,current,api,run,report,
   if(!['workbook','result'].includes(current()?.context))throw Error('Expected bound graph');
   const details=el('details'),summary=el('summary','Workbook'),tableHost=el('div'),pager=el('div'),reviewHost=el('section'),resultHost=el('section');
   details.append(summary,pager,tableHost);details.open=current().context==='workbook';tableHost.className='workbook-scroll';article.append(details,reviewHost,resultHost);
-  let book=null,page=0,selected=null,review=null,markers=[];const pageSize=100;
+  let book=null,page=0,selected=null,review=null,markers=[],candidateContext=null;const pageSize=100;
   function clearMarkers(){for(const m of markers)m.remove();markers=[];}
   function paint(points,p){clearMarkers();for(const q of points){if(!q.screen)continue;const m=el('span');m.className='row-marker';m.dataset.role=q.role;m.title=q.role;Object.assign(m.style,{left:100*q.screen.x/p.width+'%',top:100*q.screen.y/p.height+'%'});layer.append(m);markers.push(m);}}
   function drawTable(){if(!book)return;const start=page*pageSize,end=Math.min(start+pageSize,book.row_ids.length);pager.replaceChildren();
@@ -86,12 +86,70 @@ export function attachAnalysisPanel({article,layer,image,current,api,run,report,
   layer.addEventListener('click',clicked);
   function clearReview(){review=null;reviewHost.replaceChildren();}
   function reset(){clearReview();clearMarkers();selected=null;if(book)drawTable();}
+  function candidateKey(p,baseline,polarity){return JSON.stringify([p.graph_id,p.base_revision,p.data_sha256,p.series_id,p.view_id,p.row_ids,baseline,polarity]);}
   function present(command,proposal){clearReview();if(current().context!=='workbook')return;review={command,proposal};
-    const form=el('form');form.className='review-form';form.append(el('strong','Review linear fit'),el('p',`${proposal.row_ids.length} measured rows · ${proposal.runs.length} acquisition run(s) · no fit executed. X range: ${proposal.bounds.join(' to ')} ${proposal.binding.x_unit}`));
+    const form=el('form');form.className='review-form';form.append(el('strong','Review analysis range'),el('p',`${proposal.row_ids.length} measured rows · ${proposal.runs.length} acquisition run(s) · no fit executed. X range: ${proposal.bounds.join(' to ')} ${proposal.binding.x_unit}`));
     const rows=el('details');rows.append(el('summary','Selected row IDs'),el('p',proposal.row_ids.join(', ')));form.append(rows);
     const warnings=proposal.warnings||[];let ack=null;if(warnings.length){form.append(el('p',warnings.join('; ')));const l=el('label','I reviewed these selection warnings ');ack=el('input');ack.type='checkbox';l.append(ack);form.append(l);}
+    const prefix='analysis-'+current().graph_id;
+    const method=field(form,'Method',prefix+'-method','text','Linear fit',['Linear fit','Peak','Signed area']);
+    const controls=el('div');form.append(controls);let baseline,polarity,peakRow,anchors;
     const runId=field(form,'Run ID',`run-${current().graph_id}`,'text','run-'+Date.now());const b=el('button','Run linear fit');b.type='submit';form.append(b);reviewHost.append(form);
-    form.onsubmit=e=>{e.preventDefault();if(!review)return;if(ack&&!ack.checked){report('Review and acknowledge selection warnings first');return;}const pending=review;run(async()=>{const out=await api('/fit',{reviewed:pending.proposal,command:pending.command,run_id:value(runId),acknowledge_warnings:!!ack?.checked});clearReview();const r=out.result;resultHost.replaceChildren(el('strong','Run '+r.run_id),el('p',`Slope ${r.parameters.slope} ${r.units.slope.numerator}/${r.units.slope.denominator} · intercept ${r.parameters.intercept} ${r.units.intercept} · R² ${r.statistics.r_squared??'undefined'}`));report('Completed run '+r.run_id+' · '+r.statistics.n+' rows');await onResults(out.graphs);},true);};
+    function drawMethod(){controls.replaceChildren();baseline=polarity=peakRow=anchors=null;
+      b.textContent=method.value==='Linear fit'?'Run linear fit':method.value==='Peak'?'Run peak analysis':'Run signed area';
+      if(method.value==='Linear fit')return;
+      baseline=field(controls,'Baseline',prefix+'-baseline','text','',['','Measured endpoints','Measured anchors','Zero']);
+      polarity=field(controls,'Polarity',prefix+'-polarity','text','',['','positive','negative']);
+      anchors=field(controls,'Interior anchor row IDs (comma-separated)',prefix+'-anchors','text','');anchors.required=false;
+      if(method.value==='Peak'){peakRow=field(controls,'Peak row ID (optional)',prefix+'-peak','text','');peakRow.required=false;}
+      const candidates=el('datalist');candidates.id=prefix+'-candidates';controls.append(candidates);
+      if(peakRow)peakRow.setAttribute('list',candidates.id);
+      const guidance=el('p');controls.append(guidance);
+      function refreshOptions(){
+        const interior=baseline.value==='Measured anchors';anchors.disabled=!interior;anchors.parentElement.hidden=!interior;
+        candidates.replaceChildren();if(!peakRow)return;
+        let saved=null,source=null;try{const signature=candidateKey(proposal,baselineSpec(),polarity.value);if(candidateContext?.signature===signature){saved=candidateContext.candidates;source=candidateContext.source;}}catch{}
+        for(const id of (saved?saved.flatMap(k=>k.row_ids):[])){const o=el('option');o.value=id;candidates.append(o);}
+        guidance.textContent=saved?`Candidate rows from an explicit ${source==='peak'?'peak':'area'} run (${source==='peak'?'Peak':'Signed area'}) with the same measured rows, view revision, baseline and polarity.`:'Select a measured interior row; the server verifies whether it is a peak. An explicit Peak or Signed area run lists candidates.';
+      }
+      baseline.onchange=polarity.onchange=anchors.oninput=refreshOptions;refreshOptions();
+      controls.append(el('p','Choose baseline and polarity explicitly. Measured anchors include both endpoints and the additional interior rows you specify. Area uses the entire selected measured interval. No smoothing or unit conversion.'));
+    }
+    function baselineSpec(){
+      const choice=value(baseline),ids=proposal.row_ids;
+      if(choice==='Zero')return {kind:'zero'};
+      const interior=choice==='Measured anchors'?value(anchors).split(',').map(s=>s.trim()):[];
+      if(new Set(interior).size!==interior.length||interior.some(id=>!ids.slice(1,-1).includes(id)))throw Error('Interior anchors must be distinct reviewed interior row IDs');
+      return {kind:'anchors',row_ids:ids.filter((id,i)=>i===0||i===ids.length-1||interior.includes(id))};
+    }
+    method.onchange=drawMethod;drawMethod();
+    form.onsubmit=e=>{e.preventDefault();if(!review)return;
+      const pending=review,linear=method.value==='Linear fit';
+      if(linear&&ack&&!ack.checked){report('Review and acknowledge selection warnings first');return;}
+      if(!linear&&(warnings.length||proposal.missing_row_ids.length||proposal.masked_row_ids.length||proposal.runs.length!==1||proposal.row_ids.length<2)){report('Peak/area requires one complete contiguous run without selection warnings. Revise the range.');return;}
+      let body;
+      try{body={reviewed:pending.proposal,command:pending.command,run_id:value(runId)};
+        if(linear)body.acknowledge_warnings=!!ack?.checked;
+        else{const sign=value(polarity),ids=proposal.row_ids;Object.assign(body,{baseline:baselineSpec(),polarity:sign,mode:method.value==='Peak'?'peak':'area'});
+          const peakId=peakRow?.value.trim();if(peakId){if(!ids.includes(peakId))throw Error('Peak row must be in the reviewed selection');body.peak_row_id=peakId;}}
+      }catch(err){report(String(err));return;}
+      run(async()=>{let out;try{out=await api(linear?'/fit':'/peak-area',body);}catch(err){if(!err.definiteRejection)throw err;report(String(err));return;}
+        clearReview();const r=out.result;
+        if(linear){resultHost.replaceChildren(el('strong','Run '+r.run_id),el('p',`Slope ${r.parameters.slope} ${r.units.slope.numerator}/${r.units.slope.denominator} · intercept ${r.parameters.intercept} ${r.units.intercept} · R² ${r.statistics.r_squared??'undefined'}`));
+          for(const warning of r.warnings||[]){const n=el('p','Warning: '+warning);n.className='result-warning';resultHost.append(n);}
+          if(r.assumptions)resultHost.append(el('p','Assumptions and limitations: '+r.assumptions));report('Completed run '+r.run_id+' · '+r.statistics.n+' rows');}
+        else{const m=r.measurement,u=r.units,a=m.area,k=m.peak,areaUnit=u.area.factors.join('·');
+          resultHost.replaceChildren(el('strong','Run '+r.run_id),el('p',`Actual bounds ${m.actual_x_bounds.join(' to ')} ${u.position} · ${m.acquisition_direction} acquisition`),el('p',`Signed increasing-X area ${a.signed_increasing_x} ${areaUnit} · signed acquisition area ${a.signed_acquisition} ${areaUnit} · polarity-adjusted area ${a.polarity_adjusted} ${areaUnit}`));
+          if(k)resultHost.append(el('p',`Peak position ${k.position===null?'not unique ('+k.x_interval.join(' to ')+')':k.position} ${u.position} · signed height ${k.signed_height} ${u.height} · FWHM ${k.fwhm??'undefined'} ${u.fwhm}`));
+          resultHost.append(el('p',`Polarity-adjusted area is the net signed integral over the entire selected interval relative to the chosen baseline: opposite-sign contributions cancel, so it can be negative or near zero. It is not an isolated-peak or absolute area. Units are ${areaUnit} (Y unit × X unit); no conversion to charge or other quantities (that would need e.g. scan rate or time).`));
+          if(a.polarity_adjusted<0)resultHost.append(el('p','Negative polarity-adjusted area: contributions opposite to the chosen polarity outweigh the rest of the interval.'));
+          if(r.assumptions)resultHost.append(el('p','Assumptions and limitations: '+r.assumptions));
+          candidateContext={signature:candidateKey(pending.proposal,body.baseline,body.polarity),candidates:m.peak_candidates,source:body.mode};
+          if(m.peak_candidates.length)resultHost.append(el('p','Candidate rows: '+m.peak_candidates.map(k=>k.row_ids.join(', ')+' (X '+k.x_interval.join(' to ')+')').join('; ')));
+          for(const warning of m.warnings)resultHost.append(el('p',warning));report('Completed run '+r.run_id+' · '+m.rows.length+' rows');}
+        await onResults(out.graphs);
+      },true);
+    };
   }
   return {load,present,clearReview,reset,dispose(){layer.removeEventListener('click',clicked);clearMarkers();clearReview();}};
 }
