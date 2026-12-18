@@ -30,10 +30,10 @@ can take from the Library today. Levels used below:
 |---|---:|---:|---:|---:|---:|
 | Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
 | Thuan UI layer (not catalogued) | 12 areas | 7 areas | 0 | 0 | 5 areas (P2/P3) |
-| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 28 (15 full, 13 partial) | 5 | 0 | 4 |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 33 (26 full, 7 partial) | 0 | 0 | 4 |
 | SciPlotStudio features outside the catalogue | 13 | 13 (waves 8, 10, 11) | 0 | 0 | 0 |
 
-Counts updated after wave 13; the paragraph below describes the state before wave 1, kept for the record (see
+Counts updated after wave 14; the paragraph below describes the state before wave 1, kept for the record (see
 **Progress** for what each wave added).
 
 The Library covers the **generic** layer well (text/table import, OLS, peak
@@ -113,9 +113,9 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | SP04, SP05 | XY auto-pairing, sheet editing | `kpa_sciplot_sheet.py` (wave 12: aoaToCols, autoXY, setXYPairs, xGroups, seriesFromSelection); WB components; the sheet editing UI is not ported | TOOL-partial |
 | SP06 | column designations, add/delete | `kpa_sciplot_project.py` (wave 13: setDesig, addColumn, deleteColumns, transposeBook); WB-SNAPSHOT-01, WB-GRAPH-01 | TOOL |
 | SP07, SP08 | explorer/tabs, new book/graph | `kpa_sciplot_project.py` (wave 13: new book/graph, rename, duplicate, delete, open/active lists; the explorer and tab widgets are the app's) | TOOL-partial |
-| SP09–SP12, SP21 | hit-testing, px↔data, drag, legend/text | GI components; `kpa_plot_geometry.mjs`, `kpa_curve_picking.mjs` | TOOL-partial |
-| SP13–SP17 | rubber-band zoom, viewport, dialogs | GI-VIEWPORT-01, GI-DOM-01 … | COMPONENT (P2: make a zoom/viewport tool) |
-| SP18 | plot details | `kpa_overlay_plot.py` | TOOL-partial |
+| SP09–SP12, SP21 | hit-testing, px↔data, drag, legend/text | `kpa_sciplot_studio.py` (wave 11: click boxes, legend, text and reference lines); `kpa_sciplot_project.py` (wave 14: hitAt, pxToData, hover coordinates, mouse down with each tool, drag of legend/text/fit equation/sample label); `kpa_plot_geometry.mjs`, `kpa_curve_picking.mjs` | TOOL |
+| SP13–SP17 | rubber-band zoom, viewport, dialogs | `kpa_sciplot_project.py` (wave 13: axis, legend, title, text and page dialogs; wave 14: rubber-band zoom, rescale, zoom levels and render resolution, double click and context menu, sample-label dialog); the dialog widgets themselves are the app's | TOOL |
+| SP18 | plot details | `kpa_sciplot_project.py` (wave 14: Plot Details session with the series, options and reference-line tabs, and the fit dialog); `kpa_overlay_plot.py` | TOOL |
 | SP19 | style copy/templates | `kpa_sciplot_project.py` (wave 13: styleOf/applyStyle, copy/paste format, built-in templates; user templates passed by the app) | TOOL |
 | SP20 | undo/redo/autosave | `kpa_sciplot_project.py` (wave 13: 60-step undo/redo and .sciplot.json save/load; autosave left to the app); GI-TRANSACTION-01 | TOOL-partial |
 | SP23 | `_fit_series` (fits on series) | `kpa_sciplot_studio.py` (wave 11: linear, through origin, poly2, poly3 with SE and adjusted R²) | TOOL |
@@ -195,6 +195,14 @@ are in the Library.
   test plays the same command scripts on the original app.js (in Node, screen stubbed) and on the port and compares
   the project after every step. Not ported: the window manager, the worksheet editor and the plot-details, fit and
   sample-label dialogs.
+- **Wave 14 (done):** `toolbox/kpa_sciplot_project.py` (SCIPLOT-PROJECT-01) now also has the graph window of
+  SciPlot Studio without the screen: zoom levels and render resolution, the click boxes of the last render, pixel to
+  data coordinates, mouse down with the pointer, text, line and zoom tools, drag of the legend, text boxes, fit
+  equations and sample labels, rubber-band zoom, double click and the context menu, the fit and sample-label dialogs,
+  and a Plot Details session (series list, options and reference-line tabs, Apply/OK). The Node test drives the
+  original app.js through the same clicks and dialog edits and compares the project and each result after every
+  step. Found upstream: after Apply, the Plot Details dialog keeps editing the graph's own series and reference-line
+  lists, so later edits in the same dialog change the graph without an undo step (the port keeps this).
 
 ## Recommended next tools (in order)
 

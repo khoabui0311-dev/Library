@@ -37,7 +37,7 @@ const body = src.slice(0, cut);
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
 
 const stub = new Proxy(function () {}, {
-  get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : stub),
+  get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === Symbol.iterator ? function* () {} : k === "then" ? undefined : stub),
   apply: () => stub, construct: () => stub, set: () => true, has: () => false });
 // ---- the mock engine (same as MockEngine in the Python test)
 const BOOKS = {};
@@ -74,12 +74,17 @@ const ask = { confirm: true, prompt: null, dialog: {} };
 let now = 1000;
 function FakeDate() {} FakeDate.now = () => now++;
 const storage = { getItem: () => null, setItem() {}, removeItem() {} };
+const DL = {};
+const fakeDoc = { querySelector: () => stub, querySelectorAll: () => [], head: stub, body: stub, documentElement: stub,
+  createElement: () => ({ style: {}, remove() {}, classList: stub, appendChild() {}, set textContent(v) {} }),
+  addEventListener(t, f) { (DL[t] = DL[t] || []).push(f); }, removeEventListener(t, f) { DL[t] = (DL[t] || []).filter(x => x !== f); } };
+const fire = (t, e) => { for (const f of [...(DL[t] || [])]) f(e); };
 const fetchFn = async u => ({ text: async () => input.samples[u.replace(/^examples\//, "")] });
 const M = new Function("window", "document", "navigator", "location", "localStorage", "sessionStorage", "confirm", "prompt", "alert",
   "setTimeout", "clearTimeout", "fetch", "Date", "I18", "LANG", "Blob", "Event",
   body + `
 ;return { get: e => eval(e), set: (name, fn) => eval(name + " = fn") };`)(
-  win, stub, { language: "en-US" }, { protocol: "file:" }, storage, storage,
+  win, fakeDoc, { language: "en-US" }, { protocol: "file:" }, storage, storage,
   () => ask.confirm, () => ask.prompt, () => {}, f => { f(); return 0; }, () => {}, fetchFn, FakeDate, s => s, "vi", stub, stub);
 
 const S = {};
@@ -87,15 +92,99 @@ M.set("sstate", book => S[book.id] || (S[book.id] = { sel: { r: 0, c: 0 }, cols:
 for (const f of ["renderExplorer", "renderTabs", "showActive", "autosave", "renderGraph"]) M.set(f, () => {});
 let lastStatus = "";
 M.set("status", m => { lastStatus = m; });
-M.set("dialog", o => { const v = { ...JSON.parse(JSON.stringify(o.values || {})), ...ask.dialog }; if (o.onOk) o.onOk(v); return { close() {}, vals: v }; });
+M.set("dialog", o => {
+  if (o.tabs && /^Plot Details/.test(o.title)) { PD = { o, vals: JSON.parse(JSON.stringify(o.values || {})), tab: 0 }; pdDraw(); return { close() {}, vals: PD.vals }; }
+  const v = { ...JSON.parse(JSON.stringify(o.values || {})), ...ask.dialog }; if (o.onOk) o.onOk(v); return { close() {}, vals: v }; });
 M.set("ready", true);
+M.set("localXY", (id, e) => [e.x, e.y]);
+M.set("hitAt", (id, e) => (e.hit === null || e.hit === undefined ? null : M.get("gview")[id].hits[e.hit]));
+M.set("setTool", t => M.set("tool", t));
+let MENU = null;
+M.set("openPopup", (el, items) => { MENU = items; });
+// ---- Plot Details session: the real tab objects, a form that gives back typed values
+const formValue = (t, raw) => {
+  if (raw === null || raw === undefined) return { text: "", textarea: "", sel: "", number: null, bool: false, color: null, pair: null, gradient: null }[t];
+  if (t === "text" || t === "textarea" || t === "sel") return String(raw);
+  if (t === "bool") return !!raw;
+  if (t === "number") return raw === "" ? null : (typeof raw === "number" ? raw : +raw);
+  if (t === "color" || t === "gradient") return raw ? String(raw) : null;
+  if (t === "pair") { const a = raw.map(x => (x === null || x === "" ? null : +x)); return a.every(x => x === null) ? null : a; }
+  throw new Error(t);
+};
+let RENDER = null;
+M.set("fieldHTML", (f, v) => { RENDER.all.push([f.k, f.t, f.show ? 1 : 0]); if (f.show && !f.show(v)) return ""; RENDER.fields[f.k] = { raw: v[f.k], t: f.t }; return ""; });
+M.set("readFields", (root, fields, v) => {
+  for (const f of fields) {
+    if (f.show && !f.show(v)) continue;
+    const r = root.fields[f.k]; if (!r) continue;
+    v[f.k] = formValue(f.t, f.k in root.edits ? root.edits[f.k] : r.raw);
+  }
+  return v;
+});
+const validNum = s => /^-?(\d+(\.\d+)?|\.\d+)([eE][-+]?\d+)?$/.test(s);
+function makeRoot(T, vals) {
+  const root = { all: [], fields: {}, edits: {}, ref: {}, refEdits: {}, nseries: 0, listeners: {}, btns: {}, pal: { value: "", onchange: null } };
+  RENDER = root;
+  const html = T.html ? T.html(vals) : T.fields.map(f => M.get("fieldHTML")(f, vals)).join("");
+  for (const m of html.matchAll(/data-i="(\d+)"/g)) root.nseries = Math.max(root.nseries, +m[1] + 1);
+  for (const m of html.matchAll(/data-rv="(\d+)" value="([^"]*)"/g)) root.ref[m[1]] = { value: validNum(m[2]) ? m[2] : "" };
+  for (const m of html.matchAll(/data-rs="(\d+)">(.*?)<\/select>/g)) {
+    const opts = [...m[2].matchAll(/<option value="([^"]*)" (selected)?/g)];
+    root.ref[m[1]].ls = (opts.find(o => o[2]) || opts[0])[1];
+  }
+  for (const m of html.matchAll(/data-rc="(\d+)" value="([^"]*)"/g)) root.ref[m[1]].color = m[2];
+  const el = k => ({ addEventListener(t, f) { (root.listeners[k] = root.listeners[k] || []).push(f); } });
+  const btn = (a, ds) => (root.btns[a] = root.btns[a] || { dataset: ds, onclick: null });
+  root.querySelector = sel => {
+    let m;
+    if ((m = sel.match(/^\[data-k="(.+)"\]$/))) return root.fields[m[1]] ? el(m[1]) : null;
+    if (sel === "[data-pdpal]") return /data-pdpal/.test(html) ? root.pal : null;
+    if ((m = sel.match(/^\[data-r([vsc])="(\d+)"\]$/))) {
+      const r = root.ref[m[2]]; if (!r) return null;
+      const e = { ...r, ...(root.refEdits[m[2]] || {}) };
+      return { value: m[1] === "v" ? (e.value === undefined || e.value === null ? "" : String(e.value)) : m[1] === "s" ? e.ls : e.color };
+    }
+    return null;
+  };
+  root.querySelectorAll = sel => {
+    if (sel === "[data-sa]") return /data-sa=/.test(html) ? ["add", "del", "up", "down", "applyall"].map(a => btn(a, { sa: a })) : [];
+    if (sel === ".si[data-i]") return Array.from({ length: root.nseries }, (_, i) => btn("si" + i, { i: String(i) }));
+    if (sel === "[data-rd]") return Object.keys(root.ref).map(i => btn("rd" + i, { rd: i }));
+    if (sel === "[data-ra]") return /data-ra=/.test(html) ? ["h", "v"].map(a => btn("ra" + a, { ra: a })) : [];
+    return [];
+  };
+  return root;
+}
+let PD = null;
+function recordDialogs(f) {
+  const rec = [];
+  const fake = { axisDialog: (w, g, fo) => rec.push({ dialog: "axis", which: w, ...(fo ? { focus: fo } : {}) }),
+    legendDialog: () => rec.push({ dialog: "legend" }), pageDialog: () => rec.push({ dialog: "page" }), titleDialog: () => rec.push({ dialog: "title" }),
+    plotDetails: (g, i) => rec.push({ dialog: "plot_details", index: i === undefined ? null : i }),
+    sampleLabelDialog: (g, i) => rec.push({ dialog: "sample_label", index: i }),
+    textDialog: (g, id, at) => rec.push(at ? { dialog: "text", at: [at.fx, at.fy] } : { dialog: "text", id }),
+    fitDialog: () => rec.push({ dialog: "fit" }), exportDialog: () => rec.push({ dialog: "export" }), copyImage: () => rec.push({ dialog: "copy_image" }) };
+  const saved = Object.fromEntries(Object.keys(fake).map(k => [k, M.get(k)]));
+  for (const k in fake) M.set(k, fake[k]);
+  try { f(); } finally { for (const k in saved) M.set(k, saved[k]); }
+  if (rec.length > 1) throw new Error("two dialogs");
+  return rec[0] || null;
+}
+function pdDraw() { const T = PD.o.tabs[PD.tab]; PD.root = makeRoot(T, PD.vals); if (T.bind) T.bind(PD.root, PD.vals, pdDraw); }
+function pdRead() { const T = PD.o.tabs[PD.tab]; if (T.read) T.read(PD.root, PD.vals); else M.get("readFields")(PD.root, T.fields, PD.vals); }
+function pdChange(k) {
+  const T = PD.o.tabs[PD.tab];
+  for (const f of PD.root.listeners[k] || []) f();
+  pdRead();
+  if (T.fields && T.fields.some(f => f.show)) pdDraw();
+}
 
 const P = () => M.get("P");
 const byId = id => M.get("byId")(id);
 const out = [];
 for (const op of input.ops) {
   const [name, a] = op;
-  let err = null;
+  let err = null, x = null;
   try {
     if (a && a.active !== undefined) P().active = a.active;
     if (a && a.sel_book) { const st = M.get("sstate")(byId(a.sel_book)); st.cols = new Set(a.cols || []); st.sel = { r: a.r || 0, c: a.c || 0 }; }
@@ -136,11 +225,48 @@ for (const op of input.ops) {
       case "open_sample": await call("openSample", M.get("SAMPLES").findIndex(s => s[0] === a.file)); break;
       case "undo": call("undo"); break;
       case "redo": call("redo"); break;
+      case "view": M.get("gview")[a.gid] = { sel: null, zoom: 1, dpi: 110, css: a.css || 1, hits: a.hits, axes: a.axes }; break;
+      case "tool": M.set("tool", a.tool); break;
+      case "mouse": {
+        call("graphMouseDown", a.gid, { button: 0, x: a.x, y: a.y, hit: a.hit });
+        for (const [mx, my] of a.moves || []) fire("mousemove", { x: mx, y: my });
+        if (a.up) fire("mouseup", { x: a.up[0], y: a.up[1] });
+        x = M.get("gview")[a.gid].sel || null; break;
+      }
+      case "dblclick": x = recordDialogs(() => call("graphDblClick", a.gid, { x: 0, y: 0, hit: a.hit })); break;
+      case "context": {
+        MENU = null; call("graphContext", a.gid, { x: a.x, y: a.y, hit: a.hit, preventDefault() {} });
+        x = MENU.map(i => (i === "-" ? "-" : i[0]));
+        if (a.item) { const it = MENU.find(i => i !== "-" && i[0] === a.item); const d = a.real ? (it[1](), null) : recordDialogs(it[1]); x = { menu: x, dialog: d }; }
+        break;
+      }
+      case "fit": call("fitDialog", byId(a.gid)); break;
+      case "sample_label": call("sampleLabelDialog", byId(a.gid), a.i); break;
+      case "pd_open": call("plotDetails", byId(a.gid), a.focus); x = PD ? { tabs: PD.o.tabs.length, all: PD.root.all } : null; break;
+      case "spec": {
+        const cls = f => !f.show ? null : f.show({ fit: "linear" }) && !f.show({}) ? (f.show({ ref: "RHE" }) ? "fit" : "fit") : f.show({ ref: "SCE" }) && !f.show({ ref: "RHE" }) ? "ref_not_rhe" : "?";
+        const KO = M.get("KIND_OPTS");
+        x = { KO: Object.fromEntries(Object.entries(KO).map(([k, fs]) => [k, fs.map(f => (f.show ? [f.k, f.t, cls(f)] : [f.k, f.t]))])),
+          MARKERS: M.get("MARKERS").map(m => m[0]), HATCHES: M.get("HATCHES").map(m => m[0]), FIT_TYPES: M.get("FIT_TYPES").map(m => m[0]),
+          BOOL_DEFAULTS: M.get("BOOL_DEFAULTS"), FIT_KEYS: M.get("FIT_KEYS") };
+        break;
+      }
+      case "pd_edit": for (const [k, v] of a.edits) { if (!PD.root.fields[k]) continue; PD.root.edits[k] = v; pdChange(k); } break;
+      case "pd_select": PD.root.btns["si" + a.i].onclick(); break;
+      case "pd_btn": PD.root.btns[a.b].onclick(); break;
+      case "pd_palette": PD.root.pal.value = a.pal; PD.root.pal.onchange(); break;
+      case "pd_tab": pdRead(); PD.tab = a.tab; pdDraw(); break;
+      case "pd_ref_edit": if (PD.root.ref[a.i]) { PD.root.refEdits[a.i] = { ...(PD.root.refEdits[a.i] || {}), ...a.edits }; pdRead(); } break;
+      case "pd_ref_add": PD.root.btns["ra" + a.orient].onclick(); break;
+      case "pd_ref_del": PD.root.btns["rd" + a.i].onclick(); break;
+      case "pd_ok": pdRead(); PD.o.onOk(PD.vals); PD = null; break;
+      case "pd_apply": pdRead(); PD.o.onApply(PD.vals); break;
+      case "js": x = M.get(a.expr); x = typeof x === "function" ? x(...a.args) : x; break;
       case "load": { const p = JSON.parse(a.text); if (!p.books || !p.graphs) throw new Error("not a project"); call("loadProject", p); break; }
       default: throw new Error("unknown op " + name);
     }
   } catch (e) { err = String(e && e.message || e); }
-  out.push({ P: JSON.parse(JSON.stringify(P())), err, undo: M.get("undoStack").length, redo: M.get("redoStack").length });
+  out.push({ P: JSON.parse(JSON.stringify(P())), err, x: x === undefined ? null : JSON.parse(JSON.stringify(x)), undo: M.get("undoStack").length, redo: M.get("redoStack").length });
 }
 process.stdout.write(JSON.stringify(out));
 """
@@ -197,8 +323,108 @@ class Runner:
 
     def __init__(self):
         self.p = spj.Project(MockEngine())
+        self.p.now = self._tick
         self.now = 1000
         self.samples = _samples()
+        self.pd = None
+        self.x = None
+
+    def _tick(self):
+        self.now += 1
+        return self.now - 1
+
+    def _text_dialog(self, gid, at, d):
+        v = {"text": "", "fontsize": None, "color": None, "bold": False, "italic": False, **d}
+        if sh._trim(v.get("text", "")):
+            self.p.add_text(gid, v["text"], at=at, fontsize=v["fontsize"], color=v["color"], bold=v["bold"],
+                            italic=v["italic"], tid=f"t{self._tick()}")
+
+    def _hit(self, gid, i):
+        return None if i is None else self.p.views[gid]["hits"][i]
+
+    def _interact(self, name, a, d):
+        p = self.p
+        if name == "view":
+            p.views[a["gid"]] = {"sel": None, "zoom": 1, "dpi": 110, "css": a.get("css", 1), "hits": a["hits"], "axes": a["axes"]}
+        elif name == "tool":
+            p.tool = a["tool"]
+        elif name == "mouse":
+            gid = a["gid"]
+            act = p.mouse_down(gid, a["x"], a["y"], self._hit(gid, a.get("hit")))
+            if act["action"] == "text_dialog":
+                self._text_dialog(gid, act["at"], d)
+            elif act["action"] == "drag":
+                moved = any(p.drag_moved(gid, a["x"], a["y"], mx, my) for mx, my in a.get("moves", []))
+                if a.get("up"):
+                    p.drag_end(gid, act["target"], a["x"], a["y"], *a["up"], moved=moved)
+            elif act["action"] == "rubber" and a.get("up"):
+                p.rubber_end(gid, a["x"], a["y"], *a["up"])
+            sel = p.views[gid]["sel"]
+            self.x = {k: v for k, v in sel.items() if v is not None} if sel else None
+        elif name == "dblclick":
+            self.x = p.double_click(self._hit(a["gid"], a.get("hit")))
+        elif name == "context":
+            gid = a["gid"]
+            hit = self._hit(gid, a.get("hit"))
+            items = p.context_menu(gid, hit)
+            menu = [i if i == "-" else i[1] for i in items]
+            self.x = menu
+            if a.get("item"):
+                key = next(i[0] for i in items if i != "-" and i[1] == a["item"])
+                res = p.context_action(gid, key, hit, a["x"], a["y"])
+                self.x = {"menu": menu, "dialog": None if a.get("real") else res}
+                if a.get("real") and res:
+                    k = res["dialog"]
+                    if k == "fit":
+                        p.apply_fit(gid, to_scatter=a.get("confirm", True), **d)
+                    elif k == "sample_label":
+                        p.set_sample_label(gid, res["index"], **d)
+                    elif k == "plot_details":
+                        self.pd = p.plot_details(gid, res["index"])
+                    elif k == "text" and "at" in res:
+                        self._text_dialog(gid, res["at"], d)
+                    else:
+                        raise AssertionError(res)
+        elif name == "fit":
+            p.apply_fit(a["gid"], to_scatter=a.get("confirm", True), **d)
+        elif name == "sample_label":
+            p.set_sample_label(a["gid"], a["i"], **d)
+        elif name == "pd_open":
+            self.pd = p.plot_details(a["gid"], a.get("focus"))
+            pd = self.pd
+            self.x = {"tabs": len(pd.tabs), "all": [[f[0], f[1], 1 if len(f) > 2 else 0] for f in pd.SF] if pd.work["series"] else []}
+        elif name == "pd_edit":
+            for k, v in a["edits"]:
+                self.pd.edit(**{k: v})
+        elif name == "pd_select":
+            self.pd.select(a["i"])
+        elif name == "pd_btn":
+            {"add": self.pd.add, "del": self.pd.delete, "up": self.pd.up, "down": self.pd.down,
+             "applyall": self.pd.apply_to_all}[a["b"]]()
+        elif name == "pd_palette":
+            self.pd.set_palette(a["pal"])
+        elif name == "pd_tab":
+            self.pd.switch_tab(a["tab"])
+        elif name == "pd_ref_edit":
+            self.pd.edit_refline(a["i"], **a["edits"])
+        elif name == "pd_ref_add":
+            self.pd.add_refline(a["orient"])
+        elif name == "pd_ref_del":
+            self.pd.delete_refline(a["i"])
+        elif name == "pd_ok":
+            self.pd.ok()
+            self.pd = None
+        elif name == "pd_apply":
+            self.pd.apply()
+        elif name == "js":
+            self.x = {"fmtNum": spj.fmt_num, "renderDpi": spj.render_dpi}[a["expr"]](*a["args"])
+        elif name == "spec":
+            self.x = {"KO": {k: [list(f) for f in fs] for k, fs in spj.KIND_OPTS.items()}, "MARKERS": spj.MARKERS,
+                      "HATCHES": spj.HATCHES, "FIT_TYPES": spj.FIT_TYPES, "BOOL_DEFAULTS": spj.BOOL_DEFAULTS,
+                      "FIT_KEYS": list(spj.FIT_KEYS)}
+        else:
+            return False
+        return True
 
     def run(self, op):
         name, a = op
@@ -207,6 +433,9 @@ class Runner:
         if "active" in a:
             p.P["active"] = a["active"]
         d = a.get("dialog", {})
+        self.x = None
+        if self._interact(name, a, d):
+            return
         if name == "new_book":
             p.new_book()
         elif name == "import_file":
@@ -309,6 +538,8 @@ def run_both(ops):
         assert (err is None) == (j["err"] is None), f"step {i} {op[0]}: python {err!r}, js {j['err']!r}"
         assert py == j["P"], f"step {i} {op[0]} differs:\npy {json.dumps(py)[:1500]}\njs {json.dumps(j['P'])[:1500]}"
         assert (len(r.p.undo_stack), len(r.p.redo_stack)) == (j["undo"], j["redo"]), f"step {i} {op[0]} undo depth"
+        if err is None:
+            assert r.x == j["x"], f"step {i} {op[0]} result: python {r.x!r}, js {j['x']!r}"
     return r, js
 
 
@@ -373,6 +604,189 @@ def test_scripted_session_matches_original():
     P = r.p.P
     assert P["graphs"][0]["name"] == "Dòng điện mA  thời gian "[:24]
     assert any(g["kind"] == "volcano" for g in P["graphs"])
+
+
+AXES = [{"box": [50, 20, 400, 300], "xlim": [0, 3.5], "ylim": [0.5, 8], "xscale": "linear", "yscale": "linear"}]
+LOGAXES = [{"box": [60, 30, 420, 330], "xlim": [0.1, 1000], "ylim": [1e-3, 10], "y2lim": [5, 6],
+            "xscale": "log", "yscale": "log"}]
+HITS = [{"kind": "plot", "box": [50, 20, 400, 300], "prio": 1},
+        {"kind": "legend", "box": [300, 40, 380, 90], "prio": 5},
+        {"kind": "legend_entry", "index": 1, "box": [305, 60, 375, 75], "prio": 6},
+        {"kind": "text", "id": "t1000", "box": [100, 50, 140, 64], "prio": 7},
+        {"kind": "text", "id": "fit:0", "box": [120, 200, 220, 230], "prio": 7},
+        {"kind": "text", "id": "slab:1", "box": [330, 150, 380, 165], "prio": 7},
+        {"kind": "xaxis", "box": [50, 300, 400, 330], "prio": 2},
+        {"kind": "ylabel", "box": [5, 20, 25, 300], "prio": 2},
+        {"kind": "title", "box": [150, 0, 300, 18], "prio": 3}]
+
+
+def _interaction_ops():
+    ops = [
+        ["paste_new_book", {"text": TABLE}],
+        ["plot", {"kind": "linesymbol", "book": "b1", "cols": [1, 3]}],
+        ["add_text", {"gid": "g1", "at": [0.2, 0.8], "dialog": {"text": "(a)"}}],
+        ["view", {"gid": "g1", "hits": HITS, "axes": AXES, "css": 1.5}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 200, "y": 100, "hit": 0}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 10, "y": 10, "hit": None}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 310, "y": 50, "hit": 1, "moves": [[320, 60], [337.3, 81.7]], "up": [337.3, 81.7]}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 310, "y": 65, "hit": 2, "moves": [[311, 66]], "up": [380, 66]}],   # under 3 px: no drag
+        ["mouse", {"gid": "g1", "active": "g1", "x": 310, "y": 65, "hit": 2, "moves": [[250, 66]], "up": [250.5, 66.25]}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 101, "y": 51, "hit": 3, "moves": [[60, 40]], "up": [61.03125, 40]}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 130, "y": 210, "hit": 4, "moves": [[180, 240]], "up": [180, 240]}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 340, "y": 155, "hit": 5, "moves": [[300, 120]], "up": [300, 120]}],
+        ["tool", {"tool": "hline"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 123.4567, "y": 177.77, "hit": 0}],
+        ["tool", {"tool": "vline"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 123.4567, "y": 177.77, "hit": 0}],
+        ["tool", {"tool": "text"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 420, "y": 10, "dialog": {"text": "corner", "italic": True}}],
+        ["tool", {"tool": "zoom"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 100, "y": 100, "moves": [[200, 200]], "up": [104, 200]}],   # too narrow
+        ["tool", {"tool": "zoom"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 100, "y": 100, "moves": [[200, 200]], "up": [105.5, 200]}],   # 5.5 px: still too narrow
+        ["tool", {"tool": "pointer"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 310, "y": 50, "hit": 1, "moves": [[312.5, 50]], "up": [312.5, 50]}],  # 2.5 px x css 1.5: a drag
+        ["tool", {"tool": "zoom"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 100, "y": 100, "moves": [[200, 200]], "up": [333.33, 211.1]}],
+        ["undo", {}],
+    ]
+    for h in [None, 0, 1, 2, 3, 4, 5, 6, 7, 8]:
+        ops.append(["dblclick", {"gid": "g1", "active": "g1", "hit": h}])
+    menu = ["Plot Details…", "Trục X…", "Trục Y…", "Chú giải…", "Trang & khung…", "Thêm chữ tại đây", "Tiêu đề…",
+            "Rescale", "Sao chép hình", "Xuất hình…", "Fit tuyến tính / đa thức…", "Sửa chữ…", "Sửa tên mẫu…", "Tuỳ chỉnh fit…"]
+    for h in [None, 3, 4, 5]:
+        for item in menu:
+            ops.append(["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": h, "item": item}])
+    ops += [
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": None, "item": "Thêm đường ngang tại đây"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": None, "item": "Thêm đường dọc tại đây"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": None, "item": "Ẩn chú giải"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": None, "item": "Hiện chú giải"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": None, "item": "Rescale"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": 5, "item": "Ẩn tên này"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": 5, "item": "Đặt lại vị trí"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": 5, "item": "Đặt lại vị trí mọi tên mẫu"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": None, "item": "Thêm chữ tại đây", "real": True,
+                     "dialog": {"text": "here", "fontsize": 9}}],
+        ["fit", {"gid": "g1", "dialog": {"fit": "poly2", "fit_from": 0.5, "fit_color": "#123456", "fit_eq": True}}],
+        ["fit", {"gid": "g1", "dialog": {"fit": "linear", "s_0": True, "s_1": True, "fit_extend": True, "fit_lw": ""}}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": 4, "item": "Ẩn phương trình"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": 4, "item": "Xoá đường fit"}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": None, "item": "Fit tuyến tính / đa thức…", "real": True,
+                     "dialog": {"fit": "linear0", "fit_ls": "dot"}}],
+        ["fit", {"gid": "g1", "dialog": {"fit": "", "s_0": True, "s_1": False}}],
+        ["sample_label", {"gid": "g1", "i": 1, "dialog": {"label": "Mẫu 1", "label_size": 7.5, "label_bold": True, "show": False}}],
+        ["sample_label", {"gid": "g1", "i": 1, "dialog": {"label": "", "label_color": "#AA0000", "show": True}}],
+        ["sample_label", {"gid": "g1", "i": 9, "dialog": {"label": "x"}}],
+        ["context", {"gid": "g1", "active": "g1", "x": 222.2, "y": 111.1, "hit": 5, "item": "Sửa tên mẫu…", "real": True,
+                     "dialog": {"label_bold": False}}],
+        ["context", {"gid": "g1", "active": "g1", "x": 1, "y": 1, "hit": 3, "item": "Xoá chữ này"}],
+        ["view", {"gid": "g1", "hits": HITS, "axes": LOGAXES}],
+        ["tool", {"tool": "hline"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 200.5, "y": 77.7}],
+        ["tool", {"tool": "zoom"}],
+        ["mouse", {"gid": "g1", "active": "g1", "x": 61, "y": 31, "moves": [], "up": [419, 329]}],
+        ["plot", {"kind": "column", "book": "b1"}],
+        ["view", {"gid": "g2", "hits": HITS, "axes": AXES}],
+        ["context", {"gid": "g2", "active": "g2", "x": 5, "y": 5, "hit": None, "item": "Thêm đường ngang tại đây"}],
+        ["fit", {"gid": "g2", "confirm": False, "dialog": {"fit": "linear"}}],
+        ["fit", {"gid": "g2", "confirm": True, "dialog": {"fit": "linear"}}],
+        ["view", {"gid": "g9", "hits": [], "axes": []}],
+    ]
+    return ops
+
+
+def _plot_details_ops():
+    return [
+        ["paste_new_book", {"text": TABLE}],
+        ["plot", {"kind": "linesymbol", "book": "b1", "cols": [1]}],
+        ["pd_open", {"gid": "g1"}],
+        ["pd_edit", {"edits": [["label", "Dòng I"], ["marker", "square"], ["ms", "7.5"], ["color", "#FF8800"], ["y2", True]]}],
+        ["pd_edit", {"edits": [["fit_from", 1]]}],          # not shown until a fit is chosen
+        ["pd_edit", {"edits": [["fit", "poly3"]]}],
+        ["pd_edit", {"edits": [["fit_from", "0.25"], ["fit_eq", False], ["fit_extend", True], ["fit_lw", ""]]}],
+        ["pd_btn", {"b": "add"}],
+        ["pd_edit", {"edits": [["lw", 2], ["ls", "dash"], ["visible", False], ["alpha", "0.5"]]}],
+        ["pd_btn", {"b": "add"}],
+        ["pd_btn", {"b": "add"}],
+        ["pd_btn", {"b": "applyall"}],
+        ["pd_btn", {"b": "up"}],
+        ["pd_select", {"i": 0}],
+        ["pd_edit", {"edits": [["fit_extend", False]]}],
+        ["pd_apply", {}],
+        ["pd_btn", {"b": "up"}],
+        ["pd_btn", {"b": "down"}],
+        ["pd_edit", {"edits": [["fit", ""]]}],
+        ["pd_palette", {"pal": "npg"}],
+        ["pd_tab", {"tab": 1}],
+        ["pd_ref_add", {"orient": "h"}],
+        ["pd_ref_add", {"orient": "v"}],
+        ["pd_ref_edit", {"i": 0, "edits": {"value": "2.5", "ls": "dot", "color": "#00FF00"}}],
+        ["pd_ref_edit", {"i": 1, "edits": {"value": ""}}],
+        ["pd_apply", {}],
+        ["pd_tab", {"tab": 0}],
+        ["pd_edit", {"edits": [["label", "after apply"]]}],    # edits the committed list too (upstream)
+        ["pd_ref_del", {"i": 0}] if False else ["pd_tab", {"tab": 1}],
+        ["pd_ref_del", {"i": 0}],
+        ["pd_ok", {}],
+        ["undo", {}],
+        ["redo", {}],
+        ["pd_open", {"gid": "g1", "focus": 9}],
+        ["pd_btn", {"b": "del"}],
+        ["pd_btn", {"b": "del"}],
+        ["pd_btn", {"b": "del"}],
+        ["pd_btn", {"b": "add"}],
+        ["pd_ok", {}],
+        ["plot", {"kind": "lsv", "book": "b1", "cols": [1]}],
+        ["pd_open", {"gid": "g2"}],
+        ["pd_tab", {"tab": 1}],
+        ["pd_edit", {"edits": [["ref", "SCE"], ["pH", "13"], ["E_ref", 0.241]]}],
+        ["pd_edit", {"edits": [["ref", "RHE"]]}],
+        ["pd_edit", {"edits": [["pH", 7], ["j_mark", ""]]}],
+        ["pd_tab", {"tab": 2}],
+        ["pd_ref_add", {"orient": "v"}],
+        ["pd_ok", {}],
+        ["plot", {"kind": "column", "book": "b1", "cols": [1, 3]}],
+        ["pd_open", {"gid": "g3", "focus": 1}],
+        ["pd_edit", {"edits": [["plot_as", "linesymbol"], ["y2", True], ["fill", "hollow"]]}],
+        ["pd_tab", {"tab": 1}],
+        ["pd_edit", {"edits": [["mode", "stack"], ["total_labels", True], ["width", "0.6"], ["edgecolor", ""]]}],
+        ["pd_ok", {}],
+        ["plot", {"kind": "box", "book": "b1", "cols": [1, 3]}],
+        ["pd_open", {"gid": "g4"}],
+        ["pd_tab", {"tab": 1}],
+        ["pd_edit", {"edits": [["points", False], ["kind", "violin"]]}],
+        ["pd_ok", {}],
+        ["plot", {"kind": "tafel", "book": "b1", "cols": [1]}],
+        ["pd_open", {"gid": "g5"}],
+        ["pd_tab", {"tab": 1}],
+        ["pd_edit", {"edits": [["fit_range", ["0.1", ""]], ["slope_labels", "none"]]}],
+        ["pd_edit", {"edits": [["fit_range", ["", ""]]]}],
+        ["pd_ok", {}],
+        ["spec", {}],
+    ]
+
+
+def test_graph_interaction_matches_original():
+    r, js = run_both(_interaction_ops())
+    g = r.p.by_id("g1")
+    assert g["legend"]["loc"] and any(x["orient"] == "v" for x in g["reflines"])
+
+
+def test_plot_details_matches_original():
+    r, js = run_both(_plot_details_ops())
+    assert r.p.by_id("g3")["opts"]["mode"] == "stack"
+
+
+def test_number_format_and_render_dpi_match_original():
+    rnd = random.Random(14)
+    vals = [0, -0.0, 1, -1, 9999.95, 9999.949999, 1e4, -1e4, 0.001, 0.000999999, -0.001, 1.23455, 1.00005, 2.5e-7,
+            123456789, 0.1 + 0.2, 5e-324, 1e21, 12345.5, 0.00123455]
+    vals += [rnd.choice([1, -1]) * 10 ** rnd.uniform(-6, 7) for _ in range(300)]
+    vals += [round(rnd.uniform(-100, 100), rnd.randint(0, 6)) for _ in range(200)]
+    ops = [["js", {"expr": "fmtNum", "args": [v]}] for v in vals]
+    ops += [["js", {"expr": "renderDpi", "args": [z]}] for z in [0.1, 0.25, 0.5, 0.6545454, 1, 1.0045454545, 2, 4.090909, 4.1, 6]]
+    run_both(ops)
 
 
 def test_files_samples_and_projects_match_original():
@@ -594,6 +1008,85 @@ def test_render_through_studio_engine():
     assert p.export_panel([g["id"], g2["id"]], fmt="png", dpi=50)
     p.set_formula("b1", 3, "col(B)*1000", lname="I", units="µA")
     assert p.by_id("b1")["cols"][3]["data"][:2] == [1500.0, 2500.0]
+
+
+def test_interaction_on_a_real_render():
+    pytest.importorskip("pandas")
+    import matplotlib
+    with matplotlib.rc_context():
+        import sciplot_studio as st
+    p = spj.Project(st, locale_dec=",")
+    p.paste_new_book(TABLE)
+    g = p.plot("linesymbol", "b1")
+    gid = g["id"]
+    p.render(gid)
+    V = p.view(gid)
+    assert V["dpi"] == 110 and V["css"] == 1 and V["axes"]
+    x0, y0, x1, y1 = V["axes"][0]["box"]
+    mid = ((x0 + x1) / 2, (y0 + y1) / 2)
+    d = p.px_to_data(gid, *mid)
+    assert d["inside"] and abs(d["fx"] - 0.5) < 1e-9
+    assert p.hover_text(gid, *mid).startswith("X = ") and p.hover_text(gid, x0 - 5, y0 - 5) == ""
+    leg = next(h for h in V["hits"] if h["kind"] == "legend")
+    assert spj.hit_at(V["hits"], leg["box"][0] + 1, leg["box"][1] + 1)["kind"] in ("legend", "legend_entry")
+    assert spj.hit_at(V["hits"], *mid)["kind"] in ("plot", "legend", "legend_entry", "text")
+    act = p.mouse_down(gid, leg["box"][0] + 1, leg["box"][1] + 1, leg)
+    assert act["action"] == "drag"
+    assert p.drag_end(gid, act["target"], leg["box"][0] + 1, leg["box"][1] + 1, x0 + 11, y1 - 9)
+    fx, fy = p.by_id(gid)["legend"]["loc"]                    # the legend's top-left now sits at (x0+10, y1-10)
+    assert (fx, fy) == (round(10 / (x1 - x0), 4), round(10 / (y1 - y0), 4))
+    p.tool = "zoom"
+    assert p.mouse_down(gid, *mid)["action"] == "rubber"
+    assert p.rubber_end(gid, x0, y0, mid[0], mid[1]) and p.by_id(gid)["xaxis"]["step"] is None
+    assert p.set_zoom(gid, 2) is True and p.view(gid)["css"] == 2
+    p.render(gid)
+    assert p.view(gid)["dpi"] == 220 and p.view(gid)["css"] == 1
+    assert p.set_zoom(gid, 2.03) is False                     # 223 dpi: close enough, no new render
+    assert p.set_zoom(gid, 100) is True and p.view(gid)["zoom"] == spj.ZMAX
+    assert p.copy_image(gid)
+
+
+def test_view_helpers():
+    ax = [{"box": [0, 0, 100, 100], "xlim": [1, 1000], "ylim": [0, 10], "y2lim": [100, 200], "xscale": "log", "yscale": "linear"}]
+    d = spj.px_to_data(ax, 50, 25)
+    assert abs(d["x"] - 10 ** 1.5) < 1e-9 and d["y"] == 7.5 and d["inside"]
+    assert spj.px_to_data(ax, 50, 25, "y2")["y"] == 175
+    assert spj.px_to_data(ax, 150, 25)["inside"] is False and spj.px_to_data([], 1, 1) is None
+    assert [spj.fmt_num(v) for v in (0, 12345, 0.0001234, 1.234567, -2.5e-5)] == ["0", "1.235e+4", "1.234e-4", "1.2346", "-2.500e-5"]
+    hits = [{"kind": "plot", "box": [0, 0, 10, 10], "prio": 1}, {"kind": "text", "id": "a", "box": [0, 0, 5, 5], "prio": 7},
+            {"kind": "text", "id": "b", "box": [0, 0, 5, 5], "prio": 7}]
+    assert spj.hit_at(hits, 2, 2)["id"] == "b" and spj.hit_at(hits, 5, 5)["kind"] == "plot" and spj.hit_at(hits, 10, 1) is None
+    assert spj.same_hit({"kind": "text", "id": "a"}, {"kind": "text", "id": "a", "box": []}) and not spj.same_hit(None, hits[0])
+    assert spj.render_dpi(0.1) == 72 and spj.render_dpi(10) == 450 and spj.render_dpi(1, dpr=2) == 220
+    assert spj.wheel_zoom(1, -100, ctrl=False) > 1 > spj.wheel_zoom(1, 10, ctrl=True)
+    assert spj.zoom_choices(1)[3] == (100, "100%", True) and spj.zoom_choices(1.234)[0] == (123, "123%", True)
+    assert spj.Project.double_click(None) == {"dialog": "page"}
+    assert spj.Project.double_click({"kind": "text", "id": "slab:2"}) == {"dialog": "sample_label", "index": 2}
+    assert spj.Project.double_click({"kind": "ylabel"}) == {"dialog": "axis", "which": "y", "focus": "label"}
+    p = spj.Project()
+    p.paste_new_book(TABLE)
+    g = p.plot("column", "b1")
+    keys = [i[0] for i in p.context_menu(g["id"]) if i != "-"]
+    assert "fit" not in keys and keys[-3:] == ["rescale", "copy_image", "export"]
+    with pytest.raises(KeyError):
+        p.context_action(g["id"], "nope")
+    assert len(p.undo_stack) == 2                              # the failed action left no undo step
+    assert p.apply_fit(g["id"], to_scatter=False, fit="linear") is False and p.by_id(g["id"])["kind"] == "column"
+    pd = p.plot_details(g["id"])
+    assert pd.tabs == ["series", "options", "reflines"]
+    with pytest.raises(ValueError):
+        pd.add_refline("h")
+    with pytest.raises(KeyError):
+        pd.edit(fit="linear")                                  # column graphs have no fit fields
+    pd.switch_tab("reflines")
+    pd.add_refline("h")
+    pd.edit_refline(0, value="1.5e1")
+    pd.ok()
+    assert p.by_id(g["id"])["reflines"][0]["value"] == 15 and pd.closed
+    p.set_sample_label(g["id"], 0, label="S1")
+    p.context_action(g["id"], "reset_all_label_pos")
+    p.reset_sample_label(g["id"], 0)
+    assert p.by_id(g["id"])["series"][0]["label"] == "S1"
 
 
 def test_module_needs_only_the_standard_library():
