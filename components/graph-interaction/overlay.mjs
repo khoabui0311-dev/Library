@@ -68,7 +68,10 @@ export function attachOverlay({stage, image, layer, onEdit, onMove, onSelect=()=
   function dbl(e) {if(packet&&!drag){const h=hitTest(local(e),packet.hits);if(h)onEdit(h,packet);}}
   function key(e) {if(e.key==='Escape'&&drag){e.preventDefault();cancel();}}
   function pointerCancel(e){if(drag&&e.pointerId===drag.pointerId)cancel();}
-  const listeners=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',pointerCancel],['lostpointercapture',pointerCancel],['dblclick',dbl]];
+  // Chromium may start native drag-and-drop on the layer (e.g. after a double-click selection);
+  // that fires pointercancel and silently aborts the object move.
+  function nativeDrag(e){e.preventDefault();}
+  const listeners=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',pointerCancel],['lostpointercapture',pointerCancel],['dblclick',dbl],['dragstart',nativeDrag]];
   listeners.forEach(([type,fn])=>layer.addEventListener(type,fn));
   document.addEventListener('keydown',key);
   return {show, cancel, current:()=>packet, editById(id){if(!packet)return false;const h=packet.hits.find(h=>h.id===id);if(!h)return false;onEdit(h,packet);return true;}, dispose(){disposed=true;serial++;cancel();listeners.forEach(([type,fn])=>layer.removeEventListener(type,fn));document.removeEventListener('keydown',key);ghost.remove();}};
