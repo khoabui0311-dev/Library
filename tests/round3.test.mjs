@@ -86,3 +86,69 @@ test('MB-H1 case-sensitive SI scales', () => {
   const a = Memb.fromTable(['Frequency (GHz)','Re(Z) (Ω)','-Im(Z) (Ω)'], [[3,1,1],[2,2,2],[1,3,3]]);
   assert.equal(a.spectra[0].f[0], 3e9);
 });
+
+import { readRecording, polarizationFit, periodicResponse } from '../components/electrochemistry/piezo.mjs';
+import * as sim from '../components/electrochemistry/pzsim.mjs';
+import { execFileSync } from 'node:child_process';
+
+test('R44-1 noisy ohmic controls and nuisance-independent lower bound', () => {
+  // Same Gaussian draws as the review. The suite already requires Python.
+  for (const seed of [3, 7]) {
+    const noise = JSON.parse(execFileSync('python', ['-c',
+      'import random,json; g=random.Random(' + seed + '); print(json.dumps([g.gauss(0,1) for _ in range(41)]))']));
+    for (const ohmic of [false, true]) {
+      const U = [], I = [];
+      for (let k = 0; k <= 40; k++) {
+        const eta = (k-20)*.000025;
+        const i = ohmic ? (k-20)*.0005 : Math.sinh(eta*96485.33212/(2*8.314462618*298.15));
+        U.push(10*i + (ohmic ? 0 : eta));
+        I.push(i*(1+.005*noise[k]));
+      }
+      const r = polarizationFit(U, I, {cfg:'three', lim:false});
+      assert.ok(Number.isNaN(r.j0) && !r.se?.logi0 && r.warnings.includes('j0-undetermined'));
+      near(r.R, ohmic ? 10 : 10.051385, .05);
+      // At seed 7 the independent R=9.116119, alpha=.511852 fit allows .02740446.
+      assert.ok(r.j0Lower > 0 && r.j0Lower < .027405);
+    }
+  }
+});
+test('R44-2 mixed clocks, missing time and row-name collision', () => {
+  const read = (ts, order) => readRecording(['Time (µs)','Voltage','__row__ (V)'], ts.map(t => [t,1,2]), {order});
+  assert.deepEqual(read([0,'00:00:01',500000]).resets, [2]);
+  const r = read([0,'00:00:01',500000,''], 'sort');
+  assert.deepEqual(r.order, [0,2,1]);
+  assert.deepEqual([...r.t], [0,.5,1]);
+  assert.ok(r.warnings.some(w => /time.*3/.test(w)));
+  assert.deepEqual([...read([0,500000,'00:00:01']).t], [0,.5,1]);
+});
+const recording = (h, opts) => readRecording(['Time','Voltage',h], [[0,1,2],[1,1,2],[2,1,2]],opts);
+test('R44-3 analog units', () => {
+  for (const u of ['counts','MV']) assert.ok(recording('Analog input ('+u+')').error);
+  assert.equal(recording('Analog input (mV)').M[0], .002);
+});
+test('R44-5 paired lock-in cadence', () => {
+  const t = seq(800, i => i*.05);
+  for (const stride of [6,7,8]) {
+    const x = t.map((v,k) => k%stride ? NaN : Math.sin(2*Math.PI*v));
+    assert.equal(periodicResponse(t,x,x,{f:1}).status,'undefined');
+  }
+});
+test('R44-11 form omissions and engine domain', () => {
+  for (const k of ['T','op','nz']) {
+    const a = sim.caseParams();
+    delete a[k];
+    assert.ok(sim.inputProblems(a).some(v => v.includes(k)));
+    assert.equal(sim.simulate(a).ok, false);
+  }
+  const g = sim.engineParams(sim.caseParams('bench'));
+  g.ions.Dp = -1e-10;
+  assert.ok(sim.engineProblems(g).length);
+});
+test('R44-12 null time is excluded before applying shift', async () => {
+  const a = sim.caseParams('bench',{nz:26}), r = sim.simulate(a);
+  const t = [...r.t], V = [...r.V];
+  t[9] = null; V[10] = null;
+  const fit = await sim.voltageFit({...a,op:25},{t,V},{keys:['op']});
+  assert.equal(fit.dropped, 2);
+  near(fit.p.op, 30, .01);
+});

@@ -407,3 +407,16 @@ def test_unstack_keeps_blank_group_rows():
     cols = json.loads(st.unstack(bid, "X", "Y", "G"))
     assert [c["lname"] for c in cols if c["desig"] == "Y"] == ["a", "b", "(blank)"]
     assert sum(len(c["data"]) for c in cols if c["desig"] == "Y") == 5 and cols[-1]["data"] == [3, 5]
+
+
+def test_r44_7_clustered_covariance():
+    x = np.array([0, 0, 1e-12, 2e-12, 1, 1])
+    y = np.array([i*i + i**3/5 + (-1)**i/10 for i in range(6)])
+    fig, ax = plt.subplots()
+    try:
+        st._fit_series(ax, ax, x, y, {"fit": "poly2"}, {"color": "k"}, "r", 0)
+        row = ax._sciplot_results["r"]
+        _, se, _ = _exact_ols(x, y, 2)
+        assert row["SE(a0)"] == pytest.approx(se[-1], rel=1e-4)
+    finally:
+        plt.close(fig)

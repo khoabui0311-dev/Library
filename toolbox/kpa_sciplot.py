@@ -47,7 +47,7 @@ Example:
 License: MIT: ported from SciPlotStudio (c) 2026 Lê Hoài Phong (sciplot/sciplot.py, commit cde89d0); the pandas layer replaced by plain columns. The upstream MIT license text is included at the end of the header and must stay with the copy.
 
 Sources:
-    components/plotting/sciplot_core.py @ git blob b56776ef96b6a761cc7d38cde7e6d00f47a2f4e3
+    components/plotting/sciplot_core.py @ git blob 8fa98c1bfdf44f920594c38709a55ca87a4aa1f7
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -271,6 +271,8 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     if not (np.isfinite(xsc) and xsc > 0) or len(np.unique(xv)) < deg + 1:
         return dict(none, error=f"rank-deficient: {len(np.unique(xv))} distinct x value(s) for {deg + 1} parameters")
     Z = np.vander((xv - xm) / xsc, deg + 1)
+    if np.linalg.matrix_rank(Z) < deg + 1:
+        return dict(none, error="rank-deficient: numerically dependent polynomial columns")
     q, rr = np.linalg.qr(Z)
     bz = np.linalg.solve(rr, q.T @ yv)
     Zs = np.vander((xs - xm) / xsc, deg + 1)
@@ -305,7 +307,10 @@ def pca(X, scale=True) -> dict:
     A = A[keep]
     if len(A) < 2:  # review #34 SP-M3
         raise ValueError(f"PCA needs at least 2 complete rows, got {len(A)}")
+    # Equal binary values need not equal their floating-point mean.
+    constant = np.all(A == A[0], axis=0)
     A = A - A.mean(axis=0)
+    A[:, constant] = 0
     if scale:
         sd = A.std(axis=0, ddof=1)
         A = A / np.where(sd == 0, 1, sd)

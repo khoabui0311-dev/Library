@@ -1654,15 +1654,37 @@ const strictFactor = (role, u) => { for (const [re, f] of UNIT_STRICT[role] || [
    ({error, resets, repeats}), so separate blocks are never interleaved (review #33 PZ-H3). order: 'sort' sorts by time
    instead, as the Piezo block does, and returns the row of every sample (order) with a warning. */
 function readRecording(header, rows, opt = {}) {
-  const T = Piezo.readTable(header, rows, opt), d = Piezo.defaults(T.cols);
+  const warnings = [], units = opt.units || [];
+  const roles = header.map((h, i) => Piezo.colRole(h, units[i]));
+  const ti = roles.reduce((best, c, i) => c?.role === 't' && (best < 0 || c.pr > roles[best].pr) ? i : best, -1);
+  // Only numeric cells carry the header scale. The table parser converts
+  // clock and date strings to seconds itself, before sorting and rebasing.
+  let factor = 1;
+  if (ti >= 0 && roles[ti].unit) {
+    const { unit, f } = roles[ti], scale = strictFactor('t', unit);
+    if (scale === null) return { error: 'the time unit "' + unit + '" is not supported', column: header[ti], unit };
+    factor = scale / f;
+  }
+  const tagged = rows.map((row, k) => {
+    const r = Array.from({ length: header.length }, (_, j) => row[j]);
+    if (factor !== 1) {
+      const token = String(r[ti] ?? '').replace(/[−‒–]/g, '-').replace(/\s/g, '').replace(',', '.');
+      if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(token)) r[ti] = Number(token) * factor;
+    }
+    return [...r, k];
+  });
+  const T = Piezo.readTable([...header, '__row__ (V)'], tagged, opt);
+  const pc = T.cols.find(c => c.i === header.length);
+  T.cols = T.cols.filter(c => c !== pc);
+  const d = Piezo.defaults(T.cols);
   if (d.v < 0) return { error: 'no voltage column was found', cols: T.cols };
-  const warnings = [];
-  // the time order of the rows, by the same parsing: the row number read as one more column
-  const probe = Piezo.readTable([...header, '__row__ (V)'], rows.map((r, k) => [...Array.from({ length: header.length }, (_, j) => r[j]), k]), opt);
-  const pc = probe.cols.find(c => c.name === '__row__ (V)');
   const order = pc ? Array.from(pc.data) : [];
+  if (order.length < rows.length) {
+    const kept = new Set(order);
+    warnings.push('missing time at rows ' + rows.map((_, i) => i).filter(i => !kept.has(i)).join(', '));
+  }
   if (pc && opt.order !== 'sort') {
-    const raw = order.map((r, k) => [r, probe.t[k]]).sort((a, b) => a[0] - b[0]);
+    const raw = order.map((r, k) => [r, T.t[k]]).sort((a, b) => a[0] - b[0]);
     const resets = [], repeats = [];
     for (let k = 1; k < raw.length; k++) { if (raw[k][1] < raw[k - 1][1]) resets.push(raw[k][0]); else if (raw[k][1] === raw[k - 1][1]) repeats.push(raw[k][0]); }
     if (resets.length || repeats.length)
@@ -1671,18 +1693,9 @@ function readRecording(header, rows, opt = {}) {
   }
   if (opt.order === 'sort' && order.some((r, k) => k && r < order[k - 1])) warnings.push('rows sorted by time: order gives the row of every sample');
   // units: refuse one that is not supported, correct the factor where the Piezo block reads the prefix wrong
-  const units = opt.units || [];
-  const ti = T.timeCol ? header.findIndex(h => String(h || '').trim() === T.timeCol) : -1;
-  const tr = ti >= 0 ? Piezo.colRole(header[ti], units[ti]) : null;
-  let tScale = 1;
-  if (tr && tr.role === 't' && tr.unit) {
-    const g = strictFactor('t', tr.unit);
-    if (g === null) return { error: `the time unit "${tr.unit}" of ${T.timeCol} is not supported`, column: T.timeCol, unit: tr.unit, cols: T.cols };
-    tScale = g / tr.f;
-  }
   const scaled = c => {
     if (!c || !c.unit) return c ? { c, k: 1 } : { c: null, k: 1 };
-    const role = c.role === 'A' ? (strictFactor('V', c.unit) !== null ? 'V' : null) : c.role;
+    const role = c.role === 'A' ? 'V' : c.role;
     if (!role) return { c, k: 1 };
     const g = strictFactor(role, c.unit);
     if (g === null) return { err: `the unit "${c.unit}" of ${c.name} is not supported`, c };
@@ -1697,7 +1710,7 @@ function readRecording(header, rows, opt = {}) {
       warnings.push(`column ${String(h).trim()} left out: its unit "${u}" is not recognised`);
   });
   const sign = opt.sign || 1;
-  const t = tScale === 1 ? T.t : Float64Array.from(T.t, v => v * tScale);
+  const t = T.t;
   const out = { t, V: Float64Array.from(cv.c.data, v => v * sign * cv.k), M: cm.c ? (cm.k === 1 ? cm.c.data : Float64Array.from(cm.c.data, v => v * cm.k)) : null,
     mRole: cm.c ? cm.c.role : null, sig: cs.c ? (cs.k === 1 ? cs.c.data : Float64Array.from(cs.c.data, v => v * cs.k)) : null,
     cols: T.cols, names: { V: cv.c.name, M: cm.c ? cm.c.name : null, sig: cs.c ? cs.c.name : null }, dt: Piezo.dtOf(t), how: T.how, abs: T.abs, warnings };
@@ -1778,11 +1791,12 @@ function periodicResponse(t, V, X, { skip = 1, f = null, minSnr = 5 } = {}) {
   if (!X) return { error: 'no load channel' };
   const r = Piezo.periodic(t, V, X, { skip, f });
   if (r.error) return r;
-  const dt = Piezo.dtOf(t), seM1 = r.fitM.seAmp;
+  const paired = Array.from(t).filter((v, k) => v >= r.ta && v <= r.tb && fin(X[k]) && fin(V[k]));
+  const dt = Piezo.dtOf(paired), seM1 = r.fitM.seAmp;
   let big = 0;
   for (const v of X) if (fin(v)) big = Math.max(big, Math.abs(v));
   const base = { status: 'undefined', f: r.f, M1: r.M1, seM1, V1: r.V1 };
-  if (!(1 / (r.f * dt) >= 4)) return { ...base, error: `the loading frequency ${r.f.toPrecision(3)} Hz has fewer than 4 samples per cycle` };
+  if (!(1 / (r.f * dt) >= 4) || paired.length < 4 * r.cycles) return { ...base, error: `the loading frequency ${r.f.toPrecision(3)} Hz has fewer than 4 samples per cycle` };
   if (!(r.M1 > 1e-9 * big) || !(r.M1 >= minSnr * seM1))
     return { ...base, error: 'no load harmonic is resolved at the loading frequency: the sensitivity and the phase are undefined' };
   return { ...r, seM1, snrM: seM1 > 0 ? r.M1 / seM1 : Infinity, status: 'ok' };
@@ -1824,10 +1838,10 @@ function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto
    Piezo.fitPol thins the data to every k-th point after sorting by U, k = floor(N / 250): so between 250 and 499 points
    are kept once N >= 250 (its comment says "at most 250"). n is the number used, nIn the number given.
    Checks added to the fit (review #33 PZ-Q-H1, Q-L1, Q-L3), reported in warnings with the text in notes:
-   - j0 must be told apart from an infinitely fast interface: with j0 made 1e4 times larger (R refitted) the fit must get
-     worse by more than chi2 = 4 on the scale of its own residuals. If not ('j0-undetermined'), j0 is NaN, j0Fit keeps the
-     point estimate, j0Lower is the j0 below which the fit does get worse by 4, R is the ohmic resistance with j0 -> inf
-     (Rfit keeps the fitted one) and status is 'j0-lower-bound' (the ohmic drop dominates: Rct << R).
+   - Compare with a fast interface, using both residual and nominal current
+     scales (Δχ² > 4 on each). j0Fit/Rfit retain the unconstrained result.
+     j0Lower is a conservative necessary bound, not a confidence interval.
+     It allows any alpha, nonnegative R and finite or infinite limiting current.
    - 'alpha-bound': alpha at a bound of its range (0.02, or 0.98 for three electrodes); se.alpha is dropped.
    - 'linear-regime': the largest kinetic overpotential is below RT/nF: alpha and the Tafel slopes are not determined
      (se.alpha is dropped).
@@ -1863,15 +1877,37 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
     }
     return fc < fd ? { ss: fc, R: c } : { ss: fd, R: d };
   };
-  const inf = prof(p0.i0 * 1e4);
+  // The infinite-kinetics, unlimited-current model is an ohmic line.
+  // Fit conductance analytically with the same weights and equilibrium.
+  const volts = Uu.map(u => u - (r.sym ? 0 : p0.Eeq));
+  const xy = volts.reduce((a, v, k) => a + v * Iu[k] / sI[k] ** 2, 0);
+  const xx = volts.reduce((a, v, k) => a + (v / sI[k]) ** 2, 0);
+  const inf = { R: xx / xy, ss: Infinity };
+  if (r.fitR && xy > 0) inf.ss = volts.reduce((a, v, k) => a + ((v / inf.R - Iu[k]) / sI[k]) ** 2, 0);
+  if (r.fitL || !r.fitR || !fin(inf.ss)) {
+    const fast = prof(p0.i0 * 1e4);
+    if (fast.ss < inf.ss) Object.assign(inf, fast);
+  }
   out.dChi2Inf = (inf.ss - ss0) / s2;
-  if (!(out.dChi2Inf > 4)) {
-    let lower = NaN;
-    for (let k = 1; k <= 24; k++) { const i0 = p0.i0 * Math.pow(10, -0.25 * k); if ((prof(i0).ss - ss0) / s2 > 4) { lower = i0; break; } }
-    Object.assign(out, { j0: NaN, j0Fit: r.j0, j0Lower: lower, status: 'j0-lower-bound', Rfit: r.R, R: r.fitR ? inf.R : r.R });
-    delete out.se.logi0;
-    warn('j0-undetermined', 'the data cannot tell j0 from an infinitely fast interface (the ohmic drop dominates, Rct << R): '
-      + `j0 is only bounded below${fin(lower) ? ` (j0 > ${lower.toPrecision(2)} A cm-2)` : ''}, and R is the ohmic resistance with j0 -> inf`);
+  out.dChi2Nominal = inf.ss - ss0;
+  // Do not turn a small residual variance into confidence in curvature
+  // below the current noise scale already used by the fitter.
+  if (!(out.dChi2Inf > 4 && out.dChi2Nominal > 4)) {
+    // At any admissible alpha, |i| <= Ae*j0*expm1(nF*|U-Eeq|/RT).
+    // Passive series and transport losses can only tighten this envelope.
+    // Each standardized residual is bounded by the total residual norm.
+    const budget = Math.sqrt(ss0 + 4 * Math.max(1, s2));
+    let lower = 0;
+    for (let k = 0; k < volts.length; k++) {
+      const gain = p0.Ae * Math.expm1(p0.nf * Math.abs(volts[k]));
+      if (gain > 0) lower = Math.max(lower, (Math.abs(Iu[k]) - budget * sI[k]) / gain);
+    }
+    Object.assign(out, { j0: NaN, j0Fit: r.j0, j0Lower: lower || NaN, status: lower ? 'j0-lower-bound' : 'j0-undetermined',
+      Rfit: r.R, R: r.fitR ? inf.R : r.R });
+    // The local covariance belongs to the unconstrained fit, not the limit.
+    out.se = {};
+    warn('j0-undetermined', 'Kinetics are unresolved against a fast interface. R is the limiting estimate. ' +
+      (lower ? 'j0Lower is a conservative current-envelope bound in A cm-2.' : 'No positive bound is resolved.'));
   }
   // alpha at a bound of its range
   if (r.fitA) {
@@ -1886,7 +1922,7 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
     delete out.se.alpha;
     warn('linear-regime', `the kinetic overpotential stays below RT/nF (${(etaMax * 1000).toPrecision(2)} mV): alpha and the Tafel slopes are not determined`);
   }
-  if (!Object.keys(out.se).length) { out.se = null; warn('no-se', 'no standard errors: the covariance is singular (for a symmetric cell alpha often sits at 0.5, the edge of its range)'); }
+  if (!Object.keys(out.se).length) { out.se = null; warn('no-se', 'no standard errors: singular covariance or unresolved parameters'); }
   return out;
 }
 
