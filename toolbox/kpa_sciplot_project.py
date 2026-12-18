@@ -48,8 +48,8 @@ Example:
 License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/app.js, commit cde89d0), ported to Python; the license text is reproduced in the toolbox file.
 
 Sources:
-    components/plotting/sciplot_sheet.py @ git blob 3f1d2d90f4807bfde67c6825201388e5fcd857e4 (embedded)
-    components/plotting/sciplot_project.py @ git blob 94006c01eb0430a084125e68d4d90eb28a6261b3
+    components/plotting/sciplot_sheet.py @ git blob 1e41edc6895450c164056047ff415cc14b193bd4 (embedded)
+    components/plotting/sciplot_project.py @ git blob 8d4c368096f32c3ffb894baa855ae659e905e58f
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -150,7 +150,10 @@ assert the new behaviour separately):
 * ``text_to_aoa`` keeps a line break inside a quoted CSV field (RFC 4180) when the quote opens the field
   and closes on a later line; upstream split the record (SHEET-02). A quote that never closes keeps the
   upstream line-by-line reading.
-* ``decode_text`` reads UTF-16 without a byte-order mark (every other byte NUL) as UTF-16 (SHEET-03).
+* ``decode_text`` reads UTF-16 without a byte-order mark as UTF-16 when the length is even, a third of the bytes
+  are NUL and they fall mainly on one side, and the strict decoding has no control characters but tab, CR and LF
+  (SHEET-03, fix round 3 R44-13); other byte strings take the upstream path (UTF-8, then Windows-1258).
+* ``text_to_aoa`` with ``sep="auto"`` looks for the delimiter outside double-quoted fields (fix round 3, R44-13).
 * ``parse_cell`` gives None for an integer beyond the double range, as JavaScript's Infinity -> null
   (SHEET-04), and ``num_from`` keeps a number that underflows to 0 (``1e-400``) as text (SHEET-05).
 * ``num_from("1,2e-3")`` with ``dec="auto"`` is None (the one-cell guess has no exponent after a
@@ -481,20 +484,49 @@ def split_line(line: str, delim: str):
     return [_trim(x) for x in out]
 
 
+def _outside_quotes(text: str) -> str:
+    """The characters of ``text`` outside double-quoted fields: a quote opens a field only at its start (after a
+    delimiter candidate, a line start or spaces), as in ``split_line``; ``""`` inside a field is a quote."""
+    out, q, start, i = [], False, True, 0
+    while i < len(text):
+        c = text[i]
+        if q:
+            if c == '"':
+                if i + 1 < len(text) and text[i + 1] == '"':
+                    i += 1
+                else:
+                    q = False
+        elif c == '"' and start:
+            q = True
+        else:
+            out.append(c)
+            if c in "\t;,\n":
+                start = True
+            elif c != " ":
+                start = False
+        i += 1
+    return "".join(out)
+
+
 def text_to_aoa(text: str, sep: str = "auto", dec: str = "."):
     """Text -> rows of strings. ``sep``: auto, tab, comma, semicolon, space.
 
     Auto picks tab, else ``;``, else ``,`` (unless the decimal mark is a comma), else whitespace,
-    looking at the first 30 non-empty lines. Empty lines are dropped. Lines end at LF or CRLF."""
+    looking at the first 30 non-empty lines outside double quotes (fix round 3, R44-13: upstream also counts a
+    ``;`` inside a quoted field, so ``a,b`` over ``1,"a;<LF>b"`` was split at the semicolon); when no candidate is
+    outside quotes, the upstream choice on the whole text is kept. Empty lines are dropped. Lines end at LF or CRLF."""
     if text.startswith("\ufeff"):
         text = text[1:]
     raw = re.split(r"\r?\n", text)
     lines = [ln for ln in raw if _trim(ln) != ""]
-    sample = "\n".join(lines[:30])
+    raw_sample = "\n".join(lines[:30])
     delim = {"tab": "\t", "comma": ",", "semicolon": ";", "space": "ws"}.get(sep)
     if not delim:
-        delim = "\t" if "\t" in sample else ";" if ";" in sample else \
-            "," if (dec != "," and "," in sample) else "ws"
+        pick = lambda smp: "\t" if "\t" in smp else ";" if ";" in smp else \
+            "," if (dec != "," and "," in smp) else "ws"
+        delim = pick(_outside_quotes(raw_sample))
+        if delim == "ws":  # nothing outside quotes (one quoted column such as "1,5"): the upstream choice
+            delim = pick(raw_sample)
     if delim != "ws":
         lines = [ln for ln in _join_quoted(raw, delim) if _trim(ln) != ""]
     return [split_line(ln, delim) for ln in lines]
@@ -559,12 +591,19 @@ def decode_text(buf: bytes) -> str:
         return b[2:].decode("utf-16-le", errors="replace")
     if b[:2] == b"\xfe\xff":
         return b[2:].decode("utf-16-be", errors="replace")
-    if len(b) >= 4 and b.count(0) >= len(b) // 3:  # UTF-16 without a byte-order mark (SHEET-03)
+    if len(b) >= 4 and len(b) % 2 == 0 and b.count(0) >= len(b) // 3:  # UTF-16 without a byte-order mark (SHEET-03)
+        # fix round 3, R44-13: NULs mostly on one side (not all: Δ is 94 03 in UTF-16LE), and the candidate must
+        # decode strictly to text without NUL or other control characters than tab, CR and LF
         odd, even = b[1::2].count(0), b[0::2].count(0)
-        if odd >= 0.9 * (len(b) // 2) and even == 0:
-            return b.decode("utf-16-le", errors="replace")
-        if even >= 0.9 * ((len(b) + 1) // 2) and odd == 0:
-            return b.decode("utf-16-be", errors="replace")
+        enc = "utf-16-le" if odd > 2 * even else "utf-16-be" if even > 2 * odd else None
+        if enc:
+            try:
+                t16 = b.decode(enc)
+            except UnicodeDecodeError:
+                t16 = None
+            if t16 is not None and not any((ord(ch) < 32 and ch not in "\t\r\n") or 0x7F <= ord(ch) < 0xA0
+                                           or 0xD800 <= ord(ch) < 0xE000 for ch in t16):
+                return t16
     t = b.decode("utf-8", errors="replace")
     if t.startswith("\ufeff"):
         t = t[1:]
@@ -1014,6 +1053,40 @@ def _to_fixed4(x) -> float:
     return float(Decimal(float(x)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
 
 
+def _strict_json(obj, separators=None) -> str:
+    """JSON.stringify's output for a project: a NaN or infinite number as null and a lone UTF-16 surrogate as
+    its \\u escape, so the text is strict JSON and encodes as UTF-8 (review #39 PROJ-05/06; fix round 3, R44-15
+    shares it between the explicit save and the autosave)."""
+    def fin(o):
+        if isinstance(o, float) and not math.isfinite(o):
+            return None
+        if isinstance(o, dict):
+            return {k: fin(v) for k, v in o.items()}
+        if isinstance(o, (list, tuple)):
+            return [fin(v) for v in o]
+        return o
+    text = json.dumps(fin(obj), ensure_ascii=False, allow_nan=False, separators=separators)
+    return re.sub("[\ud800-\udfff]", lambda m: "\\u%04x" % ord(m.group()), text)
+
+
+# fix round 3, R44-15: what <input type=number> accepts (HTML "valid floating-point number"): no unary +, no
+# Infinity, no hexadecimal, digits after a dot, and a finite value (1e400 leaves the field empty)
+_HTML_NUM = re.compile(r"-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?", re.ASCII)
+
+
+def _html_number(raw):
+    """The value of a number field for what was typed, or None (empty field)."""
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        return float(raw) if math.isfinite(raw) else None
+    s = sh._trim(str(raw))
+    if not _HTML_NUM.fullmatch(s):
+        return None
+    v = float(s)
+    return v if math.isfinite(v) else None
+
+
 def _js_number(v):
     """Unary ``+v`` for the values dialogs hold (numbers and numeric strings); None for NaN."""
     if isinstance(v, bool):
@@ -1205,16 +1278,7 @@ class Project:
         """The .sciplot.json text (``saveProject``). As JSON.stringify: a NaN or infinite number is written as
         null and a lone UTF-16 surrogate as its \\u escape, so the file is strict JSON that the web app opens
         (review #39 PROJ-05, PROJ-06)."""
-        def fin(o):
-            if isinstance(o, float) and not math.isfinite(o):
-                return None
-            if isinstance(o, dict):
-                return {k: fin(v) for k, v in o.items()}
-            if isinstance(o, (list, tuple)):
-                return [fin(v) for v in o]
-            return o
-        text = json.dumps(fin(self.P), ensure_ascii=False, allow_nan=False)
-        return re.sub("[\ud800-\udfff]", lambda m: "\\u%04x" % ord(m.group()), text)
+        return _strict_json(self.P)
 
     def project_filename(self) -> str:
         P = self.P
@@ -1241,7 +1305,8 @@ class Project:
         """What ``autosave`` keeps (localStorage "sciplot.autosave"): the project JSON, or None when it
         has 4.5 million characters or more (the web app then skips the save). Call it after changes,
         e.g. on a timer, and keep the text where the app likes."""
-        s = json.dumps(self.P, ensure_ascii=False, separators=(",", ":"))
+        # fix round 3, R44-15: the same strict serialisation as to_json (no Infinity, lone surrogates escaped)
+        s = _strict_json(self.P, separators=(",", ":"))
         return s if _utf16_len(s) < 4.5e6 else None
 
     def restore_autosave(self, text) -> bool:
@@ -2563,13 +2628,13 @@ def _form_value(t: str, raw):
     if t == "number":
         if raw == "":
             return None
-        v = raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else _js_number(raw)
-        # text that is not a number ("1,5") leaves the field empty, as <input type=number> does (review #40 WIN-02)
-        return None if v != v else v
+        # text that is not a number ("1,5", "Infinity", "1e400") leaves the field empty, as <input type=number>
+        # does (review #40 WIN-02; fix round 3, R44-15)
+        return _html_number(raw)
     if t in ("color", "gradient"):
         return sh.js_str(raw) if _js_truthy(raw) else None
     if t == "pair":
-        a = [None if (x is None or x == "") else (x if isinstance(x, (int, float)) else _js_number(x)) for x in raw]
+        a = [None if (x is None or x == "") else _html_number(x) for x in raw]
         return None if all(x is None for x in a) else a
     raise AssertionError(t)
 
@@ -2689,9 +2754,10 @@ class PlotDetails:
 
     def edit_refline(self, i: int, **changes):
         self._need("reflines")
-        if "value" in changes and _js_number(changes["value"]) != _js_number(changes["value"]):
-            # review #40 WIN-02: a reference line at NaN is never drawn and broke the saved JSON
-            raise ValueError(f"reference line value is not a number: {changes['value']!r} (write 0.5, not 0,5)")
+        if "value" in changes and not math.isfinite(_js_number(changes["value"])):
+            # review #40 WIN-02: a reference line at NaN is never drawn and broke the saved JSON; fix round 3,
+            # R44-15: nor at infinity (1e400, Infinity)
+            raise ValueError(f"reference line value is not a number or not finite: {changes['value']!r} (write 0.5, not 0,5)")
         if i in self.rendered:
             self.edits.setdefault(i, {}).update(changes)
             self._read()

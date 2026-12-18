@@ -47,7 +47,7 @@ Example:
 License: MIT: ported from SciPlotStudio (c) 2026 Lê Hoài Phong (sciplot/sciplot.py, commit cde89d0); the pandas layer replaced by plain columns. The upstream MIT license text is included at the end of the header and must stay with the copy.
 
 Sources:
-    components/plotting/sciplot_core.py @ git blob b56776ef96b6a761cc7d38cde7e6d00f47a2f4e3
+    components/plotting/sciplot_core.py @ git blob 1f2861a448c19bc1fb55b00dc2eaf8495c5b18e1
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -271,6 +271,14 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     if not (np.isfinite(xsc) and xsc > 0) or len(np.unique(xv)) < deg + 1:
         return dict(none, error=f"rank-deficient: {len(np.unique(xv))} distinct x value(s) for {deg + 1} parameters")
     Z = np.vander((xv - xm) / xsc, deg + 1)
+    # fix round 3, R44-6: distinct x can still be numerically equal after scaling (x = 0, 1e-18, 2e-18, 1);
+    # the scaled design's singular values decide, and an ill-conditioned one (eps * cond > 1e-6) is refused too
+    sv = np.linalg.svd(Z, compute_uv=False)
+    if sv[-1] <= sv[0] * max(Z.shape) * np.finfo(float).eps:
+        return dict(none, error=f"rank-deficient: the x values give fewer than {deg + 1} numerically distinct columns")
+    cond = float(sv[0] / sv[-1])
+    if cond * np.finfo(float).eps > 1e-6:
+        return dict(none, error=f"ill-conditioned: condition number {cond:.2g} for {deg + 1} parameters (x values too clustered)")
     q, rr = np.linalg.qr(Z)
     bz = np.linalg.solve(rr, q.T @ yv)
     Zs = np.vander((xs - xm) / xsc, deg + 1)
@@ -288,8 +296,8 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
         warnings.append(f"no residual degree of freedom ({nn} points, {p} parameters): no confidence band")
     elif ci:
         s2 = resid @ resid / (nn - p)
-        ri = np.linalg.inv(rr)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Zs, s2 * ri @ ri.T, Zs))
+        # band SE = sqrt(s2) * |R^-T z| by a triangular solve (R44-7: no explicit inverse)
+        se = np.sqrt(s2) * np.linalg.norm(np.linalg.solve(rr.T, Zs.T), axis=0)
         t = stats.t.ppf(0.975, nn - p)
         lo, hi = ys - t * se, ys + t * se
     sst = ((yv - yv.mean()) ** 2).sum()
@@ -305,7 +313,11 @@ def pca(X, scale=True) -> dict:
     A = A[keep]
     if len(A) < 2:  # review #34 SP-M3
         raise ValueError(f"PCA needs at least 2 complete rows, got {len(A)}")
+    # fix round 3, R44-8: a constant column is detected before centring (the rounded mean of 0.1, 0.1, 0.1 leaves
+    # a residue of 1e-17 that scaling would turn into a full unit of variance) and set to exactly 0
+    const = (A == A[0]).all(axis=0)
     A = A - A.mean(axis=0)
+    A[:, const] = 0.0
     if scale:
         sd = A.std(axis=0, ddof=1)
         A = A / np.where(sd == 0, 1, sd)
@@ -416,13 +428,44 @@ def _to_float(v):
     return f
 
 
-def load_table(path, sheet=0, encoding=None) -> dict:
+def _unquoted(line):
+    """the characters of one line that are outside double quotes"""
+    out, q = [], False
+    for ch in line:
+        if ch == '"':
+            q = not q
+        elif not q:
+            out.append(ch)
+    return "".join(out)
+
+
+def _header_delimiter(text, name):
+    """fix round 3, R44-14: the delimiter when csv.Sniffer fails, from the header row outside quotes"""
+    lines = [l for l in text.splitlines() if l.strip()]
+    if not lines:
+        return ","
+    head = _unquoted(lines[0])
+    found = [d for d in (",", ";", "\t") if d in head]
+    if len(found) == 1:
+        return found[0]
+    body = [d for d in (",", ";", "\t") if any(d in _unquoted(l) for l in lines[1:])]
+    if found or body:
+        raise ValueError(f"{name}: the delimiter cannot be inferred (header has {found or 'none'}, rows have "
+                         f"{body or 'none'}); pass delimiter=")
+    return ","
+
+
+def load_table(path, sheet=0, encoding=None, delimiter=None) -> dict:
     """Read CSV / TSV / TXT (separator sniffed among , ; tab and space) or XLSX (openpyxl, imported only then) into
     {column: list}; numbers become floats, empty cells None. sheet: index or name for workbooks.
     Text files are decoded strictly (UTF-8 with or without BOM, or the given encoding): a file that does not decode
     raises ValueError instead of replacing characters such as the micro sign (review #34 QA-M3). Quoted cells may
     span lines. Repeated headers are renamed as pandas does (E, E.1, E.2; SP-H2). A row with more non-empty cells
-    than the header raises ValueError (QA-L1). Rows with no value are dropped from CSV and XLSX alike."""
+    than the header raises ValueError (QA-L1); a row with fewer cells is padded with None (missing trailing values).
+    Rows with no value are dropped from CSV and XLSX alike. delimiter: ',' ';' '\\t' or ' ' for a text file; by
+    default .tsv/.tab is tab-separated and other text is sniffed; when sniffing fails, the delimiter found in the
+    header row (outside quotes) is used, and a header with several candidates or none raises ValueError when the data
+    rows contain one (fix round 3, R44-14: 'x;z' over '1;2;3' was one column of text)."""
     path = Path(path)
     suf = path.suffix.lower()
     if suf in (".xlsx", ".xlsm"):
@@ -438,13 +481,17 @@ def load_table(path, sheet=0, encoding=None) -> dict:
         except UnicodeDecodeError as e:
             raise ValueError(f"{path.name}: not {encoding or 'UTF-8'} text ({e.reason} at byte {e.start}); "
                              "pass encoding=, e.g. 'cp1252' or 'latin-1'") from None
-        if suf in (".tsv", ".tab"):
+        if delimiter is not None:
+            if delimiter not in (",", ";", "\t", " "):
+                raise ValueError(f"delimiter must be ',', ';', a tab or a space, got {delimiter!r}")
+            delim = delimiter
+        elif suf in (".tsv", ".tab"):
             delim = "\t"
         else:
             try:
                 delim = csv.Sniffer().sniff(text[:20000], delimiters=",;\t ").delimiter
             except csv.Error:
-                delim = ","
+                delim = _header_delimiter(text, path.name)
         rows = [r for r in csv.reader(io.StringIO(text), delimiter=delim) if any(c.strip() for c in r)]
     if not rows:
         return {}
@@ -604,7 +651,11 @@ def bet(p, v, branch=None, bet_range=(0.05, 0.30)) -> dict:
     o = np.argsort(pp[ads])
     area, C = bet_area(pp[ads][o], vv[ads][o], *bet_range)
     warnings = []
-    if np.isfinite(C) and not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
+    lo, hi = bet_range
+    npts = int(((pp[ads] >= lo) & (pp[ads] <= hi) & (vv[ads] > 0)).sum())
+    if not (np.isfinite(C) and np.isfinite(area)):  # fix round 3, R44-9: no fit is not an admissible fit
+        warnings.append(f"no BET fit: {npts} adsorption point(s) with v > 0 in P/P0 {lo:g} to {hi:g}, at least 3 needed")
+    elif not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
         warnings.append(f"inadmissible BET fit (C = {C:.4g}, area = {area:.4g}): choose another P/P0 range")
     return {"S_BET_m2_g": area, "C": C, "ads": ads, "p": pp, "v": vv, "admissible": not warnings, "warnings": warnings}
 

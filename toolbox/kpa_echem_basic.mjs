@@ -45,7 +45,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and UI tables). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking. Reference electrode values also match SciPlotStudio (Le Hoai Phong, MIT); no SciPlotStudio code is copied.
  *
  * Sources:
- *     components/electrochemistry/echem-basic.mjs @ git blob 84c935fa8aa7f6db63665a24596bfb33839211f7
+ *     components/electrochemistry/echem-basic.mjs @ git blob 48c0a293509942d70fc4b7ed749da40f62cab415
  */
 // KPA-ECHEM-BASIC-01: electrocatalysis basics (potential scale, iR, LSV metrics, Tafel, Cdl/ECSA, cell, drift).
 // Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and the UI functions REFS, rheEquation,
@@ -596,8 +596,12 @@ function checkUnit(what, v, list) {
 }
 function stability(tests, opts = {}) {
   checkUnit('time unit ut', opts.ut, TIME_UNITS);
+  // fix round 3, R44-18: the kind and, for a potential trace, its unit are checked too ('kV' was read as V)
+  checkUnit('trace kind', opts.kind, ['E', 'I']);
+  if ((opts.kind || 'E') === 'E') checkUnit('potential unit uy', opts.uy, VOLT_UNITS);
+  if (opts.from !== undefined && !(typeof opts.from === 'number' && opts.from >= 0 && Number.isFinite(opts.from))) throw new RangeError(`from: a number of hours >= 0 (got ${JSON.stringify(opts.from)})`);
   const U = ecUI();
-  Object.assign(U.S.stb, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
+  Object.assign(U.S.stb, { kind: 'E', ut: 'h', uy: 'V', from: 0 }, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
   return U.stbCompute();
 }
 
@@ -674,7 +678,8 @@ class Electrolyzer {
     const h = this._num(hfr), f = this._num(fe);
     // review #41 UI-02: a curve FE outside (0, 100] used to fall back to the electrode FE; a bad HFR to none
     if (fe !== null && fe !== undefined && !(f > 0 && f <= 100)) throw new RangeError(`curve faradaic efficiency: a number in (0, 100] % (got ${JSON.stringify(fe)})`);
-    if (hfr !== null && hfr !== undefined && !(h >= 0)) throw new RangeError(`curve HFR: a number >= 0 ohm cm2 (got ${JSON.stringify(hfr)})`);
+    // fix round 3, R44-18: a supplied HFR must parse to a finite number ('abc' and Infinity gave null, and null >= 0)
+    if (hfr !== null && hfr !== undefined && !(h !== null && Number.isFinite(h) && h >= 0)) throw new RangeError(`curve HFR: a number >= 0 ohm cm2 (got ${JSON.stringify(hfr)})`);
     const id = this._id++;
     this.cell.ds.push({ id, file, sheet: null, pair: id, nPairs: 1, x: [...x], y: [...y], name: String(name).trim(), include, hfr: h > 0 ? h : null, fe: f > 0 && f <= 100 ? f : null });
     this.cell.auto = false;

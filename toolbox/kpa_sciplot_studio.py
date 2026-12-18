@@ -41,7 +41,7 @@ License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/studio.py and sciplot
 
 Sources:
     components/plotting/sciplot_plots.py @ git blob 04b864caee5f7515d1060f2ddc87a50bab8e5351 (embedded)
-    components/plotting/sciplot_studio.py @ git blob aca90638b8ee0f0d04815617f177774fcb14cdf2
+    components/plotting/sciplot_studio.py @ git blob 14c5de6dd649a0cd4050315d6f3d78e47533f744
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -2058,9 +2058,11 @@ def _safe_eval(expr, ns):
     """Evaluate a column formula without eval() (review #37 H1).
 
     Allowed: numbers, the names of ns, + - * / // % ** & | ~, comparisons, and calls of the functions in ns
-    with positional arguments; col() takes one quoted column name. Everything else (attributes, subscripts,
-    strings, keywords, comprehensions, lambdas ...) is refused before anything runs. Identifiers are read
-    after Python's NFKC normalisation, so look-alike characters cannot spell a refused construct.
+    with positional arguments; col() takes one quoted column name; the second argument of round() is an integer
+    literal from -15 to 15 (fix round 3, R44-10: round(i, 2) failed once every number became a float). Two
+    separate mechanisms: forms outside this list are refused by their syntax-tree type before anything runs
+    (attributes, subscripts, strings, keywords, comprehensions, lambdas ...); identifiers are normalised by
+    Python's parser (NFKC), so a look-alike name such as full-width ｉ is the allowed name i, never a new form.
     """
     import ast
     import operator as op
@@ -2096,6 +2098,13 @@ def _safe_eval(expr, ns):
                 if len(n.args) != 1 or not (isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
                     raise ValueError(f"{bad}: col()")
                 return ns["col"](n.args[0].value)
+            if n.func.id == "round" and len(n.args) == 2:
+                d = n.args[1]
+                neg = isinstance(d, ast.UnaryOp) and isinstance(d.op, ast.USub)
+                lit = d.operand if neg else d
+                if not (isinstance(lit, ast.Constant) and type(lit.value) is int and lit.value <= 15):
+                    raise ValueError(f"{bad}: round(x, k) needs k an integer from -15 to 15")
+                return ns["round"](ev(n.args[0]), -lit.value if neg else lit.value)
             return ns[n.func.id](*[ev(a) for a in n.args])
         raise ValueError(f"{bad}: {type(n).__name__}")
 
@@ -2404,19 +2413,23 @@ def _fit_series(ax, target, x, y, s, st, label, k):
         sv = np.linalg.svd(Z, compute_uv=False)
         if sv[-1] <= sv[0] * max(Z.shape) * np.finfo(float).eps:
             return refuse(f"rank-deficient: too few distinct x values for order {deg}")
+        # fix round 3, R44-7: an ill-conditioned design (clustered x) gives estimates with relative errors near
+        # eps * cond; above 1e-6 they are refused rather than reported
+        cond = float(sv[0] / sv[-1])
+        if cond * np.finfo(float).eps > 1e-6:
+            return refuse(f"ill-conditioned design for order {deg} (condition number {cond:.2g}): x values too clustered")
         q, rr = np.linalg.qr(Z)
         cz = np.linalg.solve(rr, q.T @ yf)
         yhat = Z @ cz
         dof = max(n - deg - 1, 1)
         s2 = float(((yf - yhat) ** 2).sum() / dof)
-        ri = np.linalg.inv(rr)
         T = np.zeros((deg + 1, deg + 1))
         for j in range(deg + 1):  # z**(deg-j) as a polynomial in x, highest power first
             pc = np.polynomial.polynomial.polypow([-xm / xsc, 1 / xsc], deg - j)[::-1]
             T[deg + 1 - len(pc):, j] = pc
         coef = T @ cz
-        cov = T @ (s2 * ri @ ri.T) @ T.T
-        se = np.sqrt(np.clip(np.diag(cov), 0, None))
+        # R44-7: SE = sqrt(s2) * row norms of T R^-1, by a triangular solve (forming T (R^T R)^-1 T^T lost 33 %)
+        se = math.sqrt(s2) * np.linalg.norm(np.linalg.solve(rr.T, T.T).T, axis=1)
         curve = lambda v: np.polyval(cz, (v - xm) / xsc)
     # } KPA PATCH ST-H2 was: ["    if kind == \"linear0\":  # y = a·x (qua gốc toạ độ)", "        a = float((xf @ yf) / (xf @ xf))", "        coef = np.array([a, 0.0])", "        yhat = a * xf", "        dof = max(n - 1, 1)", "        s2 = float(((yf - yhat) ** 2).sum() / dof)", "        se = np.array([math.sqrt(s2 / float(xf @ xf)), np.nan])", "    else:", "        X = np.vander(xf, deg + 1)", "        coef, *_ = np.linalg.lstsq(X, yf, rcond=None)", "        yhat = X @ coef", "        dof = max(n - deg - 1, 1)", "        s2 = float(((yf - yhat) ** 2).sum() / dof)", "        try:", "            se = np.sqrt(np.diag(s2 * np.linalg.inv(X.T @ X)))", "        except np.linalg.LinAlgError:", "            se = np.full(deg + 1, np.nan)"]
     ss_res = float(((yf - yhat) ** 2).sum())

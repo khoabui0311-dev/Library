@@ -32,7 +32,7 @@ Example:
 License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/app.js, commit cde89d0), ported to Python; the license text is reproduced in the toolbox file.
 
 Sources:
-    components/plotting/sciplot_sheet.py @ git blob 3f1d2d90f4807bfde67c6825201388e5fcd857e4
+    components/plotting/sciplot_sheet.py @ git blob 1e41edc6895450c164056047ff415cc14b193bd4
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -115,7 +115,10 @@ import re
 # * ``text_to_aoa`` keeps a line break inside a quoted CSV field (RFC 4180) when the quote opens the field
 #   and closes on a later line; upstream split the record (SHEET-02). A quote that never closes keeps the
 #   upstream line-by-line reading.
-# * ``decode_text`` reads UTF-16 without a byte-order mark (every other byte NUL) as UTF-16 (SHEET-03).
+# * ``decode_text`` reads UTF-16 without a byte-order mark as UTF-16 when the length is even, a third of the bytes
+#   are NUL and they fall mainly on one side, and the strict decoding has no control characters but tab, CR and LF
+#   (SHEET-03, fix round 3 R44-13); other byte strings take the upstream path (UTF-8, then Windows-1258).
+# * ``text_to_aoa`` with ``sep="auto"`` looks for the delimiter outside double-quoted fields (fix round 3, R44-13).
 # * ``parse_cell`` gives None for an integer beyond the double range, as JavaScript's Infinity -> null
 #   (SHEET-04), and ``num_from`` keeps a number that underflows to 0 (``1e-400``) as text (SHEET-05).
 # * ``num_from("1,2e-3")`` with ``dec="auto"`` is None (the one-cell guess has no exponent after a
@@ -431,20 +434,49 @@ def split_line(line: str, delim: str):
     return [_trim(x) for x in out]
 
 
+def _outside_quotes(text: str) -> str:
+    """The characters of ``text`` outside double-quoted fields: a quote opens a field only at its start (after a
+    delimiter candidate, a line start or spaces), as in ``split_line``; ``""`` inside a field is a quote."""
+    out, q, start, i = [], False, True, 0
+    while i < len(text):
+        c = text[i]
+        if q:
+            if c == '"':
+                if i + 1 < len(text) and text[i + 1] == '"':
+                    i += 1
+                else:
+                    q = False
+        elif c == '"' and start:
+            q = True
+        else:
+            out.append(c)
+            if c in "\t;,\n":
+                start = True
+            elif c != " ":
+                start = False
+        i += 1
+    return "".join(out)
+
+
 def text_to_aoa(text: str, sep: str = "auto", dec: str = "."):
     """Text -> rows of strings. ``sep``: auto, tab, comma, semicolon, space.
 
     Auto picks tab, else ``;``, else ``,`` (unless the decimal mark is a comma), else whitespace,
-    looking at the first 30 non-empty lines. Empty lines are dropped. Lines end at LF or CRLF."""
+    looking at the first 30 non-empty lines outside double quotes (fix round 3, R44-13: upstream also counts a
+    ``;`` inside a quoted field, so ``a,b`` over ``1,"a;<LF>b"`` was split at the semicolon); when no candidate is
+    outside quotes, the upstream choice on the whole text is kept. Empty lines are dropped. Lines end at LF or CRLF."""
     if text.startswith("\ufeff"):
         text = text[1:]
     raw = re.split(r"\r?\n", text)
     lines = [ln for ln in raw if _trim(ln) != ""]
-    sample = "\n".join(lines[:30])
+    raw_sample = "\n".join(lines[:30])
     delim = {"tab": "\t", "comma": ",", "semicolon": ";", "space": "ws"}.get(sep)
     if not delim:
-        delim = "\t" if "\t" in sample else ";" if ";" in sample else \
-            "," if (dec != "," and "," in sample) else "ws"
+        pick = lambda smp: "\t" if "\t" in smp else ";" if ";" in smp else \
+            "," if (dec != "," and "," in smp) else "ws"
+        delim = pick(_outside_quotes(raw_sample))
+        if delim == "ws":  # nothing outside quotes (one quoted column such as "1,5"): the upstream choice
+            delim = pick(raw_sample)
     if delim != "ws":
         lines = [ln for ln in _join_quoted(raw, delim) if _trim(ln) != ""]
     return [split_line(ln, delim) for ln in lines]
@@ -509,12 +541,19 @@ def decode_text(buf: bytes) -> str:
         return b[2:].decode("utf-16-le", errors="replace")
     if b[:2] == b"\xfe\xff":
         return b[2:].decode("utf-16-be", errors="replace")
-    if len(b) >= 4 and b.count(0) >= len(b) // 3:  # UTF-16 without a byte-order mark (SHEET-03)
+    if len(b) >= 4 and len(b) % 2 == 0 and b.count(0) >= len(b) // 3:  # UTF-16 without a byte-order mark (SHEET-03)
+        # fix round 3, R44-13: NULs mostly on one side (not all: Δ is 94 03 in UTF-16LE), and the candidate must
+        # decode strictly to text without NUL or other control characters than tab, CR and LF
         odd, even = b[1::2].count(0), b[0::2].count(0)
-        if odd >= 0.9 * (len(b) // 2) and even == 0:
-            return b.decode("utf-16-le", errors="replace")
-        if even >= 0.9 * ((len(b) + 1) // 2) and odd == 0:
-            return b.decode("utf-16-be", errors="replace")
+        enc = "utf-16-le" if odd > 2 * even else "utf-16-be" if even > 2 * odd else None
+        if enc:
+            try:
+                t16 = b.decode(enc)
+            except UnicodeDecodeError:
+                t16 = None
+            if t16 is not None and not any((ord(ch) < 32 and ch not in "\t\r\n") or 0x7F <= ord(ch) < 0xA0
+                                           or 0xD800 <= ord(ch) < 0xE000 for ch in t16):
+                return t16
     t = b.decode("utf-8", errors="replace")
     if t.startswith("\ufeff"):
         t = t[1:]
