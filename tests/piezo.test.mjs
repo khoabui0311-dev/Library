@@ -192,7 +192,7 @@ rel(T.taur, 0.5, 0.01, 'median tau_r'); rel(T.taud, 8, 0.01, 'median tau_d'); re
     ok(r.status === 'undefined' && /no load harmonic/.test(r.error) && r.S === undefined, `${lbl} load: sensitivity undefined`);
   }
   for (let s = 1; s <= 5; s++) { const g = Piezo.rng(s); ok(P.periodicResponse(t, V, Float64Array.from(t, () => Piezo.gauss(g)), { f }).status === 'undefined', `pure-noise load ${s} refused`); }
-  ok(/fewer than 4 samples per cycle/.test(P.periodicResponse(t, V, Float64Array.from(t, x => Math.sin(2 * Math.PI * 7 * x)), { f: 7 }).error), 'under-sampled frequency refused');
+  ok(/fewer than 4 usable samples per cycle/.test(P.periodicResponse(t, V, Float64Array.from(t, x => Math.sin(2 * Math.PI * 7 * x)), { f: 7 }).error), 'under-sampled frequency refused');
 }
 // PZ-M1: a flat load log gives no shift
 {
@@ -253,4 +253,46 @@ rel(T.taur, 0.5, 0.01, 'median tau_r'); rel(T.taud, 8, 0.01, 'median tau_d'); re
   rel(Piezo.cpeC(1e-5, 1, 1000), 1e-5, 1e-12, 'CPE with n = 1 is a capacitor');
 }
 
+/* ---------- fix round 3: the #44 review (Codex) counterexamples ---------- */
+{
+  const read = (h, a, m, o = {}) => P.readRecording([h, 'Voltage', m], a.map((v, k) => [v, k + 1, 2]), o);
+  // R44-2: mixed clocks refused; clock text never scaled by the unit; the row map uses a name not in the header
+  for (const a of [[0, '00:00:01', 500000], [0, 500000, '00:00:01']]) for (const o of [{}, { order: 'sort' }])
+    ok(/mixes numbers .* and clock or date text/.test(read('Time (µs)', a, 'Force (N)', o).error), `R44-2 mixed time ${JSON.stringify(a)} ${JSON.stringify(o)} refused`);
+  ok(JSON.stringify([...read('Time (µs)', ['00:00:00', '00:00:01', '00:00:02'], 'Force (N)').t]) === '[0,1,2]', 'R44-2 clock text stays in seconds under (µs)');
+  ok(JSON.stringify(read('Time', [0, 2, 1], '__row__ (V)', { order: 'sort' }).order) === '[0,2,1]', 'R44-2 row map with a "__row__ (V)" column');
+  const gap = read('Time', [0, '', 2], 'Force (N)');
+  ok(gap.t.length === 2 && gap.warnings.some(w => /1 row without a readable time left out \(row 1/.test(w)), 'R44-2 a row without time is reported');
+  // R44-3: analog inputs are volts; other units refused
+  for (const u of ['counts', 'MV']) ok(/not supported \(an analog input is read in V/.test(read('Time (s)', [0, 1, 2], `Analog input (${u})`).error), `R44-3 analog (${u}) refused`);
+  near(read('Time (s)', [0, 1, 2], 'Analog input (mV)').M[0], 0.002, 1e-15, 'R44-3 analog mV'); ok(read('Time (s)', [0, 1, 2], 'Analog input').M[0] === 2, 'R44-3 analog without unit read in V');
+  // R44-4: force units the Piezo block does not classify are read through the strict table; unknown units are named
+  near(read('Time (s)', [0, 1, 2], 'Force (mN)').M[0], 0.002, 1e-15, 'R44-4 mN'); ok(read('Time (s)', [0, 1, 2], 'Force (MN)').M[0] === 2e6, 'R44-4 MN');
+  const un = P.readRecording(['Time', 'Voltage', 'Force'], [[0, 1, 2], [1, 1, 2], [2, 1, 2]], { units: ['s', 'V', 'mN'] });
+  near(un.M[0], 0.002, 1e-15, 'R44-4 mN given in opt.units');
+  ok(read('Time (s)', [0, 1, 2], 'P (xyz)').warnings.some(w => /P \(xyz\) left out/.test(w)), 'R44-4 "P (xyz)" named in the warnings');
+  // R44-5: the cadence comes from the samples with time, voltage and load
+  const seq = (k, dt) => Array.from({ length: k }, (_, i) => i * dt), sn = x => Math.sin(2 * Math.PI * x);
+  for (const stride of [6, 7, 8]) {
+    const t = seq(800, 0.05), x = t.map((v, k) => (k % stride ? NaN : sn(v))), r = P.periodicResponse(t, x, x, { f: 1 });
+    ok(r.status === 'undefined' && r.S === undefined && /fewer than 4 usable samples/.test(r.error), `R44-5 every ${stride}th sample: undefined`);
+  }
+  { const t = seq(800, 0.05), x = t.map(sn); ok(P.periodicResponse(t, x, x, { f: 1 }).status === 'ok', 'R44-5 dense control ok'); }
+}
+{
+  // R44-1: Butler-Volmer fixtures of the review (tests/fixtures_review44_bv.json). Seed 3 of H and G2 passed chi2 = 4
+  // in the linear regime and returned a finite j0 with an SE; seed 7 of H claimed j0 > 0.0548 although half of it fits
+  const F = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures_review44_bv.json'), 'utf8')).cases;
+  for (const k of ['H3', 'G23', 'H7']) {
+    const r = P.polarizationFit(F[k].U, F[k].I, { cfg: 'three', Ae: 1, lim: false });
+    ok(Number.isNaN(r.j0) && r.status === 'j0-lower-bound' && !(r.se && ('logi0' in r.se || 'R' in r.se)), `R44-1 ${k}: j0 withheld, no SE of log j0 or R`);
+    ok(r.j0Lower > 0 && r.j0Lower < 0.5, `R44-1 ${k}: lower bound ${r.j0Lower} below the true 0.5 (or the infinite limit)`);
+  }
+  const h7 = P.polarizationFit(F.H7.U, F.H7.I, { cfg: 'three', Ae: 1, lim: false });
+  ok(h7.j0Lower < 0.054809 / 2, `R44-1 H7: the bound ${h7.j0Lower} lies below half the earlier claim (0.0548), which the data fit`);
+  for (const [k, j] of [['A1', 1e-4], ['A331', 1e-3]]) {
+    const r = P.polarizationFit(F[k].U, F[k].I, { cfg: 'three', Ae: k === 'A331' ? 0.5 : 1, lim: false });
+    ok(r.status === 'ok' && Math.abs(r.j0 / j - 1) < 0.05, `R44-1 identifiable control ${k}: j0 ${r.j0} reported`);
+  }
+}
 console.log(`ok piezo: ${n} checks`);
