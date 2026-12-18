@@ -35,7 +35,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Memb and Instr; membrane UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/membrane.mjs @ git blob 86d49757491354ab3d4da1faf3be4b6fb9387ddc
+ *     components/electrochemistry/membrane.mjs @ git blob b2a6cf0563f4b487f28b517ad3bb4bbe6a561414
  */
 // KPA-MEMBRANE-01: membrane ionic conductivity - resistance from impedance spectra (HF intercept, arc, spike, circuit
 // fit), sigma from through-plane or in-plane geometry with its uncertainty, stable plateaus of a temperature program,
@@ -1166,16 +1166,25 @@ const Memb = (() => {
     return null;
   }
   /* KPA PATCH MB-H1 { */
-  // SI prefix before Ω / ohm: M (mega) and m (milli) told apart by case; k, G either case; µ/μ/u micro
-  const zFactor = h => { const m = String(h).match(/(?:^|[^A-Za-zµμ])([GMkKmµμu]?)\s*(?:Ω|ω|ohm)/i); const p = m ? m[1] : ''; return p === 'G' || p === 'g' ? 1e9 : p === 'M' ? 1e6 : p === 'k' || p === 'K' ? 1e3 : p === 'm' ? 1e-3 : /[µμu]/.test(p) ? 1e-6 : 1; };
-  // frequency unit: kHz, MHz (mega) and mHz (milli)
-  const fFactor = h => { const m = String(h).match(/(?:^|[^A-Za-z])([kKMm]?)\s*hz/i); const p = m ? m[1] : ''; return p === 'M' ? 1e6 : p === 'k' || p === 'K' ? 1e3 : p === 'm' ? 1e-3 : 1; };
+  // Match a whole SI prefix, preserving case even for textual Ohm/Hz.
+  const prefixes = { '': 1, G: 1e9, M: 1e6, k: 1e3, m: 1e-3, µ: 1e-6, μ: 1e-6, u: 1e-6, n: 1e-9, p: 1e-12 };
+  function scaleOf(h, re) {
+    const m = String(h).match(re);
+    if (!m) return 1; // unlabelled column, working unit
+    if (!Object.hasOwn(prefixes, m[1])) throw new RangeError('unknown SI prefix in ' + h);
+    return prefixes[m[1]];
+  }
+  const zFactor = h => scaleOf(h, /(?:^|[\s([/])([A-Za-zµμ]*)(?:Ω|ω|ohms?)(?![A-Za-z])/i);
+  const fFactor = h => scaleOf(h, /(?:^|[\s([/])([A-Za-zµμ]*)hz\b/i);
   /* } KPA PATCH MB-H1 was: ["  const zFactor = h => (/m\\s*(ω|ohm)/i.test(h) ? 1e-3 : /k\\s*(ω|ohm)/i.test(h) ? 1e3 : /\\bM\\s*(Ω|ohm)/.test(h) ? 1e6 : 1);"] */
   const tFactor = h => (/(\/|\(|\[)\s*(min|minutes?)\b/i.test(h) ? 60 : /(\/|\(|\[)\s*(h|hr|hours?)\s*[)\]]?/i.test(h) ? 3600 : /(\/|\(|\[)\s*ms\b/i.test(h) ? 1e-3 : 1);
   const isK = h => /(\/|\(|\[)\s*k\s*[)\]]?\s*$|\bkelvin\b/i.test(h) && !/°/.test(h);
   /* KPA PATCH MB-H1b { */
-  // σ unit → S/cm: the prefix of S (m, µ/μ/u) times the length (cm → 1, m → 1e-2)
-  const sigFactor = h => { const m = String(h).match(/(?:^|[^A-Za-z])([mµμu]?)s\s*(?:\/|·|\s)?\s*(c?m)(?![A-Za-z])/i); if (!m) return 1; const p = m[1].toLowerCase(); return (p === 'm' ? 1e-3 : p ? 1e-6 : 1) * (m[2].toLowerCase() === 'm' ? 1e-2 : 1); };
+  const sigFactor = h => {
+    const re = /(?:^|[\s([/])([A-Za-zµμ]*)S\s*(?:\/|·|\s)?\s*(c?m)(?![A-Za-z])/;
+    const m = String(h).match(re);
+    return scaleOf(h, re) * (m && m[2] === 'm' ? 1e-2 : 1);
+  };
   /* } KPA PATCH MB-H1b was: ["  const sigFactor = h => (/ms\\s*\\/?\\s*cm|ms\\s*cm/i.test(h) ? 1e-3 : /s\\s*\\/\\s*m\\b|s\\s*m\\s*[-−⁻]/i.test(h) && !/cm/i.test(h) ? 1e-2 : /µs|μs|us\\s*\\/?\\s*cm/i.test(h) ? 1e-6 : 1);"] */
   /* number cells (decimal comma, minus variants); time cells may be hh:mm:ss */
   const numOf = v => (typeof Instr !== 'undefined' ? Instr.num(v) : +v);
@@ -1356,7 +1365,8 @@ function membraneResistance(spectrum, opts = {}) {
     const spikeAfter = c >= 0 && s.y.slice(c + 1).some(v => v > 1.2 * s.y[c] + 1e-12);
     if (spikeAfter && tot.R > s.x[c] * (1 + TOL_CUSP))
       flag = `the ${tot.used} estimate ${tot.R.toPrecision(4)} Ω lies beyond Z′ at the −Z″ minimum (${s.x[c].toPrecision(4)} Ω): the arc is not resolved (its apex may lie above the highest frequency)`;
-    if (!flag && tot.used === 'hf' && /extrapolated/.test(tot.note || '')) {
+    const partialFit = /on the high-frequency points/.test(tot.note || '');
+    if (!flag && (partialFit || (tot.used === 'hf' && /extrapolated/.test(tot.note || '')))) {
       const h = Memb.hfIntercept(s), i = h.i0;
       if (i + 1 < n && s.y[i + 1] < s.y[i]) flag = `the high-frequency intercept ${tot.R.toPrecision(4)} Ω was extrapolated along a falling arc tail (−Z″ decreases over the first points)`;
       else {
