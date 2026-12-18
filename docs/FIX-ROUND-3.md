@@ -54,5 +54,8 @@ points) is written in the tool's `limits`, and the app must show what was read a
   R44-13 auto delimiter and BOM-less UTF-16 (SCIPLOT-SHEET-01); R44-14 load_table sniffing (SCIPLOT-01); #43 Trasatti
   repeated selection and comma text (CV-01). Each was checked on the current code.
 - DEV TOOLING (not in a copied tool) · #43 QA-24-06 generator collision analysis (walrus defaults, conditional imports;
-  no current bundle affected); R44-16 `js_imports` and `unpatch_py` marker checks; R44-17 breadth of the sheet parity
-  exemption.
+  no current bundle affected); R44-17 breadth of the sheet parity exemption.
+- FIXED LATER · R44-16: `js_imports` reads a token stream (multiline, same-line and comment cases) and `unpatch_py`
+  fails closed on nested, mismatched, duplicate and unclosed markers. Taken from branch `claude/gifted-rubin-fz4paa`
+  (commit 482760c); tests in `tests/test_r44_16_build_guards.py` (14 of 23 fail on the previous code). The generated
+  `toolbox/` is unchanged.
