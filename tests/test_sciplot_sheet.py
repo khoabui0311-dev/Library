@@ -152,9 +152,7 @@ def _same(a, b):
     return a == b
 
 
-def run_parity(cases):
-    if NODE is None:
-        pytest.skip("node not installed")
+def _run_js(cases):
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         h = Path(d) / "harness.mjs"
@@ -162,34 +160,119 @@ def run_parity(cases):
         p = subprocess.run([NODE, str(h), str(APP_JS)], input=json.dumps(cases), capture_output=True,
                            text=True, timeout=300)
     assert p.returncode == 0, p.stderr[-2000:]
-    js = json.loads(p.stdout)
-    bad, excused = [], 0
+    return json.loads(p.stdout)
+
+
+def run_parity(cases, py=None, max_excused=0.05):
+    """py: the port's evaluation (default _py; a deliberately broken one in test_r44_17_*)."""
+    if NODE is None:
+        pytest.skip("node not installed")
+    py = py or _py
+    js = _run_js(cases)
+    bad, cand = [], []
     for c, j in zip(cases, js):
-        py = _py(*c)
-        if not _same(py, j):
+        out = py(*c)
+        if not _same(out, j):
             if _deviation_input(c):
-                excused += 1
+                cand.append((c, j, out))
                 continue
-            bad.append((c, j, py))
+            bad.append((c, j, out))
+    # fix round 3, R44-17: a match of a deviation pattern is not enough. A cell operation (one value in, one
+    # value out) is excused only for the value the deviation predicts; any other operation only when the case
+    # with its deviating tokens replaced by a neutral number gives the same result in both implementations, so
+    # an unrelated mismatch beside a genuine exception still fails
+    multi = [(c, j, out) for c, j, out in cand if c[0] not in _CELL_OPS]
+    for c, j, out in cand:
+        if c[0] in _CELL_OPS and not _cell_deviation_expected(c, j, out):
+            bad.append((c, j, out))
+    if multi:
+        neutral = [_neutralize(c) for c, _, _ in multi]
+        for (c, j, out), nc, nj in zip(multi, neutral, _run_js(neutral)):
+            if nc == c or not _same(py(*nc), nj):
+                bad.append((c, j, out))
     assert not bad, f"{len(bad)} of {len(cases)} differ; first: {bad[:3]}"
-    assert excused <= 0.05 * len(cases), excused          # the deviations stay a small, named class
+    assert len(cand) <= max_excused * len(cases), len(cand)          # the deviations stay a small, named class
     return js
 
 
-_DEV_ZERO = re.compile(r"(?<![\d.,])[-+\u2212\u2013]?0+[\u00a0\u202f\u2009' ]*[.,]\d{3}(?!\d)")
-_DEV_UNDERFLOW = re.compile(r"[eE]-\d{3,}")
+_SP = "[\u00a0\u202f\u2009' ]"
+# SHEET-01: a zero integer part, a mark and exactly three digits, as a whole number token (0,125 · -0.500 · 0 ,125);
+# a comma may border it (it can be the delimiter), a letter, digit or dot may not (0.125abc is text)
+_DEV_ZERO = re.compile(r"(?<![\w.])[-+\u2212\u2013]?0+" + _SP + r"*[.,]\d{3}(?![\w.])")
+# SHEET-05: an exponent that underflows to zero with a non-zero mantissa, as a whole number token
+_DEV_EXP = re.compile(r"(?<![\w.])[-+\u2212\u2013]?(\d*[.,]?\d*)[eE]([-+\u2212]?\d+)(?![\w.])")
+_CELL_OPS = ("numFrom", "isNumStr", "parseCell")
+
+
+def _underflows(tok):
+    m = _DEV_EXP.fullmatch(tok)
+    if not m or not re.search(r"[1-9]", m.group(1)):
+        return False
+    try:
+        return float(m.group(1).replace(",", ".") + "e" + m.group(2).replace("\u2212", "-")) == 0.0
+    except ValueError:
+        return False
+
+
+def _dev_tokens(text):
+    """the tokens of the documented deviations in one string"""
+    toks = [m.group(0) for m in _DEV_ZERO.finditer(text)]
+    toks += [m.group(0) for m in _DEV_EXP.finditer(text) if _underflows(m.group(0))]
+    return toks
+
+
+def _strings(x):
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, list):
+        for v in x:
+            yield from _strings(v)
 
 
 def _deviation_input(case):
-    """Inputs of the documented deviations from upstream (module docstring, review #38): a zero integer
-    part before a mark and three digits (SHEET-01), an underflowing exponent (SHEET-05). They are
-    asserted separately in test_review38_*."""
-    raw = json.dumps(case[2], ensure_ascii=False)
-    # numbers may hold group spaces (0,63 1): look at the text as written and with those spaces removed
-    for t in (raw, re.sub("[\u00a0\u202f\u2009' ]", "", raw)):
-        if _DEV_ZERO.search(t) or _DEV_UNDERFLOW.search(t):
+    """Inputs of the documented deviations from upstream (module docstring, review #38): a zero integer part
+    before a mark and three digits (SHEET-01), an underflowing exponent (SHEET-05). They are asserted
+    separately in test_review38_*. Numbers may hold group spaces (0,63 1): looked at with those removed too."""
+    for t in _strings(case[2]):
+        if _dev_tokens(t) or _dev_tokens(re.sub(_SP, "", t)):
             return True
     return False
+
+
+def _cell_deviation_expected(case, js, py):
+    """a one-cell operation: the port's value is the one its deviation predicts"""
+    fn, _, args = case
+    cell = re.sub(_SP, "", args[0]) if isinstance(args[0], str) else args[0]
+    if not isinstance(cell, str):
+        return False
+    pv, jv = py.get("v"), js.get("v")
+    if _underflows(cell.strip()):               # stays text / not a number; upstream reads 0
+        return {"numFrom": pv is None, "isNumStr": pv is False, "parseCell": pv == args[0]}[fn] and jv in (0, True, 0.0)
+    if _DEV_ZERO.fullmatch(cell.strip()):       # never a thousands group: upstream's |v| is 1000 x the port's, or
+        if fn == "isNumStr":                     # the port has no number where the mark must be a group (dec '.')
+            return False                         # the deviation does not change whether it is a number
+        if not isinstance(jv, (int, float)) or isinstance(jv, bool):
+            return False
+        if pv is None:
+            return fn == "numFrom" and args[1] == "." and "," in cell and float(jv).is_integer()
+        return isinstance(pv, (int, float)) and abs(abs(jv) - 1000 * abs(pv)) <= 1e-9 * abs(jv)
+    return False
+
+
+def _neutralize(case):
+    """the case with each deviating token replaced by 7 (also inside group-spaced numbers)"""
+    def sub(t):
+        for tok in sorted(set(_dev_tokens(t)), key=len, reverse=True):
+            t = t.replace(tok, "7")
+        if _dev_tokens(re.sub(_SP, "", t)):
+            t = re.sub(_SP, "", t)
+            for tok in sorted(set(_dev_tokens(t)), key=len, reverse=True):
+                t = t.replace(tok, "7")
+        return t
+
+    def walk(x):
+        return sub(x) if isinstance(x, str) else [walk(v) for v in x] if isinstance(x, list) else x
+    return [case[0], case[1], walk(case[2])]
 
 
 # ------------------------------------------------------------------ generated inputs
@@ -600,3 +683,38 @@ def test_review38_utf16_without_bom_and_number_edges():
     assert sh.parse_cell(10 ** 400) is None and sh.parse_cell(-(10 ** 400)) is None and sh.parse_cell(10 ** 20) == 1e20
     assert sh.num_from("1e-400") is None and sh.parse_cell("1e-400") == "1e-400" and sh.num_from("0e-400") == 0
     assert sh.num_from("1e-300") == 1e-300
+
+
+def test_r44_17_exemption_is_per_cell_and_counterfactual():
+    """Fix round 3, R44-17: 1e-100 does not underflow and 0.125abc is not a number token; a deliberately
+    unrelated mismatch beside a genuine exception fails."""
+    assert not _deviation_input(["parseCell", ".", ["1e-100"]])
+    assert not _deviation_input(["parseCell", ".", ["0.125abc"]])
+    assert _deviation_input(["parseCell", ".", ["1e-400"]]) and _deviation_input(["numFrom", ".", ["0,125", "auto"]])
+    if NODE is None:
+        pytest.skip("node not installed")
+    genuine = [["numFrom", ".", ["0,125", "auto"]], ["parseCell", ".", ["1e-400", "auto"]],
+               ["aoaToCols", ".", [[["x", "y"], ["0,125", "1"], ["0,250", "2"]], 0, "auto", "auto"]]]
+    run_parity(genuine, max_excused=1)                     # genuine exceptions pass
+
+    def broken(fn, loc, args):                             # a bug unrelated to the deviation, in the same case
+        out = _py(fn, loc, args)
+        if fn == "aoaToCols" and "v" in out:
+            out["v"]["cols"][-1]["data"][-1] = 99.0
+        if fn == "numFrom" and "v" in out:
+            out["v"] = 0.5
+        return out
+    for case in genuine[::2]:
+        with pytest.raises(AssertionError, match="differ"):
+            run_parity([case], py=broken, max_excused=1)
+
+
+def test_r44_13_quoted_delimiter_and_utf16_without_bom():
+    """Fix round 3, R44-13: a ';' inside a quoted field no longer picks the delimiter; BOM-less UTF-16 with
+    characters whose high byte is not 0 (Δ, ε) is read, and a byte string that does not decode cleanly is not."""
+    assert sh.text_to_aoa('a,b\n1,"a;\nb"') == [["a", "b"], ["1", "a;\nb"]]
+    assert sh.text_to_aoa('"1,5"\n"2,5"') == [["1,5"], ["2,5"]]          # one quoted column: upstream choice kept
+    for enc in ("utf-16-le", "utf-16-be"):
+        assert sh.decode_text("t,Δε\n1,2\n".encode(enc)) == "t,Δε\n1,2\n"
+    assert sh.decode_text(b"a\x00\x01\x00b\x00") == "a\x00\x01\x00b\x00"     # a control character: not UTF-16
+    assert sh.decode_text(b"ab\x00\x00\x00") == "ab\x00\x00\x00"          # odd length: unchanged
