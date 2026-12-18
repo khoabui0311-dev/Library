@@ -31,7 +31,7 @@ License: KPA original code (no third-party code copied). No public license asser
 Sources:
     components/electrochemistry/core.py @ git blob c7e6e1f9aa4039b03f14be57efc513ebdc80735b
     components/workbook/workbook.py @ git blob 91b6e99015ecf8a2af470789b13761ebefb3b7c0
-    components/workbook/table_import.py @ git blob d2d7f252cb30a3e2eb418625d9bb266e50497141
+    components/workbook/table_import.py @ git blob 997fe1935df046efa5f8c80d4430d57751636dc6
 """
 from copy import deepcopy
 from dataclasses import dataclass
@@ -425,7 +425,7 @@ def _assemble(dataset_id, rows, row_ids, headers, mapping, decimal, origin):
         raise ValueError('Empty or oversized table')
     if not isinstance(mapping, list) or not mapping:
         raise ValueError('Explicit column mapping required')
-    used, cols = set(), []
+    used, cols, frozen_mapping = set(), [], []
     for spec in mapping:
         if set(spec) != {'index', 'id', 'label', 'quantity', 'unit'}:
             raise ValueError('Invalid column mapping')
@@ -433,6 +433,9 @@ def _assemble(dataset_id, rows, row_ids, headers, mapping, decimal, origin):
         if type(i) is not int or not 0 <= i < len(headers) or i in used:
             raise ValueError('Invalid or duplicate source column')
         used.add(i)
+        # Detach the mapping entry without copying arbitrary invalid metadata.
+        spec = {k: spec[k] for k in ('index', 'id', 'label', 'quantity', 'unit')}
+        frozen_mapping.append(spec)
         vals = []
         for row_id, row in zip(row_ids, rows):
             v = row[i]
@@ -450,7 +453,7 @@ def _assemble(dataset_id, rows, row_ids, headers, mapping, decimal, origin):
             vals.append(value)
         cols.append({**{k: spec[k] for k in ('id', 'label', 'quantity', 'unit')}, 'values': vals})
     book = snapshot(dataset_id, 0, row_ids, cols)
-    record = dict(origin, decimal=decimal, headers=headers, mapping=mapping,
+    record = dict(origin, decimal=decimal, headers=headers, mapping=frozen_mapping,
                   omitted_columns=[i for i in range(len(headers)) if i not in used],
                   row_ids=row_ids, dataset_sha256=book['sha256'])
     # Record hashes original bytes but does not store them; caller archives separately.
