@@ -304,5 +304,5 @@ function mprFile({ ids, rows, setText = '', log = null, date = '12/17/26', start
 }
 
 // last, so that a test run with one patch removed reaches the behaviour checks first
-ok(JSON.stringify(patchIds(tool)) === JSON.stringify(['IO-H2', 'IO-M2', 'IO-M2b', 'IO-H1', 'IO-H2b', 'IO-M1', 'IO-L1', 'IO-H4', 'IO-H4b', 'IO-H4c', 'IO-H4d', 'IO-L2']), 'recorded patches: ' + patchIds(tool).join(' '));
+ok(JSON.stringify(patchIds(tool)) === JSON.stringify(['IO-H2', 'IO-M2', 'IO-M2b', 'IO-H1', 'IO-R3-header', 'IO-H2b', 'IO-M1', 'IO-L1', 'IO-R3-length', 'IO-H4', 'IO-H4b', 'IO-R3-layout', 'IO-H4c', 'IO-H4d', 'IO-L2']), 'recorded patches: ' + patchIds(tool).join(' '));
 console.log(`ok instrument-io: ${n} checks`);

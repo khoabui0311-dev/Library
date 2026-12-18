@@ -236,6 +236,24 @@ rel(T.taur, 0.5, 0.01, 'median tau_r'); rel(T.taud, 8, 0.01, 'median tau_d'); re
   const D = P.polarizationFit(...gen(pA, 599, 0, 1), { cfg: 'three', lim: false });
   ok(D.nIn === 600 && D.n === 300 && D.warnings.includes('decimated'), `decimation reported: ${D.n} of ${D.nIn} (every 2nd)`);
 }
+// fix round 3 (R44-1, R44-5): no finite j0 for the review's ohmic fixtures, including the null seeds with the largest
+// statistic; an identifiable control keeps j0 and its SE; a hole of more than a quarter cycle is refused
+{
+  const F = JSON.parse(readFileSync(join(ROOT, 'tests/piezo-bv-r44.json'), 'utf8'));
+  for (const k of Object.keys(F).filter(x => x[0] !== '_')) {
+    const [U, I] = F[k], r = P.polarizationFit(U, I, { cfg: 'three', Ae: 1, lim: false });
+    ok(Number.isNaN(r.j0) && r.status !== 'ok' && r.se === null, `${k}: no finite j0 and no SE (dChi2 ${r.dChi2Inf})`);
+    rel(r.R, 10, 0.01, `${k}: R is the ohmic resistance`);
+  }
+  const g = Piezo.rng(5), nf = Piezo.FC / (Piezo.RG * 298.15), U = [], I = [];
+  for (let k = 0; k <= 80; k++) { const u = -0.2 + 0.4 * k / 80; U.push(u); I.push(Piezo.cellI(u, { cfg: 'three', Ae: 1, R: 2, Eeq: 0, i0: 1e-4, alpha: 0.5, nf, ila: Infinity, ilc: Infinity }) * (1 + 0.005 * Piezo.gauss(g))); }
+  const A = P.polarizationFit(U, I, { cfg: 'three', lim: false });
+  ok(A.status === 'ok' && A.dChi2Inf > 1e4 && A.se && A.se.logi0 > 0, 'identifiable control: j0 kept with an SE');
+  const t = Array.from({ length: 800 }, (_, k) => k * 0.05);
+  const xg = t.map((v, k) => (k > 300 && k < 340 ? NaN : Math.sin(2 * Math.PI * v)));
+  ok(/gap/.test(P.periodicResponse(t, xg, xg, { f: 1 }).error || ''), 'a two-second hole in the window is refused');
+  ok(P.periodicResponse(t, t.map(v => Math.sin(2 * Math.PI * v)), t.map(v => Math.sin(2 * Math.PI * v)), { f: 1 }).status === 'ok', 'complete sampling: ok');
+}
 // PZ-Q-L2, Q-M1, Q-M2: the per-rate analysis is returned, the Ru and Klingler-Kochi limits are flagged
 {
   const run = (o, Ru) => P.cvRateSeries([0.01, 0.05, 0.2, 1].map(v => { const s = Piezo.simCV({ E0: 0, n: 1, D: 1e-5, c: 1e-6, A: 0.1, Cdl: 0, Ei: -0.6, Ef: 0.6, v, cycles: 1, ...o }); return { v: v * 1000, E: s.E, I: s.I }; }), { c_mM: 1, A: 0.1, Ru });

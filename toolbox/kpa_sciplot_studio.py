@@ -18,7 +18,7 @@ Requires: matplotlib, numpy, pandas, adjustText (optional, imported inside a fun
 
 Limits: Upstream code except the import line (sciplot -> sciplot_plots, embedded whole in the toolbox file as its own module) and 9 recorded review patches (# KPA PATCH markers keep the original lines; tools/kpa_patch.py unpatch_py restores upstream). Importing it switches Matplotlib to the Agg backend and applies the SciPlot theme for the whole process, so it suits an app that shows the returned PNG, not plt.show(). Workbooks are kept in the module-level BOOKS dict (one per process). Formulas are not run by eval: an AST whitelist allows numbers, the workbook functions and constants, i, col("name"), arithmetic, & | ~ and comparisons; any other construct is refused with ValueError before anything runs (review #37 H1). A column counts as numeric when at least 80 % of its filled cells parse; the others become text; set_book returns per column what the typing changed (coerced: cells turned into NaN, decimal commas, d,ddd read as a decimal comma, mixed separators), it does not refuse them. Series fits are computed on centred and scaled x (accurate with absolute time stamps); a rank-deficient fit, a single x value or linear0 with x = 0 draws no curve and gives a fit_error row. unstack keeps rows with an empty group cell as a (blank) group. Formulas are evaluated with numpy warnings off, so division by zero, log(0) or sqrt(<0) give empty cells (review #39 PROJ-04); render_graph reports y2scale for the right axis (review #40 WIN-01). Pixel boxes are those of the PNG of render_graph (bbox_inches tight, padded 0.06 in), with two upstream defects found by the tests: the xlabel and ylabel boxes are off across their axis by the margin of the crop box (about 9 px left and 7 px up at 100 dpi, more with a second axis), because the labels are measured after savefig without a new draw; and w, h are rounded from the box while the PNG is truncated, so they can exceed the image size by 1 px (use the PNG size). The plot, axes, title, legend, legend-entry and text boxes are exact. The JSON graph format is the one of the web Studio (docs/app.js); it is not separately specified here.
 
-Validation: tests/test_sciplot_studio.py (54 tests): the component equals docs/studio.py except the one import line; the toolbox file embeds sciplot_plots.py unchanged as a separate module; workbook typing (decimal comma, 80 % rule); formulas against numpy, refusal of forbidden keywords, of the NFKC look-alike sandbox escape (3 characters, no side effect) and of 19 non-whitelisted constructs; unstack; scatter fits (linear, through the origin, quadratic): coefficients, standard errors, R2 and n against numpy least squares; columns grouped, stacked and 100 % stacked with the legend order and series index; second Y axis, log axis and limits, reference lines, texts; XPS roles and reversed axis; LSV eta10 and Tafel slope through the engine equal to SCIPLOT-PLOTS-01; Tauc gap and BET area; 13 further kinds render; hit boxes of the plot, title and legend entries equal the Matplotlib extents to 0.2 px and the axis-label offset is pinned to the crop margin; export_graph and export_panel to PNG, PDF, SVG and TIFF; empty graph and unknown kind; language switch; review #37: fits at x offsets 0, 1e6, 1e8 and 1.7e9 (linear, poly2, poly3) against exact rational least squares (coefficients 1e-8, SE 1e-6, R2 1e-9) and the drawn curve; rank-deficient and x = 0 fits reported; coercion report; blank unstack groups; the recorded patch list.
+Validation: tests/test_sciplot_studio.py (54 tests): the component equals docs/studio.py except the one import line; the toolbox file embeds sciplot_plots.py unchanged as a separate module; workbook typing (decimal comma, 80 % rule); formulas against numpy, refusal of forbidden keywords, of the NFKC look-alike sandbox escape (3 characters, no side effect) and of 19 non-whitelisted constructs; unstack; scatter fits (linear, through the origin, quadratic): coefficients, standard errors, R2 and n against numpy least squares; columns grouped, stacked and 100 % stacked with the legend order and series index; second Y axis, log axis and limits, reference lines, texts; XPS roles and reversed axis; LSV eta10 and Tafel slope through the engine equal to SCIPLOT-PLOTS-01; Tauc gap and BET area; 13 further kinds render; hit boxes of the plot, title and legend entries equal the Matplotlib extents to 0.2 px and the axis-label offset is pinned to the crop margin; export_graph and export_panel to PNG, PDF, SVG and TIFF; empty graph and unknown kind; language switch; review #37: fits at x offsets 0, 1e6, 1e8 and 1.7e9 (linear, poly2, poly3) against exact rational least squares (coefficients 1e-8, SE 1e-6, R2 1e-9) and the drawn curve; rank-deficient and x = 0 fits reported; coercion report; blank unstack groups; the recorded patch list. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
 
 Example:
     import json, base64
@@ -41,7 +41,7 @@ License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/studio.py and sciplot
 
 Sources:
     components/plotting/sciplot_plots.py @ git blob 04b864caee5f7515d1060f2ddc87a50bab8e5351 (embedded)
-    components/plotting/sciplot_studio.py @ git blob aca90638b8ee0f0d04815617f177774fcb14cdf2
+    components/plotting/sciplot_studio.py @ git blob e1b5e2ea53f55639d30e87e5e4f5bd9106af2bc8
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -2096,7 +2096,15 @@ def _safe_eval(expr, ns):
                 if len(n.args) != 1 or not (isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
                     raise ValueError(f"{bad}: col()")
                 return ns["col"](n.args[0].value)
-            return ns[n.func.id](*[ev(a) for a in n.args])
+            args = [ev(a) for a in n.args]
+            if n.func.id == "round" and len(args) == 2:  # fix round 3 (R44-10): decimals must stay an integer
+                d = n.args[1]
+                if not (isinstance(d, ast.Constant) and type(d.value) is int and -15 <= d.value <= 15) and not (
+                        isinstance(d, ast.UnaryOp) and isinstance(d.op, ast.USub) and isinstance(d.operand, ast.Constant)
+                        and type(d.operand.value) is int and d.operand.value <= 15):
+                    raise ValueError(f"{bad}: round() takes a whole number of decimals from -15 to 15")
+                args[1] = int(args[1])
+            return ns[n.func.id](*args)
         raise ValueError(f"{bad}: {type(n).__name__}")
 
     try:
@@ -2415,8 +2423,9 @@ def _fit_series(ax, target, x, y, s, st, label, k):
             pc = np.polynomial.polynomial.polypow([-xm / xsc, 1 / xsc], deg - j)[::-1]
             T[deg + 1 - len(pc):, j] = pc
         coef = T @ cz
-        cov = T @ (s2 * ri @ ri.T) @ T.T
-        se = np.sqrt(np.clip(np.diag(cov), 0, None))
+        # Transform the square root first. Forming the full covariance
+        # squares the condition number and cancels small diagonal terms.
+        se = math.sqrt(s2) * np.linalg.norm(T @ ri, axis=1)
         curve = lambda v: np.polyval(cz, (v - xm) / xsc)
     # } KPA PATCH ST-H2 was: ["    if kind == \"linear0\":  # y = a·x (qua gốc toạ độ)", "        a = float((xf @ yf) / (xf @ xf))", "        coef = np.array([a, 0.0])", "        yhat = a * xf", "        dof = max(n - 1, 1)", "        s2 = float(((yf - yhat) ** 2).sum() / dof)", "        se = np.array([math.sqrt(s2 / float(xf @ xf)), np.nan])", "    else:", "        X = np.vander(xf, deg + 1)", "        coef, *_ = np.linalg.lstsq(X, yf, rcond=None)", "        yhat = X @ coef", "        dof = max(n - deg - 1, 1)", "        s2 = float(((yf - yhat) ** 2).sum() / dof)", "        try:", "            se = np.sqrt(np.diag(s2 * np.linalg.inv(X.T @ X)))", "        except np.linalg.LinAlgError:", "            se = np.full(deg + 1, np.nan)"]
     ss_res = float(((yf - yhat) ** 2).sum())

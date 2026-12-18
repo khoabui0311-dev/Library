@@ -193,6 +193,8 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     if not (np.isfinite(xsc) and xsc > 0) or len(np.unique(xv)) < deg + 1:
         return dict(none, error=f"rank-deficient: {len(np.unique(xv))} distinct x value(s) for {deg + 1} parameters")
     Z = np.vander((xv - xm) / xsc, deg + 1)
+    if np.linalg.matrix_rank(Z) < deg + 1:
+        return dict(none, error="rank-deficient: numerically dependent polynomial columns")
     q, rr = np.linalg.qr(Z)
     bz = np.linalg.solve(rr, q.T @ yv)
     Zs = np.vander((xs - xm) / xsc, deg + 1)
@@ -227,7 +229,10 @@ def pca(X, scale=True) -> dict:
     A = A[keep]
     if len(A) < 2:  # review #34 SP-M3
         raise ValueError(f"PCA needs at least 2 complete rows, got {len(A)}")
+    # Equal binary values need not equal their floating-point mean.
+    constant = np.all(A == A[0], axis=0)
     A = A - A.mean(axis=0)
+    A[:, constant] = 0
     if scale:
         sd = A.std(axis=0, ddof=1)
         A = A / np.where(sd == 0, 1, sd)
@@ -526,7 +531,9 @@ def bet(p, v, branch=None, bet_range=(0.05, 0.30)) -> dict:
     o = np.argsort(pp[ads])
     area, C = bet_area(pp[ads][o], vv[ads][o], *bet_range)
     warnings = []
-    if np.isfinite(C) and not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
+    if not (np.isfinite(C) and np.isfinite(area)):  # fix round 3 (R44-9): no fit is not an admissible fit
+        warnings.append(f"no BET fit: fewer than 3 points with v > 0 in P/P0 {bet_range[0]}-{bet_range[1]}")
+    elif not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
         warnings.append(f"inadmissible BET fit (C = {C:.4g}, area = {area:.4g}): choose another P/P0 range")
     return {"S_BET_m2_g": area, "C": C, "ads": ads, "p": pp, "v": vv, "admissible": not warnings, "warnings": warnings}
 

@@ -182,4 +182,7 @@ function rqq({ Rs, Rb, Qb, nb, Qdl, ndl, L = 0, f1 = 1e6 }) {
 {
   same(patchIds(read('components/electrochemistry/membrane.mjs')), ['MB-M2', 'MB-H4', 'MB-M2b', 'MB-H1', 'MB-H1b', 'MB-M1', 'MB-H1c', 'MB-H1d', 'MB-M1b', 'MB-H2', 'MB-H2b', 'MB-M1c', 'MB-M1d'], 'patch list');
 }
+// fix round 3 (#43 membrane L3): frequencies must be finite numbers
+for (const fbad of [[Infinity, 200, 100], ['300', 200, 100]])
+  ok(M.membraneResistance({ f: fbad, x: [20, 40, 60], y: [10, 20, 10] }, { method: 'min' }).error, `frequency ${fbad[0]} refused`);
 console.log(`ok membrane: ${count} checks`);

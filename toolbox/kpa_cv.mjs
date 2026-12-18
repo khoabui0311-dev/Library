@@ -18,9 +18,9 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Scan rates in mV/s (k1, k2 and charges use that unit). Needs at least 3 curves with both sweeps; 5 or more are recommended. Peaks are found automatically (no manual peak picking). Kinetic models assume a single redox couple and the stated geometry; read the warnings. Checked against an independent finite-difference simulator only for the cases listed under validation. Missing cells (null, empty) are gaps, never 0 A; they are listed in notes. A selection needs 3 different scan rates and no repeated index. Surface/diffusion shares outside 0-100 % (opposite-sign k1 and k2) are flagged and not confirmed. With the default baseline, when the linear baseline moves a peak (vertex close to the forward peak) the zero baseline is used and reported. Method accuracy on exact simulated data (review of PR #29): Klingler-Kochi k0 +6 % (alpha 0.5) to +15 % (alpha 0.3); quasi-reversible k0 up to +64 % per rate and D about 15 % low near n dEp 62-72 mV: do not report quasi-reversible k0 from points with n dEp below about 70 mV. Review #41 UI-01 (fix round 2): with normalized: true the page code ignores the unit and reads the standard density of the sample kind (A g⁻¹, mA cm⁻², A cm⁻³); the wrapper now refuses any other unit with normalized: true (mA g⁻¹ normalized used to give capacitances ×1000). Pass another density as unit with normalized: false.
+ * Limits: Scan rates in mV/s (k1, k2 and charges use that unit). Needs at least 3 curves with both sweeps; 5 or more are recommended. Peaks are found automatically (no manual peak picking). Kinetic models assume a single redox couple and the stated geometry; read the warnings. Checked against an independent finite-difference simulator only for the cases listed under validation. Missing cells (null, empty) are gaps, never 0 A; they are listed in notes. A selection needs 3 different scan rates and no repeated index. Surface/diffusion shares outside 0-100 % (opposite-sign k1 and k2) are flagged and not confirmed. With the default baseline, when the linear baseline moves a peak (vertex close to the forward peak) the zero baseline is used and reported. Method accuracy on exact simulated data (review of PR #29): Klingler-Kochi k0 +6 % (alpha 0.5) to +15 % (alpha 0.3); quasi-reversible k0 up to +64 % per rate and D about 15 % low near n dEp 62-72 mV: do not report quasi-reversible k0 from points with n dEp below about 70 mV. Review #41 UI-01 (fix round 2): with normalized: true the page code ignores the unit and reads the standard density of the sample kind (A g⁻¹, mA cm⁻², A cm⁻³); the wrapper now refuses any other unit with normalized: true (mA g⁻¹ normalized used to give capacitances ×1000). Pass another density as unit with normalized: false. Fix round 3 (review #43): the automatic zero baseline is used only where the forward current at the vertex is still at least 30 % of the forward peak (a sloping background far from the vertex keeps the linear baseline). Known limits for the user to check: Dunn refuses repeated indices and rates, Trasatti does not (outer: [0, 0, 0, 3, 3] is fitted as five points); text cells are read with a decimal comma when there is no point ('0,3' is 0.3) without a locale setting.
  *
- * Validation: tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Storage performance: C = 1 F/g of ideal box CVs at every scan rate, 2-electrode Cel = 4 C, E = C dU2/2, P = E/t, one weighed electrode, integrated energy, device units, refused potential unit, leakage lowering the coulombic efficiency. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/cv.test.mjs now 74 checks: the reviewers' analytic series with gaps written as null, undefined, '' and text (fit exact on the remaining rates), v = Infinity, repeated indices and rates, opposite-sign terms; an independent finite-difference CV simulator: an irreversible series with the vertex near the peak gives model irrev and D within 1 % with default options, a reversible series is unchanged.
+ * Validation: tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Storage performance: C = 1 F/g of ideal box CVs at every scan rate, 2-electrode Cel = 4 C, E = C dU2/2, P = E/t, one weighed electrode, integrated energy, device units, refused potential unit, leakage lowering the coulombic efficiency. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/cv.test.mjs now 74 checks: the reviewers' analytic series with gaps written as null, undefined, '' and text (fit exact on the remaining rates), v = Infinity, repeated indices and rates, opposite-sign terms; an independent finite-difference CV simulator: an irreversible series with the vertex near the peak gives model irrev and D within 1 % with default options, a reversible series is unchanged. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
  *
  * Example:
  *     import {prepareCurves, dunn, trasatti} from './kpa_cv.mjs';
@@ -40,7 +40,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Dunn and Kin; Dunn/Trasatti/kinetics UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/cv.mjs @ git blob 394db99ab5152d72bb2aa7b26df0e11c751ec5aa
+ *     components/electrochemistry/cv.mjs @ git blob 2324b1d77806a8cba97b9024647f092e2a9f5c27
  */
 // KPA-CV-01: cyclic voltammetry series - sweep and cycle detection, branch interpolation on a common potential grid,
 // Dunn analysis i = k1 v + k2 v^1/2 with capacitive/diffusive contributions and b-values, automatic choice of the
@@ -1194,7 +1194,8 @@ function kinetics(prep, opts = {}) {
   // review of CV-01 (M1): the default linear baseline of a peak is fitted at the start of its sweep. When the
   // vertex is close to the forward peak, the start of the reverse sweep is still the decaying forward current and
   // the extrapolated line moves the reverse peak. When the zero baseline (Nicholson) puts a peak more than
-  // max(20 mV, ΔEp/4) away, the zero baseline is used and the switch is reported.
+  // max(20 mV, ΔEp/4) away, and the forward peak lies near the vertex, the zero baseline is used and the switch is
+  // reported.
   let baseNote = null;
   if (opts.base === undefined) {
     const zero = peaksWith('none');
@@ -1202,7 +1203,13 @@ function kinetics(prep, opts = {}) {
       const z = zero[k];
       if (!(p.ok && z.ok)) return null;
       const tol = Math.max(0.02, Math.abs(z.pa.E - z.pc.E) / 4);
-      return Math.abs(p.pc.E - z.pc.E) > tol || Math.abs(p.pa.E - z.pa.E) > tol ? `${p.it.v} mV/s` : null;
+      // fix round 3 (#43 CV M1): only where the forward current is still high at the vertex (at least 30 % of the
+      // forward peak, both read on the zero baseline), the case the switch is for; a peak whose current has died
+      // away before the vertex, on a sloping background, keeps the linear baseline
+      const b = p.it.pb, fpk = p.fwd > 0 ? z.pa : z.pc;
+      const atV = p.fwd > 0 ? sg * Dunn.interpBranch(b.pos, b.pos.hi) : -sg * Dunn.interpBranch(b.neg, b.neg.lo);
+      const near = Math.abs(fpk.h) > 0 && atV / Math.abs(fpk.h) >= 0.3;
+      return near && (Math.abs(p.pc.E - z.pc.E) > tol || Math.abs(p.pa.E - z.pa.E) > tol) ? `${p.it.v} mV/s` : null;
     }).filter(Boolean);
     if (moved.length) {
       peaks = zero; base = 'none';

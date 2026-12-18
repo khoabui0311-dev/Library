@@ -20,7 +20,7 @@
  *
  * Limits: Modulus-weighted complex least squares on log-parameters (CPE exponents bounded to 0.3-1); multi-start, so a fit can still land in a local minimum for circuits with many elements: check chi and the standard errors. Spectra need frequencies for fitting. Standard errors come from the local Jacobian. No Kramers-Kronig check, no distribution of relaxation times. The y = -Z'' convention must be respected (use spectrum()). fitEIS judges each fit: a residual above 3x the noise estimated from the data, a resistance collapsed to 0 or a CPE exponent at 0.3 triggers restarts from de-noised starting values; a fit that still fails is returned with converged: false, flagged: true and warnings. Rse is never 0: when single parameters are not determined (e.g. R1-R2 in series) it comes from a rank-aware covariance, or is NaN and flagged. use takes element names. The graphical estimators of resistance() are approximations (arc +5 %, hf -2 % on clean spectra; spike very sensitive to noise); for a membrane resistance prefer MEMBRANE-01 membraneResistance, which guards them. The parser renames elements by type and order (R2-p(R1,C1) becomes R1-p(R2,C1)); fixed/init keys use the new names.
  *
- * Validation: tests/eis.test.mjs (Node, 67 checks): verbatim blocks identical to Thuan's Memb module and piezo UI code; analytic impedances of R||C, Warburg, Ws, L and CPE(n=1); fits identical to Memb.fitCustom and Memb.resistance; exact parameter recovery for 5 circuits incl. inductance and Warburg; with 1 % noise R within 3 % and 5 standard errors (one seed). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/eis.test.mjs now 137 checks: the reviewers' noisy spectra (40 seeds at 1 %, one arc, and the degenerate two-arc seeds) all converge or are flagged, none wrong and unflagged; R1-R2 gives R and Rse equal to the analytic one-parameter oracle (0.18338 ohm); use by name; all-fixed circuit; malformed spectra, f <= 0, bad fixed values and bad circuit strings give errors; spectrum() lists kept and dropped rows. Each new check was confirmed by removing the code it covers.
+ * Validation: tests/eis.test.mjs (Node, 67 checks): verbatim blocks identical to Thuan's Memb module and piezo UI code; analytic impedances of R||C, Warburg, Ws, L and CPE(n=1); fits identical to Memb.fitCustom and Memb.resistance; exact parameter recovery for 5 circuits incl. inductance and Warburg; with 1 % noise R within 3 % and 5 standard errors (one seed). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/eis.test.mjs now 137 checks: the reviewers' noisy spectra (40 seeds at 1 %, one arc, and the degenerate two-arc seeds) all converge or are flagged, none wrong and unflagged; R1-R2 gives R and Rse equal to the analytic one-parameter oracle (0.18338 ohm); use by name; all-fixed circuit; malformed spectra, f <= 0, bad fixed values and bad circuit strings give errors; spectrum() lists kept and dropped rows. Each new check was confirmed by removing the code it covers. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
  *
  * Example:
  *     import {model, spectrum, fitEIS, logFreqs, resistance} from './kpa_eis.mjs';
@@ -36,7 +36,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis / piezoionic-analysis-simulation V3 (module Memb, EIS part; impedance roles). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/eis.mjs @ git blob a7c335b53492eb77b9a72142755bd773700a76b9
+ *     components/electrochemistry/eis.mjs @ git blob a6d164e6058e3c8296aeab73f2f42899ab584798
  */
 // KPA-EIS-01: impedance spectroscopy - equivalent circuits from a string (R, C, L, CPE/Q, W, Wo, Ws; series "-",
 // parallel p(a,b)), complex non-linear least-squares fit with multi-start Levenberg-Marquardt and standard errors,
@@ -712,7 +712,8 @@ function rankAwareRse(s, tree, prm, P, freeKeys, rkKeys) {
     if (live[k]) v += c * c / lam; else if (Math.abs(c) > 1e-6 * gn) estimable = false;
   });
   const dof = 2 * n - rank;
-  return { Rse: estimable && dof > 0 ? Math.sqrt(ssr / dof * v) : NaN, rank, estimable };
+  const unresolved = freeKeys.filter((_, i) => live.some((ok, k) => !ok && Math.abs(vec[i][k]) > 1e-6));
+  return { unresolved, Rse: estimable && dof > 0 ? Math.sqrt(ssr / dof * v) : NaN, rank, estimable };
 }
 
 /* fit a circuit (string or parsed tree) to a spectrum. opt as fitCustom: {fixed: {key: value}, init: {key: value},
@@ -760,9 +761,11 @@ function fitEIS(s, circ, opt = {}) {
   const useSet = new Set(useIds || prm.filter(p => p.el === 'R').map(p => p.u));
   const rkKeys = prm.filter(p => useSet.has(p.u) && (p.el === 'R' || ((p.el === 'Wo' || p.el === 'Ws') && p.j === 0))).map(p => p.key);
   if (!freeKeys.length) {
+    // fix round 3 (#43 M3): an evaluation needs data to compare with
+    if (!so.x.length) return { error: 'no data point: the fixed model cannot be compared with the data' };
     const P = { ...fixed }, mod = so.x.map((x, i) => Math.hypot(x, so.y[i]) || 1), r = [];
     so.f.forEach((f, i) => { const z = zCircuit(c.tree, P, f, prm); r.push((z[0] - so.x[i]) / mod[i], (-z[1] - so.y[i]) / mod[i]); });
-    return { R: sum(rkKeys.map(k => P[k])), Rse: 0, P, se: {}, chi: Math.sqrt(sum(r.map(v => v * v)) / r.length), prm, rk: rkKeys, free: [], q: P,
+    return { R: sum(rkKeys.map(k => P[k])), Rse: 0, RseFrom: 'fixed', P, se: {}, chi: Math.sqrt(sum(r.map(v => v * v)) / r.length), prm, rk: rkKeys, free: [], q: P,
       circuit: c.text, tree: c.tree, roles, converged: true, flagged: false, warnings: ['every parameter fixed: the model is evaluated, not fitted'], noise: floor, restarts: 0 };
   }
   const limit = 3 * Math.max(fin(floor) ? floor : 0, 0.002);
@@ -791,16 +794,19 @@ function fitEIS(s, circ, opt = {}) {
     }
   }
   const warnings = [...pr];
-  const undetermined = F.free.filter(k => !fin(F.se[k]));
-  if (undetermined.length) warnings.push(`not determined by the data one by one: ${undetermined.join(', ')}`);
+  // Check sensitivity rank even when the solver returned finite diagonals.
+  const ra = rankAwareRse(s, c.tree, prm, F.P, F.free, rkKeys);
+  const se = { ...F.se };
+  for (const k of ra.unresolved) se[k] = NaN;
+  const undetermined = F.free.filter(k => !fin(se[k]));
+  if (undetermined.length) warnings.push('not determined by the data one by one: ' + undetermined.join(', '));
   let Rse = F.Rse, RseFrom = 'covariance';
-  if (rkKeys.some(k => F.free.includes(k) && !fin(F.se[k]))) {
-    const ra = rankAwareRse(s, c.tree, prm, F.P, F.free, rkKeys);
+  if (ra.rank < F.free.length || rkKeys.some(k => F.free.includes(k) && !fin(se[k]))) {
     Rse = ra.Rse; RseFrom = 'rank-aware covariance';
     if (!ra.estimable) warnings.push('the chosen resistance sum is not determined by the data: Rse unavailable');
   }
   const converged = !pr.length;
-  return { ...F, Rse, RseFrom, circuit: c.text, tree: c.tree, roles, converged, flagged: !converged || !fin(Rse), warnings, noise: floor, restarts };
+  return { ...F, se, rank: ra.rank, Rse, RseFrom, circuit: c.text, tree: c.tree, roles, converged, flagged: !converged || !fin(Rse), warnings, noise: floor, restarts };
 }
 /* model impedance on a frequency list: {f, re, im (Z''), mod, phase (deg, of Z; negative for capacitive)} */
 function model(circ, P, freqs) {

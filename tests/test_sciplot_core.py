@@ -339,3 +339,24 @@ def test_stack_spectra_empty_window_is_explained():
     """QA-L4."""
     with pytest.raises(ValueError, match="no points inside xlim"):
         sp.stack_spectra([("a", np.arange(5.0), np.arange(5.0))], xlim=(10, 20))
+
+
+def test_r44_6_numerical_rank():
+    x = [0, 0, 1e-18, 2e-18, 1, 1]
+    y = [i*i + i**3/5 + (-1)**i/10 for i in range(6)]
+    fit = sp.fit_line(x, y, "poly2")
+    assert fit["beta"] is None and "rank" in fit["error"] and fit["ys"] is None
+
+
+@pytest.mark.parametrize("n", [3, 10])
+def test_r44_8_decimal_constant_pca(n):
+    with pytest.raises(ValueError, match="constant"):
+        sp.pca([[.1, .1]] * n)
+    np.testing.assert_allclose(sp.pca([[.1, x] for x in range(n)])["pve"], [1, 0], atol=1e-15)
+
+
+@pytest.mark.parametrize("p,v", [([.06, .1], [1, 2]), ([.5, .6, .7], [1, 2, 3]), ([], [])])
+def test_bet_without_a_fit_is_not_admissible(p, v):
+    """R44-9 (fix round 3): fewer than 3 points in the BET window -> NaN, admissible False, a warning."""
+    r = sp.bet(p, v)
+    assert np.isnan(r["S_BET_m2_g"]) and r["admissible"] is False and r["warnings"]

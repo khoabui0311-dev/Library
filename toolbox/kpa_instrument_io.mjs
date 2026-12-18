@@ -20,7 +20,7 @@
  *
  * Limits: .mpr: only checked against synthetic files built to the layout the reader decodes (old module header, records at offset 100); no real EC-Lab .mpr file is in the Library, so test a real file before relying on it, and use the .mpt text export when the layout is not recognised. Text formats checked with synthetic files in each layout, not with files from the instruments. Reading .xlsx needs DOMParser and DecompressionStream (browsers; in Node pass opts.DOMParser); old .xls is refused. Impedance files are refused for CV/GCD (use EIS-01 or MEMBRANE-01). Columns are found by header name: unusual headers fall back to column pairs by position (result.plain). exportSheets writes the sheets it is given: the page's own sheet builders (buildWorkbook: one layout per analysis) are not ported; each tool returns its numbers for the app to lay out. Quoted CSV fields are split correctly; a unit the reader does not know gives an error instead of a guess; hh:mm:ss times are not scaled by the header unit; rows without a number are listed; impedance files are refused with a message naming EIS-01/MEMBRANE-01. NaN values are written as empty cells (IO-L3).
  *
- * Validation: tests/instrument-io.test.mjs (Node, 57 checks): verbatim Dunn, Instr, Mpr and XLSXIO blocks identical to the extracted modules; synthetic EC-Lab .mpt (roles, mA, measured and header scan rate, two scan rates split), Gamry .DTA (units line, SCANRATE), CH Instruments (V/s), Windows-1252 file with µA and decimal commas, Arbin and Neware rate tests split by discharge current (hh:mm:ss times), impedance refused, column pairs by position, .xls refused; a synthetic .mpr (flags, f8 time, f4 values to single precision, technique from the control sweep or the settings text, start from the log OLE date) read through the instrument table. tests/test_instrument_io_xlsx.py: workbook written by the tool read by openpyxl; openpyxl workbook read by the tool in Chromium (summary sheet skipped, CV found); tool write then tool read in Chromium. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Export: one workbook, one file per sheet zipped, French CSV (semicolon, decimal comma), several CSVs zipped, file stem (unsafe characters, 40 characters, example). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/instrument-io.test.mjs now 110 checks: the reviewers' quoted-CSV, incomplete-row, unknown-unit, clock-time and .mpr end-alignment cases (zero padding before a known start), unique sheet names; each recorded patch was confirmed by removing it.
+ * Validation: tests/instrument-io.test.mjs (Node, 57 checks): verbatim Dunn, Instr, Mpr and XLSXIO blocks identical to the extracted modules; synthetic EC-Lab .mpt (roles, mA, measured and header scan rate, two scan rates split), Gamry .DTA (units line, SCANRATE), CH Instruments (V/s), Windows-1252 file with µA and decimal commas, Arbin and Neware rate tests split by discharge current (hh:mm:ss times), impedance refused, column pairs by position, .xls refused; a synthetic .mpr (flags, f8 time, f4 values to single precision, technique from the control sweep or the settings text, start from the log OLE date) read through the instrument table. tests/test_instrument_io_xlsx.py: workbook written by the tool read by openpyxl; openpyxl workbook read by the tool in Chromium (summary sheet skipped, CV found); tool write then tool read in Chromium. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Export: one workbook, one file per sheet zipped, French CSV (semicolon, decimal comma), several CSVs zipped, file stem (unsafe characters, 40 characters, example). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/instrument-io.test.mjs now 110 checks: the reviewers' quoted-CSV, incomplete-row, unknown-unit, clock-time and .mpr end-alignment cases (zero padding before a known start), unique sheet names; each recorded patch was confirmed by removing it. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
  *
  * Example:
  *     import {readInstrumentFile, writeXlsx, Mpr} from './kpa_instrument_io.mjs';
@@ -38,7 +38,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Instr, Mpr, XLSXIO and Dunn; file-reading UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/data-io/instrument-io.mjs @ git blob fd05cee5509ce13c0a4b63a55caf888795d9168e
+ *     components/data-io/instrument-io.mjs @ git blob d9fe204bf68ce96c83fcd9c6ad4952cd401c011f
  */
 // KPA-INSTRUMENT-IO-01: reading electrochemistry instrument files and writing workbooks - BioLogic EC-Lab binary
 // .mpr, text exports (EC-Lab .mpt, Gamry .DTA, CH Instruments, Arbin, Neware, Autolab NOVA, any labelled table),
@@ -676,18 +676,19 @@ const Instr = (() => {
     E: { V: 1, mV: 1e-3, 'µV': 1e-6, 'μV': 1e-6, uV: 1e-6, nV: 1e-9, kV: 1e3, v: 1, mv: 1e-3, uv: 1e-6 },
     I: { A: 1, mA: 1e-3, 'µA': 1e-6, 'μA': 1e-6, uA: 1e-6, nA: 1e-9, pA: 1e-12, fA: 1e-15, kA: 1e3, a: 1, ma: 1e-3, ua: 1e-6, na: 1e-9, pa: 1e-12 },
   };
-  // the unit token of a header: the last (…) or […], else what follows the last "/"; for a unit row its first word
+  // Read the complete unit expression. Bare suffixes occur in plain CSV.
   function unitToken(h, unitRow) {
     const u = String(unitRow || '').trim();
-    if (u) return u.split(/\s+/)[0];
+    if (u) return u.replace(/^([µμum]?V)\s+vs\.?\s+.+$/i, '$1');
     const s = String(h || '').trim();
-    const m = s.match(/[([]\s*([^()[\]]*?)\s*[)\]]\s*$/) || s.match(/\/\s*([^/\s]+)\s*$/);
+    const m = s.match(/[([]\s*([^()[\]]*?)\s*[)\]]\s*$/) ||
+      s.match(/\/\s*(.+)$/) || s.match(/^(?:current|potential|voltage|time|Ewe|I)\s+(.+)$/i);
     return m ? m[1] : '';
   }
   function unitFactor(role, h, unitRow) {
     if (UNITS[role]) {
       const tok = unitToken(h, unitRow);
-      if (tok && /^[A-Za-zµμ]+$/.test(tok)) return Object.prototype.hasOwnProperty.call(UNITS[role], tok) ? UNITS[role][tok] : NaN;
+      if (tok) return Object.prototype.hasOwnProperty.call(UNITS[role], tok) ? UNITS[role][tok] : NaN;
     }
     const s = String(h || '') + ' ' + String(unitRow || '');
   /* } KPA PATCH IO-H2 was: ["  function unitFactor(role, h, unitRow) {", "    const s = String(h || '') + ' ' + String(unitRow || '');"] */
@@ -745,14 +746,12 @@ const Instr = (() => {
       if (!l.trim()) continue;
       const p = splitLine(l, sep);
       /* KPA PATCH IO-H1 { */
-      if (p.filter(x => Number.isFinite(num(x))).length < 2) {
-        if (rows.length <= 5) continue;
-        // a row with missing cells inside the block: kept when the next non-empty line is a data row of the same width
-        let k2 = k + 1;
-        while (k2 < lines.length && !lines[k2].trim()) k2++;
-        const nx = k2 < lines.length ? splitLine(lines[k2], sep) : null;
-        if (nx && nx.filter(x => Number.isFinite(num(x))).length >= 2 && nx.length === rows[rows.length - 1].length) { rows.push(p); continue; }
-        break;
+      // Preserve same-width data rows through the end of the run. build()
+      // filters incomplete observations and reports their original indices.
+      const count = p.filter(x => Number.isFinite(num(x))).length;
+      if (count < 2 && !(p.length === header.length && (count || p.every(x => !x.trim())))) {
+        if (rows.length > 5) break;
+        continue;
       }
       /* } KPA PATCH IO-H1 was: ["      if (p.filter(x => Number.isFinite(num(x))).length < 2) { if (rows.length > 5) break; else continue; }"] */
       rows.push(p);
@@ -829,7 +828,14 @@ const Instr = (() => {
     }
     if (first < 1) return null;
     let hIdx = first - 1;
-    while (hIdx > 0 && !lines[hIdx].trim()) hIdx--;
+    /* KPA PATCH IO-R3-header { */
+    // The first complete pair can be preceded by incomplete data rows.
+    while (hIdx > 0) {
+      const row = splitLine(lines[hIdx], sep);
+      if (row.some(roleOf) || (lines[hIdx].trim() && !row.some(x => Number.isFinite(num(x))))) break;
+      hIdx--;
+    }
+    /* } KPA PATCH IO-R3-header was: ["    while (hIdx > 0 && !lines[hIdx].trim()) hIdx--;"] */
     const t = tableFrom(lines, hIdx, sep);
     return { format: null, header: t.header, rows: t.rows, units: null, meta: { sr: scanRateMeta(head), technique: '', start: null } };
   }
@@ -1100,7 +1106,8 @@ const Mpr = (() => {
       const cand = [[57, 41, 45, 49], [65, 45, 49, 57]].map(([hdr, lo, vo, dO]) => {
         if (p + hdr > N) return null;
         const a = p + hdr, L = dv.getUint32(p + lo, true), b = a + L;
-        return { a, b, ver: dv.getUint32(p + vo, true), date: txt(u8, p + dO, p + dO + 8), fits: b <= N && (b === N || isMod(u8, b)) };
+        /* KPA PATCH IO-R3-length { */
+        return { a, b, declared: L, ver: dv.getUint32(p + vo, true), date: txt(u8, p + dO, p + dO + 8), fits: b <= N && (b === N || isMod(u8, b)) };
       }).filter(Boolean);
       let m = cand.find(c => c.fits);
       if (!m) {                                    // the length does not lead to the next module: end at its marker
@@ -1110,7 +1117,8 @@ const Mpr = (() => {
         m = { ...m, b: nx < 0 ? N : nx };
         if (m.b < m.a) break;
       }
-      out.push({ name: txt(u8, p + 6, p + 16).replace(/\0/g, '').trim(), a: m.a, b: m.b, ver: m.ver, date: m.date });
+      out.push({ name: txt(u8, p + 6, p + 16).replace(/\0/g, '').trim(), a: m.a, b: m.b, declared: m.declared, ver: m.ver, date: m.date });
+        /* } KPA PATCH IO-R3-length was: ["        return { a, b, ver: dv.getUint32(p + vo, true), date: txt(u8, p + dO, p + dO + 8), fits: b <= N && (b === N || isMod(u8, b)) };", "      }).filter(Boolean);", "      let m = cand.find(c => c.fits);", "      if (!m) {                                    // the length does not lead to the next module: end at its marker", "        const nx = nextMod(u8, p + 6);", "        m = cand.find(c => DATE.test(c.date)) || cand[0];", "        if (!m) break;", "        m = { ...m, b: nx < 0 ? N : nx };", "        if (m.b < m.a) break;", "      }", "      out.push({ name: txt(u8, p + 6, p + 16).replace(/\\0/g, '').trim(), a: m.a, b: m.b, ver: m.ver, date: m.date });"] */
       p = m.b;
     }
     return out;
@@ -1200,7 +1208,14 @@ const Mpr = (() => {
           if ([1, 2, 4, 8].includes(x)) cands.push({ s, n: n0, R, unkType: { 1: 'u1', 2: 'u2', 4: 'f4', 8: 'f8' }[x] });
         }
       }
+      /* KPA PATCH IO-R3-layout { */
+      // A truncated module still declares its original length. Use it with n0 and
+      // the record width, never the truncated end, to locate the first sample.
       for (const c of cands) {
+        if (m.ver === 3 && (w !== 2 || ![405, 406, 1007].includes(c.s))) continue;
+        if (m.ver === 0 && (w !== 1 || c.s !== 100)) continue;
+        if (c.s + n0 * c.R !== m.declared || c.n !== Math.floor((L - c.s) / c.R)) continue;
+      /* } KPA PATCH IO-R3-layout was: ["      for (const c of cands) {"] */
         const its = items.map(x => (x.kind === 'col' && !x.type ? { ...x, type: c.unkType } : x));
         if (its.some(x => x.kind === 'col' && !x.type)) continue;
         let zero = true;
@@ -1614,7 +1629,8 @@ async function readInstrumentFile(name, bytes, opts = {}) {
   const eisOf = sh => {
     if (sh.text !== undefined && /EC-Lab ASCII FILE/i.test(sh.text.slice(0, 40)) && /impedance/i.test(sh.text.split(/\r?\n/).slice(1, 8).join('\n'))) return true;
     return (sh.rows || []).slice(0, 300).some(r => {
-      const c = (r || []).map(x => String(x === null || x === undefined ? '' : x).trim().toLowerCase());
+      const c = (r || []).map(x => String(x === null || x === undefined ? '' : x).trim().toLowerCase()
+        .replace(/[−–]/g, '-').replace(/′/g, "'").replace(/″/g, "''"));
       return c.some(x => /^(freq(uency)?\b|freq\/hz|f\s*[(/[]\s*hz)/.test(x)) && c.some(x => /^(-?re\s*\(?\s*z|-?im\s*\(?\s*z|z'|-?z''|zre|zim|z_?real|z_?imag|\|z\||phase)/.test(x));
     });
   };

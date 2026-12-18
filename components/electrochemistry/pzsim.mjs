@@ -1421,11 +1421,16 @@ const MESH = { nr: 1, nz: 2, nx: 2, ny: 2, nzp: 2 };
 /* problems() of the app plus the checks above: every numeric field a finite number, T above absolute zero, the mesh
    counts integers at least MESH[k] */
 function inputProblems(p) {
+  // fix round 3 (R44-11): the fields that are not numbers are required too (a missing coup made problems() throw)
+  const miss = Object.keys(DEF).filter(k => k !== 'profile' && !NUMERIC.includes(k) && !(k in MESH) && (!(k in p) || p[k] === undefined));
+  if (miss.length) return [`missing field${miss.length > 1 ? 's' : ''}: ${miss.join(', ')} (start from caseParams()).`];
+  for (const k of ['coup', 'drain']) if (!p[k] || typeof p[k] !== 'object') return [`${k} must be an object (start from caseParams()).`];
   const e = problems(p);
   // numbers, not text: the engine adds to them (p.T + 273.15 with '25' would give '25273.15'); JSON turns NaN into null
-  for (const k of NUMERIC) if (k in p && !(typeof p[k] === 'number' && fin(p[k]))) e.push(`${k} is not a number (${p[k] === undefined ? 'missing' : JSON.stringify(p[k])}).`);
+  for (const k of NUMERIC) if (!(typeof p[k] === 'number' && fin(p[k]))) e.push(`${k} is not a number (${p[k] === undefined ? 'missing' : JSON.stringify(p[k])}).`);
   if (fin(p.T) && !(p.T > -273.15)) e.push(`T = ${p.T} °C is at or below absolute zero.`);
-  for (const [k, m] of Object.entries(MESH)) if (k in p && !(Number.isInteger(p[k]) && p[k] >= m)) e.push(`${k} must be a whole number of cells, at least ${m} (got ${JSON.stringify(p[k])}).`);
+  for (const [k, m] of Object.entries(MESH)) if (!(Number.isInteger(p[k]) && p[k] >= m)) e.push(`${k} must be a whole number of cells, at least ${m} (got ${JSON.stringify(p[k])}).`);
+  if (!e.length) e.push(...engineProblems(engineParams(p)));  // the converted values too (R44-11)
   return e;
 }
 /* the same for engine parameters in SI units (simulate({ engine })) */
@@ -1433,7 +1438,15 @@ function engineProblems(P) {
   const e = [], I = P.ions || {}, g = P.geom || {};
   for (const k of ['c0', 'Dp', 'Dm', 'Op', 'Om', 'hp', 'hm', 'phi0', 'T']) if (!fin(I[k])) e.push(`ions.${k} is not a number.`);
   if (fin(I.T) && !(I.T > 0)) e.push(`ions.T = ${I.T} K is not above 0 K.`);
-  for (const k of ['nz', 'nr', 'nx', 'ny']) if (k in g && !(Number.isInteger(g[k]) && g[k] >= (k === 'nr' ? 1 : 2))) e.push(`geom.${k} must be a whole number of cells.`);
+  for (const k of ['Dp', 'Dm', 'c0', 'phi0']) if (fin(I[k]) && I[k] <= 0) e.push('ions.' + k + ' must be positive.');
+  // fix round 3 (R44-11): ranges and the mechanics as well
+  if (fin(I.phi0) && I.phi0 > 1) e.push(`ions.phi0 = ${I.phi0} is above 1.`);
+  for (const k of ['hp', 'hm']) if (fin(I[k]) && !(I[k] >= 0 && I[k] <= 1)) e.push(`ions.${k} = ${I[k]} is not between 0 and 1.`);
+  for (const k of ['Op', 'Om']) if (fin(I[k]) && I[k] < 0) e.push(`ions.${k} = ${I[k]} is negative.`);
+  const Mc = P.mech || {};
+  for (const k of ['E', 'k']) if (!(fin(Mc[k]) && Mc[k] > 0)) e.push(`mech.${k} must be a positive number (got ${Mc[k]}).`);
+  const mesh = g.mode === '3d' ? ['nx', 'ny', 'nz'] : ['nr', 'nz'];
+  for (const k of mesh) if (!(Number.isInteger(g[k]) && g[k] >= (k === 'nr' ? 1 : 2))) e.push(`geom.${k} must be a whole number of cells.`);
   return e;
 }
 /* the form of a case: DEF with the case's values ('neutral', 'charged', 'eutecto', 'plane', 'bench') and yours */
@@ -1451,15 +1464,14 @@ const caseNote = name => (CASES[name] ? CASES[name].note : '');
    -> { ok, failed, ms, t (s), V (V), q (Pa), out (all stored series), sim (for sim.fields(k), sim.scales, sim.prog) } */
 function simulate(p, { maxMs = 600000, num = null } = {}) {
   let P;
-  if (p && p.engine) {
-    P = p.engine;
-    const err = engineProblems(P);
-    if (err.length) return { ok: false, failed: err.join(' '), problems: err };
-  } else {
+  if (p && p.engine) P = p.engine;
+  else {
     const err = inputProblems(p);
     if (err.length) return { ok: false, failed: err.join(' '), problems: err };
     P = engineParams(p);
   }
+  const invalid = engineProblems(P);
+  if (invalid.length) return { ok: false, failed: invalid.join(' '), problems: invalid };
   if (num) P = { ...P, num };
   const sim = PzSim.create(P), t0 = Date.now();
   let r;
@@ -1526,12 +1538,15 @@ async function voltageFit(p0, meas, { keys, drift = false, fast = false, shift =
   if (new Set(keys).size !== keys.length) throw new Error(`a parameter is listed twice: ${keys.join(', ')}`);
   if (!meas || !meas.t || !meas.V || meas.t.length !== meas.V.length) throw new Error(`t and V must have the same length (${meas && meas.t ? meas.t.length : 0}, ${meas && meas.V ? meas.V.length : 0})`);
   let dropped = 0;
-  for (let i = 0; i < meas.t.length; i++) if (!fin(meas.t[i]) || !fin(meas.V[i])) dropped++;
   const list = keys.map(k => { const q = FP.find(x => x.key === k); if (!q) throw new Error(`${k} cannot be fitted`); const why = whyNot(q, p0); if (why) throw new Error(`${k}: ${why}`); return q; });
   if (!list.length || list.length > 5) throw new Error('choose one to five parameters');
   const P0 = engineParams(p0), tEnd = PzSim.programme(P0.load).tEnd;
   const tt = [], vv = [];
-  for (let i = 0; i < meas.t.length; i++) { const t = meas.t[i] + shift; if (t >= 0 && t <= tEnd && fin(meas.V[i])) { tt.push(t); vv.push(meas.V[i]); } }
+  for (let i = 0; i < meas.t.length; i++) {
+    if (!fin(meas.t[i]) || !fin(meas.V[i])) { dropped++; continue; }
+    const t = meas.t[i] + shift;
+    if (t >= 0 && t <= tEnd) { tt.push(t); vv.push(meas.V[i]); }
+  }
   if (tt.length < 20) throw new Error('the recording and the simulated time hardly overlap');
   const idx = PzFit.pick(tt, [vv], 600), data = { t: Float64Array.from(idx, i => tt[i]), V: Float64Array.from(idx, i => vv[i]) };
   const k0 = P0.mech.k, withKap = list.some(q => q.key === 'kap'), base = {};

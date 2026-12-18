@@ -672,7 +672,8 @@ function rankAwareRse(s, tree, prm, P, freeKeys, rkKeys) {
     if (live[k]) v += c * c / lam; else if (Math.abs(c) > 1e-6 * gn) estimable = false;
   });
   const dof = 2 * n - rank;
-  return { Rse: estimable && dof > 0 ? Math.sqrt(ssr / dof * v) : NaN, rank, estimable };
+  const unresolved = freeKeys.filter((_, i) => live.some((ok, k) => !ok && Math.abs(vec[i][k]) > 1e-6));
+  return { unresolved, Rse: estimable && dof > 0 ? Math.sqrt(ssr / dof * v) : NaN, rank, estimable };
 }
 
 /* fit a circuit (string or parsed tree) to a spectrum. opt as fitCustom: {fixed: {key: value}, init: {key: value},
@@ -720,9 +721,11 @@ function fitEIS(s, circ, opt = {}) {
   const useSet = new Set(useIds || prm.filter(p => p.el === 'R').map(p => p.u));
   const rkKeys = prm.filter(p => useSet.has(p.u) && (p.el === 'R' || ((p.el === 'Wo' || p.el === 'Ws') && p.j === 0))).map(p => p.key);
   if (!freeKeys.length) {
+    // fix round 3 (#43 M3): an evaluation needs data to compare with
+    if (!so.x.length) return { error: 'no data point: the fixed model cannot be compared with the data' };
     const P = { ...fixed }, mod = so.x.map((x, i) => Math.hypot(x, so.y[i]) || 1), r = [];
     so.f.forEach((f, i) => { const z = zCircuit(c.tree, P, f, prm); r.push((z[0] - so.x[i]) / mod[i], (-z[1] - so.y[i]) / mod[i]); });
-    return { R: sum(rkKeys.map(k => P[k])), Rse: 0, P, se: {}, chi: Math.sqrt(sum(r.map(v => v * v)) / r.length), prm, rk: rkKeys, free: [], q: P,
+    return { R: sum(rkKeys.map(k => P[k])), Rse: 0, RseFrom: 'fixed', P, se: {}, chi: Math.sqrt(sum(r.map(v => v * v)) / r.length), prm, rk: rkKeys, free: [], q: P,
       circuit: c.text, tree: c.tree, roles, converged: true, flagged: false, warnings: ['every parameter fixed: the model is evaluated, not fitted'], noise: floor, restarts: 0 };
   }
   const limit = 3 * Math.max(fin(floor) ? floor : 0, 0.002);
@@ -751,16 +754,19 @@ function fitEIS(s, circ, opt = {}) {
     }
   }
   const warnings = [...pr];
-  const undetermined = F.free.filter(k => !fin(F.se[k]));
-  if (undetermined.length) warnings.push(`not determined by the data one by one: ${undetermined.join(', ')}`);
+  // Check sensitivity rank even when the solver returned finite diagonals.
+  const ra = rankAwareRse(s, c.tree, prm, F.P, F.free, rkKeys);
+  const se = { ...F.se };
+  for (const k of ra.unresolved) se[k] = NaN;
+  const undetermined = F.free.filter(k => !fin(se[k]));
+  if (undetermined.length) warnings.push('not determined by the data one by one: ' + undetermined.join(', '));
   let Rse = F.Rse, RseFrom = 'covariance';
-  if (rkKeys.some(k => F.free.includes(k) && !fin(F.se[k]))) {
-    const ra = rankAwareRse(s, c.tree, prm, F.P, F.free, rkKeys);
+  if (ra.rank < F.free.length || rkKeys.some(k => F.free.includes(k) && !fin(se[k]))) {
     Rse = ra.Rse; RseFrom = 'rank-aware covariance';
     if (!ra.estimable) warnings.push('the chosen resistance sum is not determined by the data: Rse unavailable');
   }
   const converged = !pr.length;
-  return { ...F, Rse, RseFrom, circuit: c.text, tree: c.tree, roles, converged, flagged: !converged || !fin(Rse), warnings, noise: floor, restarts };
+  return { ...F, se, rank: ra.rank, Rse, RseFrom, circuit: c.text, tree: c.tree, roles, converged, flagged: !converged || !fin(Rse), warnings, noise: floor, restarts };
 }
 /* model impedance on a frequency list: {f, re, im (Z''), mod, phase (deg, of Z; negative for capacitive)} */
 function model(circ, P, freqs) {

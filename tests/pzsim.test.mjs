@@ -165,6 +165,20 @@ for (const [dr, H] of [[{ side: false, top: true, bottom: false }, L], [{ side: 
   ok(Z.inputProblems(Z.caseParams('neutral')).length === 0 && Z.inputProblems(Z.caseParams('plane')).length === 0, 'valid cases pass');
 }
 
+/* 7c. fix round 3 (R44-11): a missing non-numeric field, ranges and the mechanics of the converted parameters */
+{
+  for (const k of ['coup', 'model', 'levels']) {
+    const del = Z.caseParams('bench'); delete del[k];
+    const r = Z.simulate(del);
+    ok(!r.ok && r.failed.includes(k), `deleted ${k} refused, not a TypeError (${r.failed})`);
+  }
+  const g = Z.engineParams(Z.caseParams('bench'));
+  for (const [path, v] of [['phi0', 1.5], ['hm', 2], ['Op', -1e-6]])
+    ok(Z.engineProblems({ ...g, ions: { ...g.ions, [path]: v } }).some(e => e.includes(path)), `ions.${path} = ${v} refused`);
+  ok(Z.engineProblems({ ...g, mech: { ...g.mech, E: -1 } }).some(e => /mech\.E/.test(e)), 'negative modulus refused');
+  ok(Z.engineProblems(g).length === 0 && Z.inputProblems(Z.caseParams('neutral')).length === 0, 'valid cases still pass');
+}
+
 /* 8. the other cases of the app run and give a voltage */
 for (const cname of ['neutral', 'charged', 'eutecto']) {
   const r = Z.simulate(Z.caseParams(cname));

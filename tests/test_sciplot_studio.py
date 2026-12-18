@@ -407,3 +407,29 @@ def test_unstack_keeps_blank_group_rows():
     cols = json.loads(st.unstack(bid, "X", "Y", "G"))
     assert [c["lname"] for c in cols if c["desig"] == "Y"] == ["a", "b", "(blank)"]
     assert sum(len(c["data"]) for c in cols if c["desig"] == "Y") == 5 and cols[-1]["data"] == [3, 5]
+
+
+def test_r44_7_clustered_covariance():
+    x = np.array([0, 0, 1e-12, 2e-12, 1, 1])
+    y = np.array([i*i + i**3/5 + (-1)**i/10 for i in range(6)])
+    fig, ax = plt.subplots()
+    try:
+        st._fit_series(ax, ax, x, y, {"fit": "poly2"}, {"color": "k"}, "r", 0)
+        row = ax._sciplot_results["r"]
+        _, se, _ = _exact_ols(x, y, 2)
+        assert row["SE(a0)"] == pytest.approx(se[-1], rel=1e-4)
+    finally:
+        plt.close(fig)
+
+
+def test_round_keeps_integer_decimals():
+    """R44-10 (fix round 3): round(x) and round(x, 2) work; the decimals must be a literal whole number."""
+    bid = book(A=("x", "", [1.234, 2.346, 3.456]))
+    f = lambda e: json.loads(st.set_column_values(bid, "C", e))
+    assert f("round(col(A), 2)") == [1.23, 2.35, 3.46]
+    assert f("round(col(A))") == [1.0, 2.0, 3.0]
+    assert f("round(i, 2)") == [1.0, 2.0, 3.0]
+    assert f("round(col(A)*1000, -2)") == [1200.0, 2300.0, 3500.0]
+    for bad in ("round(col(A), 2.5)", "round(col(A), col(A))", "round(col(A), 99)", "round(col(A), i)"):
+        with pytest.raises(ValueError):
+            st.set_column_values(bid, "Z", bad)

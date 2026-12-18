@@ -22,7 +22,7 @@ Requires: numpy  (Python >= 3.11; CI uses 3.13)
 
 Limits: Primitives, not full method workflows: no EIS fitting, no CV branch detection, no automatic unit conversion. Raises ValidationError (a ValueError) on bad input instead of guessing.
 
-Validation: Known-answer tests in tests/test_electrochemistry_core.py; no independent scientific review. Numeric range and Boolean guards of PR #17 included (Boolean inputs refused, overflow reported instead of inf/nan; tests/test_phase2_numeric_r1.py).
+Validation: Known-answer tests in tests/test_electrochemistry_core.py; no independent scientific review. Numeric range and Boolean guards of PR #17 included (Boolean scalar and frequency arguments refused; array arguments are not checked: integrate([0, 1], [True, False]) is 0.5; overflow reported instead of inf/nan; tests/test_phase2_numeric_r1.py).
 
 Example:
     from kpa_numeric import parse_number, integrate, conductivity

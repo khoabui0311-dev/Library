@@ -172,7 +172,15 @@ def _safe_eval(expr, ns):
                 if len(n.args) != 1 or not (isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
                     raise ValueError(f"{bad}: col()")
                 return ns["col"](n.args[0].value)
-            return ns[n.func.id](*[ev(a) for a in n.args])
+            args = [ev(a) for a in n.args]
+            if n.func.id == "round" and len(args) == 2:  # fix round 3 (R44-10): decimals must stay an integer
+                d = n.args[1]
+                if not (isinstance(d, ast.Constant) and type(d.value) is int and -15 <= d.value <= 15) and not (
+                        isinstance(d, ast.UnaryOp) and isinstance(d.op, ast.USub) and isinstance(d.operand, ast.Constant)
+                        and type(d.operand.value) is int and d.operand.value <= 15):
+                    raise ValueError(f"{bad}: round() takes a whole number of decimals from -15 to 15")
+                args[1] = int(args[1])
+            return ns[n.func.id](*args)
         raise ValueError(f"{bad}: {type(n).__name__}")
 
     try:
@@ -491,8 +499,9 @@ def _fit_series(ax, target, x, y, s, st, label, k):
             pc = np.polynomial.polynomial.polypow([-xm / xsc, 1 / xsc], deg - j)[::-1]
             T[deg + 1 - len(pc):, j] = pc
         coef = T @ cz
-        cov = T @ (s2 * ri @ ri.T) @ T.T
-        se = np.sqrt(np.clip(np.diag(cov), 0, None))
+        # Transform the square root first. Forming the full covariance
+        # squares the condition number and cancels small diagonal terms.
+        se = math.sqrt(s2) * np.linalg.norm(T @ ri, axis=1)
         curve = lambda v: np.polyval(cz, (v - xm) / xsc)
     # } KPA PATCH ST-H2 was: ["    if kind == \"linear0\":  # y = a·x (qua gốc toạ độ)", "        a = float((xf @ yf) / (xf @ xf))", "        coef = np.array([a, 0.0])", "        yhat = a * xf", "        dof = max(n - 1, 1)", "        s2 = float(((yf - yhat) ** 2).sum() / dof)", "        se = np.array([math.sqrt(s2 / float(xf @ xf)), np.nan])", "    else:", "        X = np.vander(xf, deg + 1)", "        coef, *_ = np.linalg.lstsq(X, yf, rcond=None)", "        yhat = X @ coef", "        dof = max(n - deg - 1, 1)", "        s2 = float(((yf - yhat) ** 2).sum() / dof)", "        try:", "            se = np.sqrt(np.diag(s2 * np.linalg.inv(X.T @ X)))", "        except np.linalg.LinAlgError:", "            se = np.full(deg + 1, np.nan)"]
     ss_res = float(((yf - yhat) ** 2).sum())

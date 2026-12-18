@@ -156,6 +156,15 @@ const cvSeries = (sign = 1) => RATES.map(v => {
   const irr = C.prepareCurves(rates.map(v => cvSim(v, 1e-5, -0.6, 0.55)));
   const k = C.kinetics(irr, { A: 1, C: 1, n: 1, T: 25 });
   ok(k.model === 'irrev' && k.base === 'none' && /zero baseline was used/.test(k.warnings[0][1]), 'irreversible, vertex near the peak: zero baseline used');
+  // fix round 3 (#43 CV M1): the review's negative control, peaks 440 mV from their vertices on a sloping background
+  {
+    const mk = v => { const E = [], I = [], g = (e, c) => Math.exp(-(((e - c) / 0.2) ** 2));
+      for (let k = 0; k <= 800; k++) { const e = k <= 400 ? k * 0.0025 : (800 - k) * 0.0025; E.push(e); I.push(Math.sqrt(v) * (-1.7 * (e - 0.5) + (k <= 400 ? g(e, 0.56) : -g(e, 0.44)))); }
+      return { v, E, I }; };
+    const kc = C.kinetics(C.prepareCurves([10, 20, 50, 100, 200].map(mk)), { A: 1, C: 1, n: 1, T: 25 });
+    ok(kc.base !== 'none' && !kc.warnings.some(w => /zero baseline was used/.test(w[1])), 'peaks far from the vertex: the linear baseline is kept');
+    ok(kc.pts.every(p => Math.abs(p.Epa - 0.56) < 0.002 && Math.abs(p.Epc - 0.44) < 0.002), 'peak positions 0.56 / 0.44 V: ' + kc.pts.map(p => p.Epa.toFixed(4) + '/' + p.Epc.toFixed(4)).join(' '));
+  }
   rel(k.res.irrev.D ?? k.res.irrev.rsI.D, 1e-5, 0.01, 'irreversible D within 1 %');
   ok(C.kinetics(irr, { A: 1, C: 1, n: 1, T: 25, base: 'linear' }).base === 'linear', 'base: linear kept when asked');
   const rev = C.kinetics(C.prepareCurves(rates.map(v => cvSim(v, 1, -0.4, 0.5))), { A: 1, C: 1, n: 1, T: 25 });

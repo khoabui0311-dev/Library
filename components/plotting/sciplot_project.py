@@ -364,16 +364,7 @@ class Project:
         """The .sciplot.json text (``saveProject``). As JSON.stringify: a NaN or infinite number is written as
         null and a lone UTF-16 surrogate as its \\u escape, so the file is strict JSON that the web app opens
         (review #39 PROJ-05, PROJ-06)."""
-        def fin(o):
-            if isinstance(o, float) and not math.isfinite(o):
-                return None
-            if isinstance(o, dict):
-                return {k: fin(v) for k, v in o.items()}
-            if isinstance(o, (list, tuple)):
-                return [fin(v) for v in o]
-            return o
-        text = json.dumps(fin(self.P), ensure_ascii=False, allow_nan=False)
-        return re.sub("[\ud800-\udfff]", lambda m: "\\u%04x" % ord(m.group()), text)
+        return _strict_json(self.P)
 
     def project_filename(self) -> str:
         P = self.P
@@ -400,7 +391,7 @@ class Project:
         """What ``autosave`` keeps (localStorage "sciplot.autosave"): the project JSON, or None when it
         has 4.5 million characters or more (the web app then skips the save). Call it after changes,
         e.g. on a timer, and keep the text where the app likes."""
-        s = json.dumps(self.P, ensure_ascii=False, separators=(",", ":"))
+        s = _strict_json(self.P, separators=(",", ":"))  # fix round 3 (R44-15): the same strict JSON as to_json
         return s if _utf16_len(s) < 4.5e6 else None
 
     def restore_autosave(self, text) -> bool:
@@ -1481,7 +1472,39 @@ META_ROWS = ("lname", "units", "comment")     # rows -1, -2, -3 of a worksheet
 
 
 def _utf16_len(s: str) -> int:
-    return len(s.encode("utf-16-le")) // 2
+    return len(s.encode("utf-16-le", "surrogatepass")) // 2  # a lone surrogate counts one unit, as in JavaScript
+
+
+def _strict_json(P, **kw) -> str:
+    """As JSON.stringify: a NaN or infinite number is written as null and a lone UTF-16 surrogate as its \\u
+    escape, so the text is strict JSON that the web app opens (review #39 PROJ-05, PROJ-06; fix round 3 R44-15 for
+    the autosave)."""
+    def fin(o):
+        if isinstance(o, float) and not math.isfinite(o):
+            return None
+        if isinstance(o, dict):
+            return {k: fin(v) for k, v in o.items()}
+        if isinstance(o, (list, tuple)):
+            return [fin(v) for v in o]
+        return o
+    text = json.dumps(fin(P), ensure_ascii=False, allow_nan=False, **kw)
+    return re.sub("[\ud800-\udfff]", lambda m: "\\u%04x" % ord(m.group()), text)
+
+
+_HTML_FLOAT = re.compile(r"-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?", re.ASCII)
+
+
+def _html_number(raw):
+    """The value of an <input type=number>: a valid floating-point number string (no '+', 'Infinity', hex or
+    surrounding spaces) whose value is finite, else None (fix round 3, R44-15). Numbers given directly are kept
+    when finite."""
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        return float(raw) if math.isfinite(raw) else None
+    s = str(raw)
+    if not _HTML_FLOAT.fullmatch(s):
+        return None
+    v = float(s)
+    return v if math.isfinite(v) else None
 
 
 def cell_text(v) -> str:
@@ -1722,13 +1745,13 @@ def _form_value(t: str, raw):
     if t == "number":
         if raw == "":
             return None
-        v = raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else _js_number(raw)
-        # text that is not a number ("1,5") leaves the field empty, as <input type=number> does (review #40 WIN-02)
-        return None if v != v else v
+        # text that is not a number ("1,5", "Infinity", "1e400") leaves the field empty, as <input type=number>
+        # does (review #40 WIN-02; fix round 3 R44-15)
+        return _html_number(raw)
     if t in ("color", "gradient"):
         return sh.js_str(raw) if _js_truthy(raw) else None
     if t == "pair":
-        a = [None if (x is None or x == "") else (x if isinstance(x, (int, float)) else _js_number(x)) for x in raw]
+        a = [None if (x is None or x == "") else _html_number(x) for x in raw]
         return None if all(x is None for x in a) else a
     raise AssertionError(t)
 
@@ -1848,9 +1871,11 @@ class PlotDetails:
 
     def edit_refline(self, i: int, **changes):
         self._need("reflines")
-        if "value" in changes and _js_number(changes["value"]) != _js_number(changes["value"]):
+        v = _js_number(changes["value"]) if "value" in changes else 0.0
+        if v is None or not math.isfinite(v):
+            # fix round 3 (R44-15): an infinite value is refused as well ('' is 0, as +'' in the app)
             # review #40 WIN-02: a reference line at NaN is never drawn and broke the saved JSON
-            raise ValueError(f"reference line value is not a number: {changes['value']!r} (write 0.5, not 0,5)")
+            raise ValueError(f"reference line value is not a number or not finite: {changes['value']!r} (write 0.5, not 0,5)")
         if i in self.rendered:
             self.edits.setdefault(i, {}).update(changes)
             self._read()

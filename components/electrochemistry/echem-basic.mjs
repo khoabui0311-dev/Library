@@ -548,6 +548,8 @@ function checkUnit(what, v, list) {
 function stability(tests, opts = {}) {
   checkUnit('time unit ut', opts.ut, TIME_UNITS);
   const U = ecUI();
+  // fix round 3 (R44-18): the potential unit of an E trace is checked too (kV used to read as V)
+  if ((opts.kind ?? U.S.stb.kind) === 'E') checkUnit('potential unit uy', opts.uy, VOLT_UNITS);
   Object.assign(U.S.stb, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
   return U.stbCompute();
 }
@@ -625,7 +627,8 @@ class Electrolyzer {
     const h = this._num(hfr), f = this._num(fe);
     // review #41 UI-02: a curve FE outside (0, 100] used to fall back to the electrode FE; a bad HFR to none
     if (fe !== null && fe !== undefined && !(f > 0 && f <= 100)) throw new RangeError(`curve faradaic efficiency: a number in (0, 100] % (got ${JSON.stringify(fe)})`);
-    if (hfr !== null && hfr !== undefined && !(h >= 0)) throw new RangeError(`curve HFR: a number >= 0 ohm cm2 (got ${JSON.stringify(hfr)})`);
+    // fix round 3 (R44-18): a failed conversion gives null, and null >= 0 is true
+    if (hfr !== null && hfr !== undefined && !(h !== null && Number.isFinite(h) && h >= 0)) throw new RangeError(`curve HFR: a number >= 0 ohm cm2 (got ${JSON.stringify(hfr)})`);
     const id = this._id++;
     this.cell.ds.push({ id, file, sheet: null, pair: id, nPairs: 1, x: [...x], y: [...y], name: String(name).trim(), include, hfr: h > 0 ? h : null, fe: f > 0 && f <= 100 ? f : null });
     this.cell.auto = false;
