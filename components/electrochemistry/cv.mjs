@@ -1150,7 +1150,8 @@ function kinetics(prep, opts = {}) {
   // review of CV-01 (M1): the default linear baseline of a peak is fitted at the start of its sweep. When the
   // vertex is close to the forward peak, the start of the reverse sweep is still the decaying forward current and
   // the extrapolated line moves the reverse peak. When the zero baseline (Nicholson) puts a peak more than
-  // max(20 mV, ΔEp/4) away, the zero baseline is used and the switch is reported.
+  // max(20 mV, ΔEp/4) away, and the forward peak lies near the vertex, the zero baseline is used and the switch is
+  // reported.
   let baseNote = null;
   if (opts.base === undefined) {
     const zero = peaksWith('none');
@@ -1158,7 +1159,13 @@ function kinetics(prep, opts = {}) {
       const z = zero[k];
       if (!(p.ok && z.ok)) return null;
       const tol = Math.max(0.02, Math.abs(z.pa.E - z.pc.E) / 4);
-      return Math.abs(p.pc.E - z.pc.E) > tol || Math.abs(p.pa.E - z.pa.E) > tol ? `${p.it.v} mV/s` : null;
+      // fix round 3 (#43 CV M1): only where the forward current is still high at the vertex (at least 30 % of the
+      // forward peak, both read on the zero baseline), the case the switch is for; a peak whose current has died
+      // away before the vertex, on a sloping background, keeps the linear baseline
+      const b = p.it.pb, fpk = p.fwd > 0 ? z.pa : z.pc;
+      const atV = p.fwd > 0 ? sg * Dunn.interpBranch(b.pos, b.pos.hi) : -sg * Dunn.interpBranch(b.neg, b.neg.lo);
+      const near = Math.abs(fpk.h) > 0 && atV / Math.abs(fpk.h) >= 0.3;
+      return near && (Math.abs(p.pc.E - z.pc.E) > tol || Math.abs(p.pa.E - z.pa.E) > tol) ? `${p.it.v} mV/s` : null;
     }).filter(Boolean);
     if (moved.length) {
       peaks = zero; base = 'none';

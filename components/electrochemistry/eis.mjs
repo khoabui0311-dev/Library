@@ -721,6 +721,8 @@ function fitEIS(s, circ, opt = {}) {
   const useSet = new Set(useIds || prm.filter(p => p.el === 'R').map(p => p.u));
   const rkKeys = prm.filter(p => useSet.has(p.u) && (p.el === 'R' || ((p.el === 'Wo' || p.el === 'Ws') && p.j === 0))).map(p => p.key);
   if (!freeKeys.length) {
+    // fix round 3 (#43 M3): an evaluation needs data to compare with
+    if (!so.x.length) return { error: 'no data point: the fixed model cannot be compared with the data' };
     const P = { ...fixed }, mod = so.x.map((x, i) => Math.hypot(x, so.y[i]) || 1), r = [];
     so.f.forEach((f, i) => { const z = zCircuit(c.tree, P, f, prm); r.push((z[0] - so.x[i]) / mod[i], (-z[1] - so.y[i]) / mod[i]); });
     return { R: sum(rkKeys.map(k => P[k])), Rse: 0, RseFrom: 'fixed', P, se: {}, chi: Math.sqrt(sum(r.map(v => v * v)) / r.length), prm, rk: rkKeys, free: [], q: P,

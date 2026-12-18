@@ -1421,11 +1421,16 @@ const MESH = { nr: 1, nz: 2, nx: 2, ny: 2, nzp: 2 };
 /* problems() of the app plus the checks above: every numeric field a finite number, T above absolute zero, the mesh
    counts integers at least MESH[k] */
 function inputProblems(p) {
+  // fix round 3 (R44-11): the fields that are not numbers are required too (a missing coup made problems() throw)
+  const miss = Object.keys(DEF).filter(k => k !== 'profile' && !NUMERIC.includes(k) && !(k in MESH) && (!(k in p) || p[k] === undefined));
+  if (miss.length) return [`missing field${miss.length > 1 ? 's' : ''}: ${miss.join(', ')} (start from caseParams()).`];
+  for (const k of ['coup', 'drain']) if (!p[k] || typeof p[k] !== 'object') return [`${k} must be an object (start from caseParams()).`];
   const e = problems(p);
   // numbers, not text: the engine adds to them (p.T + 273.15 with '25' would give '25273.15'); JSON turns NaN into null
   for (const k of NUMERIC) if (!(typeof p[k] === 'number' && fin(p[k]))) e.push(`${k} is not a number (${p[k] === undefined ? 'missing' : JSON.stringify(p[k])}).`);
   if (fin(p.T) && !(p.T > -273.15)) e.push(`T = ${p.T} °C is at or below absolute zero.`);
   for (const [k, m] of Object.entries(MESH)) if (!(Number.isInteger(p[k]) && p[k] >= m)) e.push(`${k} must be a whole number of cells, at least ${m} (got ${JSON.stringify(p[k])}).`);
+  if (!e.length) e.push(...engineProblems(engineParams(p)));  // the converted values too (R44-11)
   return e;
 }
 /* the same for engine parameters in SI units (simulate({ engine })) */
@@ -1434,6 +1439,12 @@ function engineProblems(P) {
   for (const k of ['c0', 'Dp', 'Dm', 'Op', 'Om', 'hp', 'hm', 'phi0', 'T']) if (!fin(I[k])) e.push(`ions.${k} is not a number.`);
   if (fin(I.T) && !(I.T > 0)) e.push(`ions.T = ${I.T} K is not above 0 K.`);
   for (const k of ['Dp', 'Dm', 'c0', 'phi0']) if (fin(I[k]) && I[k] <= 0) e.push('ions.' + k + ' must be positive.');
+  // fix round 3 (R44-11): ranges and the mechanics as well
+  if (fin(I.phi0) && I.phi0 > 1) e.push(`ions.phi0 = ${I.phi0} is above 1.`);
+  for (const k of ['hp', 'hm']) if (fin(I[k]) && !(I[k] >= 0 && I[k] <= 1)) e.push(`ions.${k} = ${I[k]} is not between 0 and 1.`);
+  for (const k of ['Op', 'Om']) if (fin(I[k]) && I[k] < 0) e.push(`ions.${k} = ${I[k]} is negative.`);
+  const Mc = P.mech || {};
+  for (const k of ['E', 'k']) if (!(fin(Mc[k]) && Mc[k] > 0)) e.push(`mech.${k} must be a positive number (got ${Mc[k]}).`);
   const mesh = g.mode === '3d' ? ['nx', 'ny', 'nz'] : ['nr', 'nz'];
   for (const k of mesh) if (!(Number.isInteger(g[k]) && g[k] >= (k === 'nr' ? 1 : 2))) e.push(`geom.${k} must be a whole number of cells.`);
   return e;

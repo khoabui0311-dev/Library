@@ -172,7 +172,15 @@ def _safe_eval(expr, ns):
                 if len(n.args) != 1 or not (isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
                     raise ValueError(f"{bad}: col()")
                 return ns["col"](n.args[0].value)
-            return ns[n.func.id](*[ev(a) for a in n.args])
+            args = [ev(a) for a in n.args]
+            if n.func.id == "round" and len(args) == 2:  # fix round 3 (R44-10): decimals must stay an integer
+                d = n.args[1]
+                if not (isinstance(d, ast.Constant) and type(d.value) is int and -15 <= d.value <= 15) and not (
+                        isinstance(d, ast.UnaryOp) and isinstance(d.op, ast.USub) and isinstance(d.operand, ast.Constant)
+                        and type(d.operand.value) is int and d.operand.value <= 15):
+                    raise ValueError(f"{bad}: round() takes a whole number of decimals from -15 to 15")
+                args[1] = int(args[1])
+            return ns[n.func.id](*args)
         raise ValueError(f"{bad}: {type(n).__name__}")
 
     try:

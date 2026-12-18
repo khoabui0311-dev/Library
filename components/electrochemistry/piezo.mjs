@@ -1797,6 +1797,11 @@ function periodicResponse(t, V, X, { skip = 1, f = null, minSnr = 5 } = {}) {
   for (const v of X) if (fin(v)) big = Math.max(big, Math.abs(v));
   const base = { status: 'undefined', f: r.f, M1: r.M1, seM1, V1: r.V1 };
   if (!(1 / (r.f * dt) >= 4) || paired.length < 4 * r.cycles) return { ...base, error: `the loading frequency ${r.f.toPrecision(3)} Hz has fewer than 4 samples per cycle` };
+  // fix round 3 (R44-5): a hole of more than a quarter cycle in the window leaves part of the waveform unsampled
+  let gap = 0;
+  const pt = paired.slice().sort((a, b) => a - b);
+  for (let k = 1; k < pt.length; k++) gap = Math.max(gap, pt[k] - pt[k - 1]);
+  if (!(gap <= 0.25 / r.f)) return { ...base, error: `the fit window has a gap of ${gap.toPrecision(3)} s, more than a quarter of a loading cycle` };
   if (!(r.M1 > 1e-9 * big) || !(r.M1 >= minSnr * seM1))
     return { ...base, error: 'no load harmonic is resolved at the loading frequency: the sensitivity and the phase are undefined' };
   return { ...r, seM1, snrM: seM1 > 0 ? r.M1 / seM1 : Infinity, status: 'ok' };
@@ -1839,7 +1844,7 @@ function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto
    are kept once N >= 250 (its comment says "at most 250"). n is the number used, nIn the number given.
    Checks added to the fit (review #33 PZ-Q-H1, Q-L1, Q-L3), reported in warnings with the text in notes:
    - Compare with a fast interface, using both residual and nominal current
-     scales (Δχ² > 4 on each). j0Fit/Rfit retain the unconstrained result.
+     scales (Δχ² > J0_DCHI2 = 25 on the residual scale, calibrated below, and > 4 on the nominal scale). j0Fit/Rfit retain the unconstrained result.
      j0Lower is a conservative necessary bound, not a confidence interval.
      It allows any alpha, nonnegative R and finite or infinite limiting current.
    - 'alpha-bound': alpha at a bound of its range (0.02, or 0.98 for three electrodes); se.alpha is dropped.
@@ -1847,6 +1852,11 @@ function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto
      (se.alpha is dropped).
    - 'no-se': the covariance is singular (often a symmetric cell with alpha at 0.5, the edge of its range): se is null.
    - 'decimated': fewer points were used than given. */
+// the Δχ² (on the fit's own residual scale) by which the fit must beat the ohmic line of a fast interface. Calibrated in
+// fix round 3 (R44-1): with 4, 7 of 340 pure-resistor fixtures (41 points, 0.5 % noise) kept a finite j0; the largest
+// null value seen was 15.7, so 25 leaves none, while identifiable controls give 1e5 and more. A kinetic resistance about
+// 13 % of R is at the edge (6 of 40 withheld).
+const J0_DCHI2 = 25;
 function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, lim = true, couple = 'redox', alpha = NaN } = {}) {
   const r = Piezo.fitPol(U, I, { cfg, Ae: Ae > 0 ? Ae : 1, n, T: T_C + 273.15, R, lim, couple, alpha });
   if (r.error) return r;
@@ -1892,7 +1902,7 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
   out.dChi2Nominal = inf.ss - ss0;
   // Do not turn a small residual variance into confidence in curvature
   // below the current noise scale already used by the fitter.
-  if (!(out.dChi2Inf > 4 && out.dChi2Nominal > 4)) {
+  if (!(out.dChi2Inf > J0_DCHI2 && out.dChi2Nominal > 4)) {
     // At any admissible alpha, |i| <= Ae*j0*expm1(nF*|U-Eeq|/RT).
     // Passive series and transport losses can only tighten this envelope.
     // Each standardized residual is bounded by the total residual norm.

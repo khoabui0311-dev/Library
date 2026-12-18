@@ -1357,3 +1357,46 @@ def test_review40_refused_context_action_changes_nothing():
 def test_review40_fmt_num_non_finite():
     """WIN-05."""
     assert (spj.fmt_num(float("inf")), spj.fmt_num(float("-inf")), spj.fmt_num(float("nan"))) == ("Infinity", "-Infinity", "NaN")
+
+
+# ---------------------------------------------------------------- fix round 3 (Codex review of #44)
+
+@pytest.mark.parametrize("bad", ["Infinity", "-Infinity", "1e400", "+1", " 1", "0x10"])
+def test_number_fields_keep_html_syntax_and_finite_values(bad):
+    """R44-15: <input type=number> accepts neither Infinity, an overflowing 1e400, '+1', spaces nor hex."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    g = p.plot("linesymbol", b["id"])
+    d = p.plot_details(g["id"])
+    d.edit(lw=bad)
+    d.ok()
+    G = next(x for x in p.P["graphs"] if x["id"] == g["id"])
+    assert G["series"][0].get("lw") is None
+    assert spj._html_number("2.5") == 2.5 and spj._html_number("-1e3") == -1000 and spj._html_number(float("inf")) is None
+
+
+def test_refline_at_infinity_refused_and_both_save_paths_are_strict_json():
+    """R44-15: 1e400 is refused as a reference value; to_json() and autosave_text() write the same strict JSON,
+    with NaN/inf as null and a lone surrogate escaped, instead of Infinity or a UnicodeEncodeError."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    g = p.plot("linesymbol", b["id"])
+    d = p.plot_details(g["id"])
+    d.switch_tab("reflines")
+    d.add_refline("h")
+    for bad in ("1e400", "Infinity"):
+        with pytest.raises(ValueError, match="not finite"):
+            d.edit_refline(0, value=bad)
+    d.edit_refline(0, value="")                                   # +'' is 0 in the app
+    d.ok()
+    p.P["books"][0]["name"] = "a\ud800b"
+    p.P["graphs"][0]["extra"] = float("inf")
+    def no_const(c):
+        raise ValueError(c)
+    for text in (p.to_json(), p.autosave_text()):
+        P = json.loads(text, parse_constant=no_const)
+        assert P["graphs"][0]["extra"] is None and P["books"][0]["name"] == "a\ud800b"
+        text.encode("utf-8")                                      # no lone surrogate left in the text
+    assert json.loads(p.autosave_text()) == json.loads(p.to_json())
+    q = spj.Project()
+    assert q.restore_autosave(p.autosave_text()) and q.P["books"][0]["name"] == "a\ud800b"

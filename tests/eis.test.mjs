@@ -152,4 +152,10 @@ const between = (a, b) => tool.slice(tool.indexOf('\n', tool.indexOf(a)) + 1, to
   // L2: numeric text accepted, dropped rows listed
   same(T.spectrum([100, 10, 1, -1, 0.1], ['5', 2, null, 4, 5], [1, 1, 1, 1, 1]), { f: [100, 10, 0.1], x: [5, 2, 5], y: [-1, -1, -1], kept: [0, 1, 4], dropped: [2, 3] }, 'spectrum rows kept and dropped');
 }
+// fix round 3 (#43 M3): a fixed model needs data; its zero Rse is marked as fixed
+{
+  ok(/no data point/.test(T.fitEIS({ f: [], x: [], y: [] }, 'R1', { fixed: { R1: 3 } }).error || ''), 'M3: a fixed model needs data');
+  const fx = T.fitEIS({ f: [1, 2], x: [3, 3], y: [0, 0] }, 'R1', { fixed: { R1: 3 } });
+  ok(fx.Rse === 0 && fx.RseFrom === 'fixed', 'all fixed: Rse 0 marked as fixed, not estimated');
+}
 console.log(`ok eis: ${count} checks`);

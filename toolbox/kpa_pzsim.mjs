@@ -21,7 +21,7 @@
  *
  * Limits: Linear poroelasticity and dilute ions; the double layers are either thin (capacitor with leak) or resolved by PNP (only practical for nm-to-um cells). The finite-element time steps put the 1D mechanics within 1 % of Terzaghi's settlement, so a mechanics fit of a Terzaghi displacement is 1.3 % low in E and 2.3 % high in kappa. The 3D in-plane case takes about 5 s per run and a voltage fit takes tens of runs. The split of the voltage by mechanism, compareMeasured and the drawing of the fields are not ported. Not compared with a real recording. After review #35: simulate, mechanicsFit and voltageFit refuse a form whose numeric fields are not finite numbers (text such as '25' too, since the engine adds to them), T at or below -273.15 degC, and mesh counts that are not whole numbers (nr >= 1; nz, nx, ny, nzp >= 2), naming the field; simulate({ engine }) checks the ion parameters and mesh; mechanicsFit and voltageFit refuse arrays of different lengths and report rows with a missing value as dropped; mechanicsFit on a recording without displacement returns an error; voltageFit refuses a key listed twice or no keys. Kept from the app (discretisation, documented): with lkind 'gradient' the pressure is prescribed from the first cell centre to the last wall, so the effective gradient is dp/(L - dz), +1.6 % at nz = 64 and +0.4 % at 256; the 12 implicit ramp steps put the end of the ramp 0.6 % low at any mesh; the bench agreement at 256 cells (0.985 vs 0.986 mV) partly comes from these two cancelling, and both converge with nz and num.rampSteps (independent PNP solution matched to 0.02 %). The PNP model takes the Debye length from ratio = L/lamD, not from epsr (scalesOf reports the epsr value). levels is split on commas first: '1,5' means two levels, 1 and 5 kPa (write 1.5).
  *
- * Validation: tests/pzsim.test.mjs (Node, 58 checks, about 7 s): verbatim PzSim and PzFit blocks identical to the extracted modules and UI blocks (DEF, CASES, MAT, engineParams, problems, FP) identical to the lines of the app; unit conversions; Debye length and L/lamD = 10.3 of the guide; the guide's benchmark: 256 cells give 0.985 mV at the end of the ramp (guide 0.986) and 0.839 mV at the end of the hold (guide 0.835), and the value extrapolated from 128 and 256 cells is within 0.1 % of dOmega dp/2F (1 - 2 lamD/L); 1D mechanics within 1.2 % of Terzaghi's series (one or both ends drained) and the drained settlement L/HA; mechanicsFit recovering E (2 %) and kappa (4 %) from a Terzaghi displacement under a ramp-hold-unload load and to 0.3 % / 1 % from the tool's own response; voltageFit recovering D+ and Omega+ within 2 % from a noisy bench recording; the neutral, charged and eutectogel cases run; review #35 regressions (21 checks): T NaN/0 K/negative, op and om NaN, nz 0/2.5/-4, E as text, ratio missing refused with the field named; mechanicsFit and voltageFit with T or om NaN; engine parameters with T NaN; unequal arrays, missing rows counted, zero displacement, duplicate and missing keys.
+ * Validation: tests/pzsim.test.mjs (Node, 58 checks, about 7 s): verbatim PzSim and PzFit blocks identical to the extracted modules and UI blocks (DEF, CASES, MAT, engineParams, problems, FP) identical to the lines of the app; unit conversions; Debye length and L/lamD = 10.3 of the guide; the guide's benchmark: 256 cells give 0.985 mV at the end of the ramp (guide 0.986) and 0.839 mV at the end of the hold (guide 0.835), and the value extrapolated from 128 and 256 cells is within 0.1 % of dOmega dp/2F (1 - 2 lamD/L); 1D mechanics within 1.2 % of Terzaghi's series (one or both ends drained) and the drained settlement L/HA; mechanicsFit recovering E (2 %) and kappa (4 %) from a Terzaghi displacement under a ramp-hold-unload load and to 0.3 % / 1 % from the tool's own response; voltageFit recovering D+ and Omega+ within 2 % from a noisy bench recording; the neutral, charged and eutectogel cases run; review #35 regressions (21 checks): T NaN/0 K/negative, op and om NaN, nz 0/2.5/-4, E as text, ratio missing refused with the field named; mechanicsFit and voltageFit with T or om NaN; engine parameters with T NaN; unequal arrays, missing rows counted, zero displacement, duplicate and missing keys. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
  *
  * Example:
  *     import {caseParams, simulate, scalesOf} from './kpa_pzsim.mjs';
@@ -40,7 +40,7 @@
  * License: Ported from Thuan PHAM, piezoionic-analysis-simulation V3 (modules PzSim and PzFit; simulation UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/pzsim.mjs @ git blob b15f53ef862b58db4f5d635193e0e7f86c60a9da
+ *     components/electrochemistry/pzsim.mjs @ git blob 2d2bc48cf16c7ee14845df9bfd3010f4be911895
  */
 // KPA-PZSIM-01: simulation of a piezoionic gel cell and fits of its parameters to measurements. A gel between two
 // electrodes (stacked: 1D or axisymmetric 2D) or a gel strip on two pads (in-plane 3D) is pressed; the tool computes the
@@ -1465,11 +1465,16 @@ const MESH = { nr: 1, nz: 2, nx: 2, ny: 2, nzp: 2 };
 /* problems() of the app plus the checks above: every numeric field a finite number, T above absolute zero, the mesh
    counts integers at least MESH[k] */
 function inputProblems(p) {
+  // fix round 3 (R44-11): the fields that are not numbers are required too (a missing coup made problems() throw)
+  const miss = Object.keys(DEF).filter(k => k !== 'profile' && !NUMERIC.includes(k) && !(k in MESH) && (!(k in p) || p[k] === undefined));
+  if (miss.length) return [`missing field${miss.length > 1 ? 's' : ''}: ${miss.join(', ')} (start from caseParams()).`];
+  for (const k of ['coup', 'drain']) if (!p[k] || typeof p[k] !== 'object') return [`${k} must be an object (start from caseParams()).`];
   const e = problems(p);
   // numbers, not text: the engine adds to them (p.T + 273.15 with '25' would give '25273.15'); JSON turns NaN into null
   for (const k of NUMERIC) if (!(typeof p[k] === 'number' && fin(p[k]))) e.push(`${k} is not a number (${p[k] === undefined ? 'missing' : JSON.stringify(p[k])}).`);
   if (fin(p.T) && !(p.T > -273.15)) e.push(`T = ${p.T} °C is at or below absolute zero.`);
   for (const [k, m] of Object.entries(MESH)) if (!(Number.isInteger(p[k]) && p[k] >= m)) e.push(`${k} must be a whole number of cells, at least ${m} (got ${JSON.stringify(p[k])}).`);
+  if (!e.length) e.push(...engineProblems(engineParams(p)));  // the converted values too (R44-11)
   return e;
 }
 /* the same for engine parameters in SI units (simulate({ engine })) */
@@ -1478,6 +1483,12 @@ function engineProblems(P) {
   for (const k of ['c0', 'Dp', 'Dm', 'Op', 'Om', 'hp', 'hm', 'phi0', 'T']) if (!fin(I[k])) e.push(`ions.${k} is not a number.`);
   if (fin(I.T) && !(I.T > 0)) e.push(`ions.T = ${I.T} K is not above 0 K.`);
   for (const k of ['Dp', 'Dm', 'c0', 'phi0']) if (fin(I[k]) && I[k] <= 0) e.push('ions.' + k + ' must be positive.');
+  // fix round 3 (R44-11): ranges and the mechanics as well
+  if (fin(I.phi0) && I.phi0 > 1) e.push(`ions.phi0 = ${I.phi0} is above 1.`);
+  for (const k of ['hp', 'hm']) if (fin(I[k]) && !(I[k] >= 0 && I[k] <= 1)) e.push(`ions.${k} = ${I[k]} is not between 0 and 1.`);
+  for (const k of ['Op', 'Om']) if (fin(I[k]) && I[k] < 0) e.push(`ions.${k} = ${I[k]} is negative.`);
+  const Mc = P.mech || {};
+  for (const k of ['E', 'k']) if (!(fin(Mc[k]) && Mc[k] > 0)) e.push(`mech.${k} must be a positive number (got ${Mc[k]}).`);
   const mesh = g.mode === '3d' ? ['nx', 'ny', 'nz'] : ['nr', 'nz'];
   for (const k of mesh) if (!(Number.isInteger(g[k]) && g[k] >= (k === 'nr' ? 1 : 2))) e.push(`geom.${k} must be a whole number of cells.`);
   return e;

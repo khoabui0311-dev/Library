@@ -1294,8 +1294,9 @@ function checkSpectrum(sp) {
   if (sp.y.length !== n) return { error: `x has ${n} points but y has ${sp.y.length}` };
   if (sp.f != null && (!Array.isArray(sp.f) || sp.f.length !== n)) return { error: `f must have one value per point (${n})` };
   const bad = [];
-  for (let i = 0; i < n; i++) if (!fin(sp.x[i]) || !fin(sp.y[i]) || (sp.f && !(sp.f[i] > 0))) bad.push(i);
-  if (bad.length) return { error: `point(s) ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''} not finite (or f ≤ 0)` };
+  // fix round 3 (#43 membrane L3): a frequency must be a finite number too (Infinity and '200' used to pass f > 0)
+  for (let i = 0; i < n; i++) if (!fin(sp.x[i]) || !fin(sp.y[i]) || (sp.f && !(fin(sp.f[i]) && sp.f[i] > 0))) bad.push(i);
+  if (bad.length) return { error: `point(s) ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''} not finite numbers (or f ≤ 0)` };
   const warn = [];
   if (Memb.median(sp.y) < 0) warn.push('−Z″ is mostly negative: y must hold −Z″ (positive for a capacitive arc), not Z″');
   return { warn };

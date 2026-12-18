@@ -353,3 +353,10 @@ def test_r44_8_decimal_constant_pca(n):
     with pytest.raises(ValueError, match="constant"):
         sp.pca([[.1, .1]] * n)
     np.testing.assert_allclose(sp.pca([[.1, x] for x in range(n)])["pve"], [1, 0], atol=1e-15)
+
+
+@pytest.mark.parametrize("p,v", [([.06, .1], [1, 2]), ([.5, .6, .7], [1, 2, 3]), ([], [])])
+def test_bet_without_a_fit_is_not_admissible(p, v):
+    """R44-9 (fix round 3): fewer than 3 points in the BET window -> NaN, admissible False, a warning."""
+    r = sp.bet(p, v)
+    assert np.isnan(r["S_BET_m2_g"]) and r["admissible"] is False and r["warnings"]

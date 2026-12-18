@@ -219,4 +219,17 @@ const near = (a, b, tol, m) => ok(Number.isFinite(a) && Math.abs(a - b) <= tol, 
   let threw = false; try { await IO.exportSheets([]); } catch { threw = true; } ok(threw, 'nothing to export');
 }
 
+// fix round 3 (R44-18): a malformed or infinite HFR and a potential unit outside V/mV are refused; HFR 0 is valid
+{
+  const throws = f => { try { f(); return false; } catch (e) { return e instanceof RangeError; } };
+  for (const bad of ['abc', Infinity, -Infinity, NaN, -1, '1e400'])
+    ok(throws(() => new B.Electrolyzer().addCurve({ x: [1, 2], y: [1, 2], hfr: bad })), `HFR ${String(bad)} refused`);
+  const e = new B.Electrolyzer();
+  ok(!throws(() => e.addCurve({ x: [1, 2], y: [1.5, 1.7], hfr: 0 })) && !throws(() => e.addCurve({ x: [1, 2], y: [1.5, 1.7], hfr: '0.12' })), 'HFR 0 and a numeric string accepted');
+  const tr = [{ x: [0, 1, 2, 3, 4, 5], y: [1.5, 1.51, 1.52, 1.53, 1.54, 1.55] }];
+  ok(throws(() => B.stability(tr, { kind: 'E', uy: 'kV' })), 'stability: kV refused for a potential trace');
+  ok(!throws(() => B.stability(tr, { kind: 'E', uy: 'mV' })), 'stability: mV accepted');
+  ok(!throws(() => B.stability(tr, { kind: 'I', uy: 'mA' })), 'stability: a current unit is not checked against V/mV');
+}
+
 console.log(`echem-ui: ${count} checks passed`);

@@ -531,7 +531,9 @@ def bet(p, v, branch=None, bet_range=(0.05, 0.30)) -> dict:
     o = np.argsort(pp[ads])
     area, C = bet_area(pp[ads][o], vv[ads][o], *bet_range)
     warnings = []
-    if np.isfinite(C) and not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
+    if not (np.isfinite(C) and np.isfinite(area)):  # fix round 3 (R44-9): no fit is not an admissible fit
+        warnings.append(f"no BET fit: fewer than 3 points with v > 0 in P/P0 {bet_range[0]}-{bet_range[1]}")
+    elif not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
         warnings.append(f"inadmissible BET fit (C = {C:.4g}, area = {area:.4g}): choose another P/P0 range")
     return {"S_BET_m2_g": area, "C": C, "ads": ads, "p": pp, "v": vv, "admissible": not warnings, "warnings": warnings}
 

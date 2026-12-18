@@ -24,7 +24,7 @@ Requires: openpyxl (optional, imported inside a function)  (Python >= 3.11; CI u
 
 Limits: A port of the project state of docs/app.js, not of its screen: tabs are the open/active lists (open_win, close_win), the worksheet is edited cell by cell (edit_cell, clear_cell, copy_text) while drawing the grid, selection and keyboard navigation are the app's, and the graph window methods take image pixels and the hit under the pointer (hit_at on view(gid)['hits']) and return what to show; drawing the boxes, rubber band and dialogs is the app's. Dialog fields take typed values as the user gave them (each edit() key is one change event, read at once as the web dialog does); the browser's own form clean-up (lower-case colours, a select value not in its list, invalid numbers) is not modelled. The autosave timer and where its text is kept are the app's (autosave_text, restore_autosave); user templates are passed by the app (user_templates). Kept from upstream: typing one character over a cell and pressing Enter at once saves nothing in the web app (the typed character becomes the text compared); edit_cell models the double-click/F2 edit, compared with what the cell showed. Where the web app asks the user, the method takes the answer (unstack_long) or a helper lists what would be affected (graphs_using_book, graphs_using_columns). Unstack, formulas and drawing need the engine. Excel: .xlsx/.xlsm through openpyxl, laid out like SheetJS header:1 (used range, empty cells as "", cached formula values, so a formula never computed by Excel reads as empty); .xls, .xlsb and .ods are refused. Kept from upstream: copy format, templates and style_of fail on a graph missing one of theme, font, fontsize, palette, size, frame (the web app throws there too); graph names from plot(name=...) keep letters, digits and spaces and are cut at 24 UTF-16 units. Only four of the fifteen sample CSV files are vendored in sources/ (eis, cv_scanrate, lsv_oer, cdl); open_sample takes the CSV text. Kept from upstream: after Plot Details apply(), the dialog's working series and reference-line lists are the graph's own, so later edits in the same dialog change the graph at once without an undo step, and the context-menu Rescale, Copy image and Export act on the active graph. Deliberate deviations from upstream after review #39: repaste_flipped only right after the paste (refused with a status message once another step, undo or redo came after it); add_text ids unique within a millisecond; to_json writes NaN/inf as null and lone surrogates escaped (strict JSON); numbers typed in dialogs follow JavaScript's unary +. Comma-decimal pastes and imports are correct through SCIPLOT-SHEET-01 (0,125 is 0.125), and formulas with division by zero, log(0) or sqrt(<0) give empty cells instead of an error through SCIPLOT-STUDIO-01. After review #40: px_to_data on the right axis uses its own scale (log y2 correct); number fields given non-numbers stay empty and a non-numeric reference-line value is refused; refused context-menu entries leave undo/redo unchanged; fmt_num writes Infinity/NaN. Kept from upstream: rubber-band zoom limits are rounded to 5 significant digits (coarse with large offsets, e.g. 86400.28-86400.56 s stores 86400-86401) and only the left axes are zoomed. autosave_text decides its 4.5 M-character limit on Python's JSON text (2.0 and 1e+16 where JavaScript writes 2 and 10000000000000000), so the cut-off can differ slightly from the web app near the limit; copy_text puts 10 significant digits on the clipboard (6 with an exponent at >= 1e6 or < 1e-4), as the web app does.
 
-Validation: tests/test_sciplot_project.py (52 tests; wave 16 adds a 38-step session of cell edits, Delete on cells and columns, copy, tabs and new project compared with app.js, cellText on 19 values, autosave and restore) and tests/test_sciplot_code_export.py (export files: dialog defaults, file names and MIME types against the original app.js in Node, the engine's arguments, copy-image PNG at 300 dpi, panel order and column fallback, project file). Parity: the original app.js (read from sources/) runs in Node with its screen stubbed (no DOM; dialogs press OK with given values; confirm and prompt answer as told; the Python engine replaced by a deterministic mock that is the same on both sides); command scripts are played on the original and on the port and the project JSON, the error state and the undo/redo depths are compared after every step: a hand-written session of 50 commands over every dialog and command, file imports and the vendored samples with undo/redo and project reload, a 65-step undo limit script, and six random sessions of 70 commands generated from the project state (420 steps, 305 of them changing the project, none failing). Graph window and dialogs (wave 14): the original graphMouseDown, startDrag, startRubber, graphDblClick, graphContext, fitDialog, sampleLabelDialog and plotDetails run with the hit and pointer position given (mouse moves and release sent as document events, the dialog's form giving back typed values, the real tab bind handlers clicked); a click/drag/zoom/menu session of 124 steps on linear and log axes, a Plot Details session of 66 steps over five graph kinds (series edits, fit field show/hide, add/delete/reorder, apply to all, palette, options with dependent fields, reference lines, apply then more edits, OK, undo), the dialog field lists, KIND_OPTS, MARKERS, HATCHES and FIT_TYPES, and fmtNum/renderDpi on 530 values agree step by step. Deliberately broken ports (undo depth, toFixed rounding, UTF-16 name cut, clean, context-menu order, rubber minimum, drag threshold, dialog apply copy, fit_extend clean-up, empty number fields, added series column, sample-label bold, pH field rule, text-tool clamp, refline digits, dependent options redraw) are caught. Behaviour: defaults, refused plots without an undo step, undo limit and redo clearing, deleting a workbook with its graphs, project round trip and refusal of non-projects, engine sync and long-table unstack, results to workbook, .xlsx import (best sheet, offset range, dates, uncached formula), rendering, export, panel and formulas through SCIPLOT-STUDIO-01, interaction on a real render (hover, legend drag, rubber zoom, zoom and re-render resolution), view helpers, import without numpy, pandas or openpyxl; review #39 regressions: comma-decimal paste and import with both locales, repaste_flipped after another step and after undo, text ids in one millisecond, formulas under the default warning filters, strict JSON with NaN/inf and a lone surrogate, JavaScript number grammar (16 spellings). Random sessions generate repaste_flipped only right after a paste; review #40 regressions: log right axis through a real render against Matplotlib's own transform, number fields and reference lines given '1,5'/'0,5', refused context entries (undo/redo depth unchanged), fmt_num of non-finite values.
+Validation: tests/test_sciplot_project.py (52 tests; wave 16 adds a 38-step session of cell edits, Delete on cells and columns, copy, tabs and new project compared with app.js, cellText on 19 values, autosave and restore) and tests/test_sciplot_code_export.py (export files: dialog defaults, file names and MIME types against the original app.js in Node, the engine's arguments, copy-image PNG at 300 dpi, panel order and column fallback, project file). Parity: the original app.js (read from sources/) runs in Node with its screen stubbed (no DOM; dialogs press OK with given values; confirm and prompt answer as told; the Python engine replaced by a deterministic mock that is the same on both sides); command scripts are played on the original and on the port and the project JSON, the error state and the undo/redo depths are compared after every step: a hand-written session of 50 commands over every dialog and command, file imports and the vendored samples with undo/redo and project reload, a 65-step undo limit script, and six random sessions of 70 commands generated from the project state (420 steps, 305 of them changing the project, none failing). Graph window and dialogs (wave 14): the original graphMouseDown, startDrag, startRubber, graphDblClick, graphContext, fitDialog, sampleLabelDialog and plotDetails run with the hit and pointer position given (mouse moves and release sent as document events, the dialog's form giving back typed values, the real tab bind handlers clicked); a click/drag/zoom/menu session of 124 steps on linear and log axes, a Plot Details session of 66 steps over five graph kinds (series edits, fit field show/hide, add/delete/reorder, apply to all, palette, options with dependent fields, reference lines, apply then more edits, OK, undo), the dialog field lists, KIND_OPTS, MARKERS, HATCHES and FIT_TYPES, and fmtNum/renderDpi on 530 values agree step by step. Deliberately broken ports (undo depth, toFixed rounding, UTF-16 name cut, clean, context-menu order, rubber minimum, drag threshold, dialog apply copy, fit_extend clean-up, empty number fields, added series column, sample-label bold, pH field rule, text-tool clamp, refline digits, dependent options redraw) are caught. Behaviour: defaults, refused plots without an undo step, undo limit and redo clearing, deleting a workbook with its graphs, project round trip and refusal of non-projects, engine sync and long-table unstack, results to workbook, .xlsx import (best sheet, offset range, dates, uncached formula), rendering, export, panel and formulas through SCIPLOT-STUDIO-01, interaction on a real render (hover, legend drag, rubber zoom, zoom and re-render resolution), view helpers, import without numpy, pandas or openpyxl; review #39 regressions: comma-decimal paste and import with both locales, repaste_flipped after another step and after undo, text ids in one millisecond, formulas under the default warning filters, strict JSON with NaN/inf and a lone surrogate, JavaScript number grammar (16 spellings). Random sessions generate repaste_flipped only right after a paste; review #40 regressions: log right axis through a real render against Matplotlib's own transform, number fields and reference lines given '1,5'/'0,5', refused context entries (undo/redo depth unchanged), fmt_num of non-finite values. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
 
 Example:
     import json
@@ -49,7 +49,7 @@ License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/app.js, commit cde89d
 
 Sources:
     components/plotting/sciplot_sheet.py @ git blob 3f1d2d90f4807bfde67c6825201388e5fcd857e4 (embedded)
-    components/plotting/sciplot_project.py @ git blob 94006c01eb0430a084125e68d4d90eb28a6261b3
+    components/plotting/sciplot_project.py @ git blob 8543cad38f6f2e71b242819689c1fe732ef53c86
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -1205,16 +1205,7 @@ class Project:
         """The .sciplot.json text (``saveProject``). As JSON.stringify: a NaN or infinite number is written as
         null and a lone UTF-16 surrogate as its \\u escape, so the file is strict JSON that the web app opens
         (review #39 PROJ-05, PROJ-06)."""
-        def fin(o):
-            if isinstance(o, float) and not math.isfinite(o):
-                return None
-            if isinstance(o, dict):
-                return {k: fin(v) for k, v in o.items()}
-            if isinstance(o, (list, tuple)):
-                return [fin(v) for v in o]
-            return o
-        text = json.dumps(fin(self.P), ensure_ascii=False, allow_nan=False)
-        return re.sub("[\ud800-\udfff]", lambda m: "\\u%04x" % ord(m.group()), text)
+        return _strict_json(self.P)
 
     def project_filename(self) -> str:
         P = self.P
@@ -1241,7 +1232,7 @@ class Project:
         """What ``autosave`` keeps (localStorage "sciplot.autosave"): the project JSON, or None when it
         has 4.5 million characters or more (the web app then skips the save). Call it after changes,
         e.g. on a timer, and keep the text where the app likes."""
-        s = json.dumps(self.P, ensure_ascii=False, separators=(",", ":"))
+        s = _strict_json(self.P, separators=(",", ":"))  # fix round 3 (R44-15): the same strict JSON as to_json
         return s if _utf16_len(s) < 4.5e6 else None
 
     def restore_autosave(self, text) -> bool:
@@ -2322,7 +2313,39 @@ META_ROWS = ("lname", "units", "comment")     # rows -1, -2, -3 of a worksheet
 
 
 def _utf16_len(s: str) -> int:
-    return len(s.encode("utf-16-le")) // 2
+    return len(s.encode("utf-16-le", "surrogatepass")) // 2  # a lone surrogate counts one unit, as in JavaScript
+
+
+def _strict_json(P, **kw) -> str:
+    """As JSON.stringify: a NaN or infinite number is written as null and a lone UTF-16 surrogate as its \\u
+    escape, so the text is strict JSON that the web app opens (review #39 PROJ-05, PROJ-06; fix round 3 R44-15 for
+    the autosave)."""
+    def fin(o):
+        if isinstance(o, float) and not math.isfinite(o):
+            return None
+        if isinstance(o, dict):
+            return {k: fin(v) for k, v in o.items()}
+        if isinstance(o, (list, tuple)):
+            return [fin(v) for v in o]
+        return o
+    text = json.dumps(fin(P), ensure_ascii=False, allow_nan=False, **kw)
+    return re.sub("[\ud800-\udfff]", lambda m: "\\u%04x" % ord(m.group()), text)
+
+
+_HTML_FLOAT = re.compile(r"-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?", re.ASCII)
+
+
+def _html_number(raw):
+    """The value of an <input type=number>: a valid floating-point number string (no '+', 'Infinity', hex or
+    surrounding spaces) whose value is finite, else None (fix round 3, R44-15). Numbers given directly are kept
+    when finite."""
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        return float(raw) if math.isfinite(raw) else None
+    s = str(raw)
+    if not _HTML_FLOAT.fullmatch(s):
+        return None
+    v = float(s)
+    return v if math.isfinite(v) else None
 
 
 def cell_text(v) -> str:
@@ -2563,13 +2586,13 @@ def _form_value(t: str, raw):
     if t == "number":
         if raw == "":
             return None
-        v = raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else _js_number(raw)
-        # text that is not a number ("1,5") leaves the field empty, as <input type=number> does (review #40 WIN-02)
-        return None if v != v else v
+        # text that is not a number ("1,5", "Infinity", "1e400") leaves the field empty, as <input type=number>
+        # does (review #40 WIN-02; fix round 3 R44-15)
+        return _html_number(raw)
     if t in ("color", "gradient"):
         return sh.js_str(raw) if _js_truthy(raw) else None
     if t == "pair":
-        a = [None if (x is None or x == "") else (x if isinstance(x, (int, float)) else _js_number(x)) for x in raw]
+        a = [None if (x is None or x == "") else _html_number(x) for x in raw]
         return None if all(x is None for x in a) else a
     raise AssertionError(t)
 
@@ -2689,9 +2712,11 @@ class PlotDetails:
 
     def edit_refline(self, i: int, **changes):
         self._need("reflines")
-        if "value" in changes and _js_number(changes["value"]) != _js_number(changes["value"]):
+        v = _js_number(changes["value"]) if "value" in changes else 0.0
+        if v is None or not math.isfinite(v):
+            # fix round 3 (R44-15): an infinite value is refused as well ('' is 0, as +'' in the app)
             # review #40 WIN-02: a reference line at NaN is never drawn and broke the saved JSON
-            raise ValueError(f"reference line value is not a number: {changes['value']!r} (write 0.5, not 0,5)")
+            raise ValueError(f"reference line value is not a number or not finite: {changes['value']!r} (write 0.5, not 0,5)")
         if i in self.rendered:
             self.edits.setdefault(i, {}).update(changes)
             self._read()
