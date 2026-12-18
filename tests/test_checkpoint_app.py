@@ -59,6 +59,10 @@ def test_browser_checkpoint(tmp_path):
             page.locator('#graphs').select_option('dma');page.locator('#open').click()
             card=page.locator('article[data-graph="dma"]');card.locator('.status').filter(has_text='Revision 0').wait_for()
             card.get_by_role('button',name='Undo',exact=True).click();status.filter(has_text='Saved · generation 1').wait_for()
+            # The status text above is already there before Undo; wait until the card has finished (layer unlocked,
+            # image loaded) so the double-click is not dropped while it is busy (flaky in CI otherwise).
+            page.wait_for_function("""()=>{const a=document.querySelector('article[data-graph="dma"]');const l=a.querySelector('.layer'),i=a.querySelector('img');
+              return l.style.pointerEvents!=='none'&&i.complete&&i.naturalWidth>0}""")
             # Rename via actual double-click on title hit.
             p=a.w.snapshot_documents()[0];assert p['revision']==0
             packet=a.w._graphs['dma']['packet'];l,t,r,b=next(h['box'] for h in packet['hits'] if h['id']=='title');box=card.locator('img').bounding_box()
