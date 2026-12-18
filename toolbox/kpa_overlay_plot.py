@@ -25,7 +25,7 @@ Example:
 License: KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.
 
 Sources:
-    components/plotting/overlay.py @ git blob c30ffa2760cddee0d2ccf5465d667d2cbb024a91
+    components/plotting/overlay.py @ git blob 767f1cbdc4e1efa822ff4b94b4631c1ac8d58880
 """
 from pathlib import Path
 
@@ -37,6 +37,19 @@ import numpy as np
 
 # ---- from components/plotting/overlay.py
 # Independent ordered XY overlay seed for KPA (NumPy + Matplotlib).
+
+def _numeric(v):
+    """Real numbers only: Booleans, strings and complex values are refused, not coerced;
+    None is kept as a NaN gap."""
+    a = np.asarray(v)
+    if isinstance(v, np.ndarray) and a.dtype.kind in 'iuf':
+        return a.astype(float)
+    if a.dtype.kind not in 'iufO' or not all(
+            e is None or (isinstance(e, (int, float, np.integer, np.floating))
+                          and not isinstance(e, (bool, np.bool_))) for e in np.asarray(v, dtype=object).ravel()):
+        raise ValueError('Invalid series: x and y must be real numbers (not Boolean, text or complex)')
+    return np.asarray(v, dtype=object).astype(float)
+
 
 def overlay(series, *, xlabel, ylabel, output, dpi=600):
     """Preserve acquisition order and NaN gaps; no automatic normalization or aggregation.
@@ -56,7 +69,7 @@ def overlay(series, *, xlabel, ylabel, output, dpi=600):
     ax = fig.subplots()
     count = 0
     for s in series:
-        x, y = np.asarray(s['x'], float), np.asarray(s['y'], float)
+        x, y = _numeric(s['x']), _numeric(s['y'])
         if x.ndim != 1 or y.shape != x.shape or len(x) < 2 or np.isinf(x).any() or np.isinf(y).any():
             raise ValueError('Invalid series')
         ax.plot(x, y, label=s['label'])

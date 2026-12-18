@@ -9,7 +9,7 @@ dependency order, with intra-library imports removed and stdlib/third-party
 imports hoisted. The header documents use, requirements, limits, validation,
 an example and the exact source blobs. Edit the components, never toolbox/.
 """
-import argparse, ast, hashlib, json, sys
+import argparse, ast, hashlib, json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -253,9 +253,15 @@ def license_texts(tool):
     return out
 
 
+def js_imports(text):
+    """Lines that load another module: static import, export ... from, or dynamic import()."""
+    pat = re.compile(r"^\s*import[\s{*'\"]|^\s*export\b[^;]*?\bfrom\s*['\"]|\bimport\s*\(")
+    return [n for n, l in enumerate(text.splitlines(), 1) if pat.search(l)]
+
+
 def bundle_js(tool):
     path = ROOT/tool['module']; text = path.read_text()
-    if any(l.lstrip().startswith('import ') for l in text.splitlines()):
+    if js_imports(text):
         raise SystemExit(f'{path}: JavaScript tools must be standalone (no imports) to be copied as one file')
     ex = tool['example'].rstrip('\n')
     head = [f'{tool["id"]} ({tool["status"]}) - {tool["need"]}', '',

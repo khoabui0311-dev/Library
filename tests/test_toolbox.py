@@ -58,10 +58,29 @@ def test_single_file_runs_alone(tmp_path, tool):
     assert r.stdout.startswith('ok'), r.stderr
 
 
+def _js_imports(text):
+    spec = importlib.util.spec_from_file_location('build_toolbox_js', ROOT/'tools'/'build_toolbox.py')
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m.js_imports(text)
+
+
+def test_js_import_guard_forms():
+    """QA-25-03: static import, export ... from and dynamic import() are all found, on any line."""
+    bad = ["import x from './a.mjs';", "  import {a} from 'b';", "import './side.mjs';", "import*as m from 'm'",
+           "export { a } from './a.mjs';", "export * from 'm';", "export * as ns from \"m\";",
+           "const m = await import('./m.mjs');", "x = import ( 'a' )"]
+    for line in bad:
+        assert _js_imports('const ok = 1;\n// note\n' + line) == [3], line
+    good = ["export { a, b };", "export const importance = 1;", "const imported = 2;", "export function f() {}",
+            "// see the import notes", "const from = 1; export { from };"]
+    assert _js_imports('\n'.join(good)) == []
+
+
 @pytest.mark.parametrize('tool', [t for t in TOOLS if t['file'].endswith('.mjs')], ids=lambda t: t['id'])
 def test_js_copy_is_component_plus_header(tool):
     text, src = (ROOT/tool['file']).read_text(), (ROOT/tool['module']).read_text()
-    assert text.startswith('/*\n') and text.endswith(src) and 'import ' not in src.split('\n', 1)[0]
+    assert text.startswith('/*\n') and text.endswith(src)
+    assert not _js_imports(src), (tool['id'], _js_imports(src))  # QA-25-03: whole source, every import form
     for lic in tool.get('license_files', []):
         assert (ROOT/lic).read_text().strip().splitlines()[0] in text
 
