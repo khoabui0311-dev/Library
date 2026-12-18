@@ -35,7 +35,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Memb and Instr; membrane UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/membrane.mjs @ git blob 7134a37f45e44dbbd9cae64f72c884fb06777e3b
+ *     components/electrochemistry/membrane.mjs @ git blob 86d49757491354ab3d4da1faf3be4b6fb9387ddc
  */
 // KPA-MEMBRANE-01: membrane ionic conductivity - resistance from impedance spectra (HF intercept, arc, spike, circuit
 // fit), sigma from through-plane or in-plane geometry with its uncertainty, stable plateaus of a temperature program,
@@ -1077,12 +1077,19 @@ const Memb = (() => {
   /* Arrhenius: ln σ = ln σ₀ − Ea / (R T)  (form 'sT': ln(σT) = ln σ₀ − Ea/(R T)) */
   function arrhenius(TC, s, w, form) {
     const T = TC.map(t => t + TK), x = T.map(t => 1 / t), y = s.map((v, i) => Math.log(v) + (form === 'sT' ? Math.log(T[i]) : 0));
+    /* KPA PATCH MB-M2 { */
     if (T.length < 2) return { error: 'at least 2 temperatures are needed' };
+    if (!T.every(t => t > 0)) return { error: 'every temperature must be above absolute zero' };
+    if (!s.every(v => v > 0)) return { error: 'every conductivity must be positive' };
+    /* } KPA PATCH MB-M2 was: ["    if (T.length < 2) return { error: 'at least 2 temperatures are needed' };"] */
     const L = linfit(x, y, w);
     if (!L) return { error: 'the temperatures are all the same' };
     const Ea = -L.m * RG;
     const pred = tc => { const t = tc + TK; return Math.exp(L.c + L.m / t - (form === 'sT' ? Math.log(t) : 0)); };
-    const ssr = sum(y.map((v, i) => (v - L.c - L.m * x[i]) ** 2));
+    /* KPA PATCH MB-H4 { */
+    // the same residual basis as vtf: weighted, normalised by n / ΣW (unchanged without weights)
+    const W = w || T.map(() => 1), ssr = sum(y.map((v, i) => W[i] * (v - L.c - L.m * x[i]) ** 2)) * T.length / sum(W);
+    /* } KPA PATCH MB-H4 was: ["    const ssr = sum(y.map((v, i) => (v - L.c - L.m * x[i]) ** 2));"] */
     return { model: 'arr', form, Ea, seEa: L.seM * RG, EaEV: Ea / RG * KB, s0: Math.exp(L.c), lnS0: L.c, seLnS0: L.seC, r2: L.r2, n: T.length, ssr, aic: aicOf(ssr, T.length, 2), pred };
   }
   /* VTF: σ = A T^(−p) exp(−B / (T − T₀)), p = ½ ('sqrt') or 0 ('none').
@@ -1090,7 +1097,11 @@ const Memb = (() => {
   function vtf(TC, s, w, opt = {}) {
     const T = TC.map(t => t + TK), n = T.length, pw = opt.form === 'none' ? 0 : 0.5;
     const y = s.map((v, i) => Math.log(v) + pw * Math.log(T[i]));
+    /* KPA PATCH MB-M2b { */
+    if (!T.every(t => t > 0)) return { error: 'every temperature must be above absolute zero' };
+    if (!s.every(v => v > 0)) return { error: 'every conductivity must be positive' };
     const Tmin = Math.min(...T);
+    /* } KPA PATCH MB-M2b was: ["    const Tmin = Math.min(...T);"] */
     const at = T0 => { const x = T.map(t => 1 / (t - T0)); const L = linfit(x, y, w); return L ? { ...L, T0, x } : null; };
     const W = w || T.map(() => 1);
     const ssrOf = (lnA, B, T0) => sum(y.map((v, i) => W[i] * (v - lnA + B / (T[i] - T0)) ** 2)) * n / sum(W);
@@ -1154,10 +1165,18 @@ const Memb = (() => {
     for (const [r, re] of ROLE) if (re.test(s)) return r;
     return null;
   }
-  const zFactor = h => (/m\s*(ω|ohm)/i.test(h) ? 1e-3 : /k\s*(ω|ohm)/i.test(h) ? 1e3 : /\bM\s*(Ω|ohm)/.test(h) ? 1e6 : 1);
+  /* KPA PATCH MB-H1 { */
+  // SI prefix before Ω / ohm: M (mega) and m (milli) told apart by case; k, G either case; µ/μ/u micro
+  const zFactor = h => { const m = String(h).match(/(?:^|[^A-Za-zµμ])([GMkKmµμu]?)\s*(?:Ω|ω|ohm)/i); const p = m ? m[1] : ''; return p === 'G' || p === 'g' ? 1e9 : p === 'M' ? 1e6 : p === 'k' || p === 'K' ? 1e3 : p === 'm' ? 1e-3 : /[µμu]/.test(p) ? 1e-6 : 1; };
+  // frequency unit: kHz, MHz (mega) and mHz (milli)
+  const fFactor = h => { const m = String(h).match(/(?:^|[^A-Za-z])([kKMm]?)\s*hz/i); const p = m ? m[1] : ''; return p === 'M' ? 1e6 : p === 'k' || p === 'K' ? 1e3 : p === 'm' ? 1e-3 : 1; };
+  /* } KPA PATCH MB-H1 was: ["  const zFactor = h => (/m\\s*(ω|ohm)/i.test(h) ? 1e-3 : /k\\s*(ω|ohm)/i.test(h) ? 1e3 : /\\bM\\s*(Ω|ohm)/.test(h) ? 1e6 : 1);"] */
   const tFactor = h => (/(\/|\(|\[)\s*(min|minutes?)\b/i.test(h) ? 60 : /(\/|\(|\[)\s*(h|hr|hours?)\s*[)\]]?/i.test(h) ? 3600 : /(\/|\(|\[)\s*ms\b/i.test(h) ? 1e-3 : 1);
   const isK = h => /(\/|\(|\[)\s*k\s*[)\]]?\s*$|\bkelvin\b/i.test(h) && !/°/.test(h);
-  const sigFactor = h => (/ms\s*\/?\s*cm|ms\s*cm/i.test(h) ? 1e-3 : /s\s*\/\s*m\b|s\s*m\s*[-−⁻]/i.test(h) && !/cm/i.test(h) ? 1e-2 : /µs|μs|us\s*\/?\s*cm/i.test(h) ? 1e-6 : 1);
+  /* KPA PATCH MB-H1b { */
+  // σ unit → S/cm: the prefix of S (m, µ/μ/u) times the length (cm → 1, m → 1e-2)
+  const sigFactor = h => { const m = String(h).match(/(?:^|[^A-Za-z])([mµμu]?)s\s*(?:\/|·|\s)?\s*(c?m)(?![A-Za-z])/i); if (!m) return 1; const p = m[1].toLowerCase(); return (p === 'm' ? 1e-3 : p ? 1e-6 : 1) * (m[2].toLowerCase() === 'm' ? 1e-2 : 1); };
+  /* } KPA PATCH MB-H1b was: ["  const sigFactor = h => (/ms\\s*\\/?\\s*cm|ms\\s*cm/i.test(h) ? 1e-3 : /s\\s*\\/\\s*m\\b|s\\s*m\\s*[-−⁻]/i.test(h) && !/cm/i.test(h) ? 1e-2 : /µs|μs|us\\s*\\/?\\s*cm/i.test(h) ? 1e-6 : 1);"] */
   /* number cells (decimal comma, minus variants); time cells may be hh:mm:ss */
   const numOf = v => (typeof Instr !== 'undefined' ? Instr.num(v) : +v);
   const timeOf = v => { const a = numOf(v); return fin(a) ? a : (typeof Instr !== 'undefined' ? Instr.hms(v) : NaN); };
@@ -1191,16 +1210,26 @@ const Memb = (() => {
     const col = r => roles.indexOf(r);
     const iF = col('f'), iX = col('zr'), iY = col('zi'), iT = col('t'), iTe = col('T'), iC = col('cyc'), iR = col('R'), iS = col('sig');
     const get = (row, i, fn) => (i >= 0 ? fn(row[i]) : NaN);
+    /* KPA PATCH MB-M1 { */
     const tf = iT >= 0 ? tFactor(header[iT]) : 1, Tk = iTe >= 0 && isK(header[iTe]);
+    // a number is scaled by the header's time unit; an hh:mm:ss clock value is already in seconds
+    const tOf = v => { const a = numOf(v); return fin(a) ? a * tf : timeOf(v); };
+    /* } KPA PATCH MB-M1 was: ["    const tf = iT >= 0 ? tFactor(header[iT]) : 1, Tk = iTe >= 0 && isK(header[iTe]);"] */
     const Tof = row => { const v = get(row, iTe, numOf); return fin(v) ? (Tk ? v - TK : v) : NaN; };
     if (iX >= 0 && iY >= 0) {
-      const zxf = zFactor(header[iX]), zyf = zFactor(header[iY]);
+      /* KPA PATCH MB-H1c { */
+      const zxf = zFactor(header[iX]), zyf = zFactor(header[iY]), ff = iF >= 0 ? fFactor(header[iF]) : 1;
+      /* } KPA PATCH MB-H1c was: ["      const zxf = zFactor(header[iX]), zyf = zFactor(header[iY]);"] */
       const neg = /^\s*[-−]/.test(header[iY]);             // a "−Z″" column already holds −Z″
       const P = [];
       for (const row of rows) {
-        const x = get(row, iX, numOf) * zxf, z2 = get(row, iY, numOf) * zyf, f = get(row, iF, numOf);
+        /* KPA PATCH MB-H1d { */
+        const x = get(row, iX, numOf) * zxf, z2 = get(row, iY, numOf) * zyf, f = get(row, iF, numOf) * ff;
+        /* } KPA PATCH MB-H1d was: ["        const x = get(row, iX, numOf) * zxf, z2 = get(row, iY, numOf) * zyf, f = get(row, iF, numOf);"] */
         if (!fin(x) || !fin(z2) || (iF >= 0 && !(f > 0))) continue;
-        P.push({ f: iF >= 0 ? f : NaN, x, y: neg ? z2 : -z2, t: get(row, iT, timeOf) * tf, T: Tof(row), c: get(row, iC, numOf) });
+        /* KPA PATCH MB-M1b { */
+        P.push({ f: iF >= 0 ? f : NaN, x, y: neg ? z2 : -z2, t: get(row, iT, tOf), T: Tof(row), c: get(row, iC, numOf) });
+        /* } KPA PATCH MB-M1b was: ["        P.push({ f: iF >= 0 ? f : NaN, x, y: neg ? z2 : -z2, t: get(row, iT, timeOf) * tf, T: Tof(row), c: get(row, iC, numOf) });"] */
       }
       // split into spectra: a new cycle/loop number, or a frequency that jumps back up
       const spectra = [];
@@ -1218,9 +1247,14 @@ const Memb = (() => {
       const out = spectra.filter(s => s.length >= 3).map(s => {
         // a spectrum stored as Z″ with the wrong sign: capacitive points must be positive
         let y = s.map(p => p.y);
-        if (median(y) < 0 && !neg) y = y.map(v => -v);
+        /* KPA PATCH MB-H2 { */
+        // the data are kept as read (an inductive spectrum is negative); a mostly negative −Z″ is reported, not flipped
+        const warn = median(y) < 0 ? '−Z″ is mostly negative (inductive data, or Z″ stored with the other sign): kept as read' : null;
+        /* } KPA PATCH MB-H2 was: ["        if (median(y) < 0 && !neg) y = y.map(v => -v);"] */
         const ts = s.map(p => p.t).filter(fin), Ts = s.map(p => p.T).filter(fin);
-        return { f: iF >= 0 ? s.map(p => p.f) : null, x: s.map(p => p.x), y, t: ts.length ? ts[0] : NaN, tEnd: ts.length ? ts[ts.length - 1] : NaN, T: Ts.length ? mean(Ts) : NaN };
+        /* KPA PATCH MB-H2b { */
+        return { f: iF >= 0 ? s.map(p => p.f) : null, x: s.map(p => p.x), y, t: ts.length ? ts[0] : NaN, tEnd: ts.length ? ts[ts.length - 1] : NaN, T: Ts.length ? mean(Ts) : NaN, ...(warn ? { warn } : {}) };
+        /* } KPA PATCH MB-H2b was: ["        return { f: iF >= 0 ? s.map(p => p.f) : null, x: s.map(p => p.x), y, t: ts.length ? ts[0] : NaN, tEnd: ts.length ? ts[ts.length - 1] : NaN, T: Ts.length ? mean(Ts) : NaN };"] */
       });
       return { kind: 'spectra', spectra: out, names: { f: header[iF], x: header[iX], y: header[iY], t: iT >= 0 ? header[iT] : null, T: iTe >= 0 ? header[iTe] : null }, start: meta.start ?? null };
     }
@@ -1230,7 +1264,9 @@ const Memb = (() => {
       for (const row of rows) {
         const R = get(row, iR, numOf) * rf, sg = get(row, iS, numOf) * sf;
         if (!(R > 0) && !(sg > 0)) continue;
-        pts.push({ t: get(row, iT, timeOf) * tf, T: Tof(row), R: R > 0 ? R : NaN, sig: sg > 0 ? sg : NaN });
+        /* KPA PATCH MB-M1c { */
+        pts.push({ t: get(row, iT, tOf), T: Tof(row), R: R > 0 ? R : NaN, sig: sg > 0 ? sg : NaN });
+        /* } KPA PATCH MB-M1c was: ["        pts.push({ t: get(row, iT, timeOf) * tf, T: Tof(row), R: R > 0 ? R : NaN, sig: sg > 0 ? sg : NaN });"] */
       }
       return { kind: 'points', points: pts, names: { R: iR >= 0 ? header[iR] : null, sig: iS >= 0 ? header[iS] : null, t: iT >= 0 ? header[iT] : null, T: iTe >= 0 ? header[iTe] : null }, start: meta.start ?? null };
     }
@@ -1253,7 +1289,9 @@ const Memb = (() => {
       if (!fin(T)) continue;
       let t;
       if (useDate) { const ms = dateOf(r[iDate]); if (!fin(ms)) continue; if (a0 === null) a0 = ms; t = (ms - a0) / 1000; }
-      else { t = timeOf(r[iTime]) * f; if (!fin(t)) continue; }
+      /* KPA PATCH MB-M1d { */
+      else { const a = numOf(r[iTime]); t = fin(a) ? a * f : timeOf(r[iTime]); if (!fin(t)) continue; }
+      /* } KPA PATCH MB-M1d was: ["      else { t = timeOf(r[iTime]) * f; if (!fin(t)) continue; }"] */
       out.t.push(t); out.T.push(Tk ? T - TK : T);
     }
     if (out.t.length < 2) return null;
@@ -1279,17 +1317,90 @@ const Memb = (() => {
 
 const fin = Number.isFinite;
 
+/* the checks a spectrum {f, x, y} passes before Memb.resistance: equal lengths, finite points, positive frequencies */
+function checkSpectrum(sp) {
+  if (!sp || !Array.isArray(sp.x) || !Array.isArray(sp.y)) return { error: 'a spectrum needs x (Z′) and y (−Z″) arrays' };
+  const n = sp.x.length;
+  if (sp.y.length !== n) return { error: `x has ${n} points but y has ${sp.y.length}` };
+  if (sp.f != null && (!Array.isArray(sp.f) || sp.f.length !== n)) return { error: `f must have one value per point (${n})` };
+  const bad = [];
+  for (let i = 0; i < n; i++) if (!fin(sp.x[i]) || !fin(sp.y[i]) || (sp.f && !(sp.f[i] > 0))) bad.push(i);
+  if (bad.length) return { error: `point(s) ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''} not finite (or f ≤ 0)` };
+  const warn = [];
+  if (Memb.median(sp.y) < 0) warn.push('−Z″ is mostly negative: y must hold −Z″ (positive for a capacitive arc), not Z″');
+  return { warn };
+}
+
 /* membrane resistance of one spectrum {f, x: Z', y: -Z''} (Memb.resistance); opts {method: auto|hf|arc|min|spike|fit,
-   take: total|diam, fmin, fmax, blank (ohm)} */
-const membraneResistance = (spectrum, opts = {}) => Memb.resistance(spectrum, { method: 'auto', take: 'total', ...opts });
+   take: total|diam, fmin, fmax, blank (ohm)}.
+   Guard (review of MEMBRANE-01, H1): when the spectrum shows the cusp before the low-frequency line, R_s + R_b cannot lie
+   beyond Z′ at that −Z″ minimum. An arc or fit value past it (the arc apex above the highest frequency), or a
+   high-frequency intercept extrapolated along a falling arc tail, is flagged (flagged: true, warning). With
+   method 'auto' and take 'total' the low-frequency line (spike) is used instead, and the rejected estimate is kept
+   in `rejected`. R ≤ 0 after the blank is flagged too. */
+const TOL_CUSP = 0.05;
+function membraneResistance(spectrum, opts = {}) {
+  const chk = checkSpectrum(spectrum);
+  if (chk.error) return { R: NaN, used: null, error: chk.error, note: chk.error, flagged: true };
+  const o = { method: 'auto', take: 'total', ...opts };
+  const blank = o.blank > 0 ? o.blank : 0;
+  const r = Memb.resistance(spectrum, o);
+  const warn = [...chk.warn];
+  // the estimate of R_s + R_b behind r, before the blank
+  const tot = o.take === 'diam' || blank ? Memb.resistance(spectrum, { ...o, take: 'total', blank: 0 }) : r;
+  const s = r.s, n = s ? s.x.length : 0;
+  let flag = null;
+  if (n >= 3 && fin(tot.R)) {
+    const mn = Memb.resistance(spectrum, { ...o, method: 'min', blank: 0 });
+    const c = r.arcIdx ? r.arcIdx.cusp : s.x.indexOf(mn.R);
+    const spikeAfter = c >= 0 && s.y.slice(c + 1).some(v => v > 1.2 * s.y[c] + 1e-12);
+    if (spikeAfter && tot.R > s.x[c] * (1 + TOL_CUSP))
+      flag = `the ${tot.used} estimate ${tot.R.toPrecision(4)} Ω lies beyond Z′ at the −Z″ minimum (${s.x[c].toPrecision(4)} Ω): the arc is not resolved (its apex may lie above the highest frequency)`;
+    if (!flag && tot.used === 'hf' && /extrapolated/.test(tot.note || '')) {
+      const h = Memb.hfIntercept(s), i = h.i0;
+      if (i + 1 < n && s.y[i + 1] < s.y[i]) flag = `the high-frequency intercept ${tot.R.toPrecision(4)} Ω was extrapolated along a falling arc tail (−Z″ decreases over the first points)`;
+      else {
+        // without an arc, the intercept and the low-frequency line meet the axis at the same R (R + CPE); when they do
+        // not, the first points still curve (the end of an arc above the highest frequency)
+        const sp = Memb.resistance(spectrum, { ...o, method: 'spike', blank: 0 });
+        if (sp.used === 'spike' && fin(sp.R) && Math.abs(sp.R - tot.R) > TOL_CUSP * Math.abs(sp.R))
+          flag = `the high-frequency intercept ${tot.R.toPrecision(4)} Ω and the low-frequency line ${sp.R.toPrecision(4)} Ω disagree: the first points still curve (an arc above the highest frequency?)`;
+      }
+    }
+  }
+  let out = r;
+  if (flag) {
+    if (o.method === 'auto' && o.take !== 'diam') {
+      const sp = Memb.resistance(spectrum, { ...o, method: 'spike' });
+      if (sp.used === 'spike' && fin(sp.R)) {
+        out = { ...sp, rejected: { R: r.R, used: r.used, note: r.note } };
+        warn.push(`${flag}; low-frequency line (spike) used instead`);
+      } else warn.push(`${flag}; no low-frequency line to use instead`);
+    } else warn.push(flag);
+  }
+  if (fin(out.R) && !(out.R > 0)) warn.push(blank ? `R ≤ 0 after subtracting the blank (${blank} Ω)` : 'R ≤ 0');
+  return warn.length ? { ...out, flagged: !!flag || !(out.R > 0), warning: warn.join('; ') } : { ...out, flagged: false };
+}
 
 /* conductivity of one sample at one temperature from repeated resistances: mean, SD, CV and relative uncertainty
    (statistics and geometry combined), as the single-temperature table of the V3 app */
 function conductivity(R, geometry) {
-  const Rs = (Array.isArray(R) ? R : [R]).filter(fin), sig = Rs.map(r => Memb.sigma(r, geometry)).filter(fin);
+  if (!geometry || typeof geometry !== 'object') return { error: 'geometry is required ({kind, thick, area} or {kind: \'in\', gap, width, thick})' };
+  const all = Array.isArray(R) ? R : [R];
+  // numbers, or numeric text; only finite positive resistances count (R and σ use the same valid set)
+  const val = all.map(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : typeof v === 'number' ? v : NaN));
+  const rejected = val.map((v, i) => (fin(v) && v > 0 ? -1 : i)).filter(i => i >= 0);
+  const Rs = val.filter(v => fin(v) && v > 0), sig = Rs.map(r => Memb.sigma(r, geometry));
+  const base = { n: all.length, nValid: Rs.length, rejected };
+  if (!Rs.length) return { ...base, error: 'no finite positive resistance' };
+  if (!sig.every(fin)) return { ...base, error: 'the geometry is incomplete (thickness and area, or gap, width and thickness, must be > 0)' };
   const sm = Memb.mean(sig), ssd = Memb.sd(sig);
-  return { n: Rs.length, R: Memb.mean(Rs), Rsd: Memb.sd(Rs), sig: sm, sigSd: ssd, cv: sig.length > 1 ? ssd / sm * 100 : NaN,
+  const out = { ...base, R: Memb.mean(Rs), Rsd: Memb.sd(Rs), sig: sm, sigSd: ssd, cv: sig.length > 1 ? ssd / sm * 100 : NaN,
     uRel: Math.hypot(sig.length > 1 ? ssd / sm / Math.sqrt(sig.length) : 0, Memb.geoRel(geometry)) };
+  const w = [];
+  if (rejected.length) w.push(`${rejected.length} value(s) rejected (not a finite positive resistance): index ${rejected.join(', ')}`);
+  if (Rs.length === 1) w.push('one valid replicate: uRel holds the geometry term only');
+  return w.length ? { ...out, warning: w.join('; ') } : out;
 }
 
 /* Temperature program (mbCompute): measurements [{x (time s or index), T (°C), R (ohm) | sig (S/cm), fixed?: true when
@@ -1299,11 +1410,23 @@ function conductivity(R, geometry) {
     vForm='sqrt'|'none', t0Mode='auto'|'free'|'fixed'|'tg', Tg (°C), t0Off=50 (K), T0 (°C)}
    -> {pts, steps, pl (plateaus with sig, sigSd, R, uRel, branch, key), fitPts, arr, vtf, t0Mode} */
 function temperatureSeries(measurements, geometry, opts = {}) {
-  const sel = { n: 3, dev: 1, drift: 1, tolT: 1, extend: false, manual: null, ...opts };
-  const F = { arrForm: 'lnS', t0Mode: 'auto', t0Off: 50, vForm: 'sqrt', weights: 'none', branch: 'all', exclude: new Set(), ...opts };
+  if (!Array.isArray(measurements)) return { error: 'measurements must be an array of {x, T, R | sig}' };
+  if (!geometry || typeof geometry !== 'object') return { error: 'geometry is required ({kind, thick, area} or {kind: \'in\', gap, width, thick})' };
+  // exclude and manual: a Set or an Array of keys
+  const asSet = v => (v instanceof Set ? v : Array.isArray(v) ? new Set(v) : v);
+  const sel = { n: 3, dev: 1, drift: 1, tolT: 1, extend: false, ...opts, manual: asSet(opts.manual) || null };
+  const F = { arrForm: 'lnS', t0Mode: 'auto', t0Off: 50, vForm: 'sqrt', weights: 'none', branch: 'all', ...opts, exclude: asSet(opts.exclude) || new Set() };
   const sigOf = m => (fin(m.sig) ? m.sig : Memb.sigma(m.R, geometry));
-  const pts = measurements.map((m, k) => ({ ...m, key: m.key ?? k })).filter(m => fin(m.T) && (fin(m.R) || fin(m.sig)))
-    .map(m => ({ x: m.x, T: m.T, v: fin(m.R) ? m.R : 1 / m.sig, key: m.key, m, fixed: !!m.fixed })).sort((a, b) => a.x - b.x);
+  // only finite positive R or σ, at a temperature above absolute zero; the others are listed in `rejected`
+  const keyed = measurements.map((m, k) => ({ ...m, key: m.key ?? k }));
+  const good = m => fin(m.T) && m.T > -Memb.TK && ((fin(m.R) && m.R > 0) || (fin(m.sig) && m.sig > 0)) && !(fin(m.sig) && !(m.sig > 0)) && !(fin(m.R) && !(m.R > 0));
+  const rejected = keyed.filter(m => !good(m)).map(m => m.key);
+  // the plateau test runs on one quantity: R, or the R the geometry gives for a σ (R = σ(1 Ω) / σ). Without a
+  // geometry, σ-only series use 1/σ, and a series mixing R and σ is refused.
+  const kG = Memb.sigma(1, geometry), mixed = keyed.some(m => good(m) && fin(m.sig)) && keyed.some(m => good(m) && !fin(m.sig));
+  if (mixed && !fin(kG)) return { error: 'R and σ measurements are mixed: a complete geometry is needed to put them on one scale', rejected };
+  const pts = keyed.filter(good)
+    .map(m => ({ x: m.x, T: m.T, v: fin(m.sig) ? (fin(kG) ? kG / m.sig : 1 / m.sig) : m.R, key: m.key, m, fixed: !!m.fixed })).sort((a, b) => a.x - b.x);
   const P = Memb.plateaus(pts, { n: sel.n, dev: sel.dev, drift: sel.drift, tolT: sel.tolT, extend: sel.extend, manual: sel.manual || null });
   const seen = {};
   const pl = P.plateaus.map(p => {
@@ -1331,7 +1454,7 @@ function temperatureSeries(measurements, geometry, opts = {}) {
   if (mode === 'tg') vopt = fin(Tg) ? { ...vopt, t0Mode: 'fixed', T0: Tg - (fin(F.t0Off) ? F.t0Off : 50) } : null;
   else if (mode === 'fixed') vopt = fin(F.T0) ? { ...vopt, t0Mode: 'fixed', T0: F.T0 + Memb.TK } : null;
   const vtf = !vopt ? { error: mode === 'tg' ? 'enter Tg (from DSC) to fix T₀ = Tg − offset' : 'enter the fixed T₀' } : TC.length >= 2 ? Memb.vtf(TC, sg, w, vopt) : { error: 'at least 2 stable temperatures are needed' };
-  return { pts, steps: P.steps, pl, fitPts, arr, vtf, t0Mode: mode };
+  return { pts, steps: P.steps, pl, fitPts, arr, vtf, t0Mode: mode, rejected };
 }
 
 
