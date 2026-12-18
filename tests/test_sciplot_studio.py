@@ -433,3 +433,16 @@ def test_r44_7_ill_conditioned_poly2_is_refused(d):
     r = render({"kind": "scatter", "book": bid, "series": [{"x": "X", "y": "Y", "fit": "poly2"}]})["results"][0]
     assert "fit_error" in r and ("ill-conditioned" in r["fit_error"] or "rank-deficient" in r["fit_error"])
     assert "SE(a0)" not in r
+
+
+def test_r44_10_round_with_integer_decimals():
+    """Fix round 3, R44-10: round(i, 2) raised TypeError (2 had become 2.0); one- and two-argument round work,
+    the decimals stay a bounded integer literal, and full-width ｉ is the allowed name i (NFKC), not a new form."""
+    bid = book(A=("x", "", [1.234, 2.345, -3.456]))
+    f = lambda e: np.array(json.loads(st.set_column_values(bid, "C", e)), float)
+    assert np.allclose(f("round(i, 2)"), [1, 2, 3]) and np.allclose(f("round(col(A))"), [1, 2, -3])
+    assert np.allclose(f("round(col(A), 2)"), [1.23, 2.35, -3.46]) and np.allclose(f("round(col(A)*100, -1)"), [120, 230, -350])
+    assert np.allclose(f("ｉ"), [1, 2, 3])
+    for bad in ("round(col(A), 2.0)", "round(col(A), 99)", "round(col(A), i)", "round(col(A), 1+1)"):
+        with pytest.raises(ValueError, match="round"):
+            st.set_column_values(bid, "Z", bad)

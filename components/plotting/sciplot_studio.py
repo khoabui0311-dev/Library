@@ -134,9 +134,11 @@ def _safe_eval(expr, ns):
     """Evaluate a column formula without eval() (review #37 H1).
 
     Allowed: numbers, the names of ns, + - * / // % ** & | ~, comparisons, and calls of the functions in ns
-    with positional arguments; col() takes one quoted column name. Everything else (attributes, subscripts,
-    strings, keywords, comprehensions, lambdas ...) is refused before anything runs. Identifiers are read
-    after Python's NFKC normalisation, so look-alike characters cannot spell a refused construct.
+    with positional arguments; col() takes one quoted column name; the second argument of round() is an integer
+    literal from -15 to 15 (fix round 3, R44-10: round(i, 2) failed once every number became a float). Two
+    separate mechanisms: forms outside this list are refused by their syntax-tree type before anything runs
+    (attributes, subscripts, strings, keywords, comprehensions, lambdas ...); identifiers are normalised by
+    Python's parser (NFKC), so a look-alike name such as full-width ｉ is the allowed name i, never a new form.
     """
     import ast
     import operator as op
@@ -172,6 +174,13 @@ def _safe_eval(expr, ns):
                 if len(n.args) != 1 or not (isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
                     raise ValueError(f"{bad}: col()")
                 return ns["col"](n.args[0].value)
+            if n.func.id == "round" and len(n.args) == 2:
+                d = n.args[1]
+                neg = isinstance(d, ast.UnaryOp) and isinstance(d.op, ast.USub)
+                lit = d.operand if neg else d
+                if not (isinstance(lit, ast.Constant) and type(lit.value) is int and lit.value <= 15):
+                    raise ValueError(f"{bad}: round(x, k) needs k an integer from -15 to 15")
+                return ns["round"](ev(n.args[0]), -lit.value if neg else lit.value)
             return ns[n.func.id](*[ev(a) for a in n.args])
         raise ValueError(f"{bad}: {type(n).__name__}")
 
