@@ -1504,4 +1504,32 @@ async function writeXlsx(sheets) {
 /* CSV text of one sheet {rows}: sep ',' (decimal point) or ';' (decimal comma) */
 const toCsv = (sheet, sep = ',') => XLSXIO.csv(sheet, sep);
 
-export { Dunn, Instr, Mpr, XLSXIO, decodeText, readSheets, tableOf, datasetsOf, readInstrumentFile, writeXlsx, toCsv };
+
+/* Export as the page's "Export" button does (exportXlsx of electrochemical-analysis V3.html, without the download):
+   fmt 'book' one workbook; 'files' one .xlsx per sheet (zipped when more than one); 'csv' (comma, decimal point) or
+   'csvfr' (semicolon, decimal comma), zipped when more than one sheet. Files are named `${stem}_${sheet}`.
+   -> Promise<{name, data: Uint8Array}> */
+async function exportSheets(sheets, { fmt = 'book', stem = 'export' } = {}) {
+  if (!sheets.length) throw new Error('nothing to export');
+  const bytes = async blob => new Uint8Array(await blob.arrayBuffer());
+  if (fmt === 'book') return { name: `${stem}.xlsx`, data: await bytes(XLSXIO.write(sheets)) };
+  if (fmt === 'files') {
+    if (sheets.length === 1) return { name: `${stem}_${sheets[0].name}.xlsx`, data: await bytes(XLSXIO.write(sheets)) };
+    const files = [];
+    for (const sh of sheets) files.push({ name: `${stem}_${sh.name}.xlsx`, data: await bytes(XLSXIO.write([sh])) });
+    return { name: `${stem}.zip`, data: await bytes(XLSXIO.zip(files, 'application/zip')) };
+  }
+  if (fmt !== 'csv' && fmt !== 'csvfr') throw new RangeError("fmt: 'book', 'files', 'csv' or 'csvfr'");
+  const sep = fmt === 'csvfr' ? ';' : ',';
+  const csvs = sheets.map(sh => ({ name: `${stem}_${sh.name}.csv`, data: XLSXIO.csv(sh, sep) }));
+  if (csvs.length === 1) return { name: csvs[0].name, data: new TextEncoder().encode(csvs[0].data) };
+  return { name: `${stem}_csv.zip`, data: await bytes(XLSXIO.zip(csvs, 'application/zip')) };
+}
+/* The page's file stem: `${kind}_${file without extension, unsafe characters as _, 40 characters}_${YYYY-MM-DD}`;
+   kind e.g. 'cv-energy', 'gcd', 'rfb', 'electrocatalysis', 'membrane'; example data give 'example'. */
+function exportStem({ kind = 'cv-energy', file = 'data', example = false, date = new Date() } = {}) {
+  const base = (example ? 'example' : String(file || 'data')).replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_').slice(0, 40);
+  return `${kind}_${base}_${date.toISOString().slice(0, 10)}`;
+}
+
+export { Dunn, Instr, Mpr, XLSXIO, decodeText, readSheets, tableOf, datasetsOf, readInstrumentFile, writeXlsx, toCsv, exportSheets, exportStem };

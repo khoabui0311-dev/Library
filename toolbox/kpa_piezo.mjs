@@ -17,6 +17,7 @@
  *     polarizationFit(U (V), I (A), {cfg='sym'|'three', Ae, n, T_C, R, lim, couple, alpha}) -> {j0, alpha, R, il, ba, bc, r2, ...}
  *     cvRateSeries([{v (mV/s), E, I (A)}], {n, A, c_mM, T_C, Ru, cfg, alpha}) -> {Drs, k0, k0how, alpha, pts, ...}
  *     Piezo namespace (synth, stepLoad, simCV, cellI, fft, mainFreq, lockin, hRD, eisTimes, interfaceOf, ionPair, ...); PzGlobal (filt, fitRecording, stepPeak, nelder)
+ *     stepProgram(levels, hold, rest, t0) -> {st: [{t, level}], end} (the examples' load steps, for Piezo.stepLoad)
  *
  * Returns: Event fits {model, P: {A (V), taur, taud, tau (s), B}, se, r2, aicc, peak: {t, v}}; sensitivity {S (V per load unit), seS, r2, line, power}; periodic {f (Hz), S (V per load unit), phase (deg, voltage minus load)}; polarisation j0 (A cm-2), R (ohm), il (A cm-2); CV D (cm2 s-1), k0 (cm s-1).
  *
@@ -24,7 +25,7 @@
  *
  * Limits: Linear response assumed (superposition of event responses). An unticked event ends the windows but its response is not removed from the next one. Events from the voltage need the load change typed (dx). The transient and band-pass checks use the module's own generator, so they confirm self-consistency, not the physics; not compared with recordings from a real piezoionic test. Kinetics: polarisation and CV checked against the module's Butler-Volmer and digital-CV simulators only. Interface and transport classification (interfaceOf, ionPair) are exported but not wrapped or tested here.
  *
- * Validation: tests/piezo.test.mjs (Node, 101 checks): verbatim Piezo and PzGlobal blocks identical to the extracted modules; load conversions (N to kPa, um to %, analog calibration); headers and mV in a labelled table; four events with start, ramp and load change; rise-decay chosen by AICc with tau_r, tau_d within 1 % and amplitude within 0.5 %; sensitivity equal to the peak of the ramp response; voltage-only and manual events; whole-recording fit (also with the load written negative); lock-in |H| within 0.5 % and phase within 0.05 deg of the analytic band-pass at five frequencies, band-pass fit recovering tau_r, tau_d, a; a load log 5 s off realigned within 0.01 s; Butler-Volmer j0, alpha, R, limiting current to 0.1 %; D within 2 % and k0 within 5 % from simulated CVs at four scan rates.
+ * Validation: tests/piezo.test.mjs (Node, 101 checks): verbatim Piezo and PzGlobal blocks identical to the extracted modules; load conversions (N to kPa, um to %, analog calibration); headers and mV in a labelled table; four events with start, ramp and load change; rise-decay chosen by AICc with tau_r, tau_d within 1 % and amplitude within 0.5 %; sensitivity equal to the peak of the ramp response; voltage-only and manual events; whole-recording fit (also with the load written negative); lock-in |H| within 0.5 % and phase within 0.05 deg of the analytic band-pass at five frequencies, band-pass fit recovering tau_r, tau_d, a; a load log 5 s off realigned within 0.01 s; Butler-Volmer j0, alpha, R, limiting current to 0.1 %; D within 2 % and k0 within 5 % from simulated CVs at four scan rates. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. stepProgram: step times and levels.
  *
  * Example:
  *     import {Piezo, detectEvents, analyzeEvents, sensitivitySummary, medianTaus, periodicResponse} from './kpa_piezo.mjs';
@@ -44,7 +45,7 @@
  * License: Ported from Thuan PHAM, piezoionic-analysis-simulation V3 (modules Piezo and PzGlobal; analysis UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/piezo.mjs @ git blob f5d780a00f9e8bc5d852798061139ddb77885cb0
+ *     components/electrochemistry/piezo.mjs @ git blob f06cf8df2d95bcdd507d3fbcc589d2d726fd3b39
  */
 // KPA-PIEZO-01: piezoionic (mechano-electrical) recordings - voltage transients under step, pulse or periodic loading.
 // Load channel to stress/strain, loading events from the load or from the voltage, baseline with superposition of the
@@ -55,7 +56,8 @@
 // Ported from Thuan PHAM, piezoionic-analysis-simulation V3 (modules Piezo and PzGlobal; UI functions chan, srcEvents,
 // srcAnalysis, pooled, sensitivity, medTaus, gfOf, perOf, estimateShift, lsvFit, cvRes). Used with the author's
 // permission, confirmed to the repository owner; no open-source license is asserted. The VERBATIM blocks are
-// sources/thuan-electrochemistry/modules/{Piezo,PzGlobal}.mjs unchanged, without their export lines.
+// sources/thuan-electrochemistry/modules/{Piezo,PzGlobal}.mjs unchanged, without their export lines; stepProgram is
+// "VERBATIM PZ 8323-8328" of the page (tests/echem-ui.test.mjs).
 //
 // Units: t in s, V in V, load in kPa (stress), N (force), % (strain), um (displacement) or V (analog); thickness L in mm,
 // loaded area Aload in cm2; time constants in s; sensitivity in V per load unit. Electrochemistry: E/U in V, I in A,
@@ -1790,5 +1792,18 @@ function cvRateSeries(items, { n = 1, A = 1, c_mM = NaN, T_C = 25, Ru = 0, cfg =
   return { ...Piezo.cvAnalyze(pts, { n, A, c: c_mM > 0 ? c_mM * 1e-6 : NaN, T: T_C + 273.15, Ru, cfg, alpha: fin(alpha) ? alpha : NaN }), pts };
 }
 
-export { Piezo, PzGlobal, loadChannel, readRecording, detectEvents, analyzeEvents, sensitivitySummary, medianTaus, fitWholeRecording,
+
+/* Load-step program of the examples (stepProgram of piezoionic-analysis-simulation V3.html, "VERBATIM PZ 8323-8328"
+   unchanged): levels held `hold` s each with `rest` s at zero between them, from t0 -> {st: [{t, level}], end};
+   st is what Piezo.stepLoad takes. */
+/* VERBATIM PZ 8323-8328 */
+  function stepProgram(levels, hold, rest, t0) {
+    const st = [];
+    let t = t0;
+    for (const L of levels) { st.push({ t, level: L }); st.push({ t: t + hold, level: 0 }); t += hold + rest; }
+    return { st, end: t };
+  }
+/* end VERBATIM */
+
+export { stepProgram, Piezo, PzGlobal, loadChannel, readRecording, detectEvents, analyzeEvents, sensitivitySummary, medianTaus, fitWholeRecording,
   periodicResponse, alignLoadLog, polarizationFit, cvRateSeries };

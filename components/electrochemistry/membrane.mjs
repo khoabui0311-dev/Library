@@ -4,7 +4,8 @@
 // Ported from Thuan PHAM, electrochemical-analysis V3 (module Memb, its dependency Instr, and the UI function
 // mbCompute). Used with the author's permission, confirmed to the repository owner; no open-source license is
 // asserted. The VERBATIM blocks are sources/thuan-electrochemistry/modules/{Instr,Memb}.mjs unchanged, without their
-// import/export lines; everything after them is a KPA wrapper that follows the UI code.
+// import/export lines; everything after them is a KPA wrapper that follows the UI code. ovenProgram holds lines of
+// the page (progSetpoints, reachTime, buildProg) marked "VERBATIM EA a-b", unchanged (tests/echem-ui.test.mjs).
 //
 // Units: R in ohm; geometry {kind: 'through'|'in', thick (µm), area (cm²), gap (cm), width (cm), dThick, dArea, dGap,
 // dWidth (% uncertainties)}; sigma in S/cm; temperatures in °C (T0 and Tg inputs in °C, fit results in K where noted);
@@ -1294,4 +1295,127 @@ function temperatureSeries(measurements, geometry, opts = {}) {
   return { pts, steps: P.steps, pl, fitPts, arr, vtf, t0Mode: mode };
 }
 
-export { Instr, Memb, membraneResistance, conductivity, temperatureSeries };
+
+/* Oven program as a temperature log (progSetpoints, reachTime and buildProg of electrochemical-analysis V3.html, blocks
+   "VERBATIM EA a-b" unchanged). P: {list (typed setpoints, '20, 40, 60'), T0, T1, step, back (and back down), hold (min,
+   one value or one per setpoint), rate, rateDown (°C/min), cool ('natural' to read the end of each cooling ramp from the
+   resistance), start ('YYYY-MM-DDTHH:MM' clock time of time zero), delay (min after the first spectrum)}.
+   opts: series = [{t (s), v (R, or 1/sigma)}] of the measured spectra on the program time axis, or a function of the
+   clock origin returning it (only for natural cooling); sel = {n=3, dev=1 (%), drift=1 (%)} the plateau limits.
+   -> {log: {t, T, abs, prog: true, gaps}, pts, sp, holds, up, down, natural, found, natSeg, cut, t0, t1, typed, abs} | {err} */
+function ovenProgram(P, opts = {}) {
+  const S = { mb: { sel: { n: 3, dev: 1, drift: 1, ...(opts.sel || {}) } } };
+  const Dunn = (() => {
+/* VERBATIM Dunn.mjs 5-14 */
+  const NUM_RE = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/;
+  function toNum(c) {
+    if (c === null || c === undefined) return null;
+    if (typeof c === 'number') return Number.isFinite(c) ? c : null;
+    if (typeof c !== 'string') return null;
+    const s = c.trim().replace(/[−‒–]/g, '-').replace(/[\s  ]/g, '');
+    if (!s || !NUM_RE.test(s)) return null;
+    const v = parseFloat(s.replace(',', '.'));
+    return Number.isFinite(v) ? v : null;
+  }
+/* end VERBATIM */
+    return { toNum };
+  })();
+  const progSeries = abs => (typeof opts.series === 'function' ? opts.series(abs) : (opts.series || []).slice().sort((a, b) => a.t - b.t));
+/* VERBATIM EA 10110-10110 */
+  const mbFin = Number.isFinite;
+/* end VERBATIM */
+/* VERBATIM EA 10397-10416 */
+  /* ---------- the oven program as a temperature log ----------
+     setpoints: typed, or from start to final by the step (and back); hold at each (one value, or one per setpoint, the
+     last repeated); linear ramps at the heating or cooling rate; time zero = the first spectrum + the start delay, or
+     the clock time typed. Before the start and after the end, the first and last setpoints. */
+  const numList = v => String(v ?? '').split(/[;,\s]+/).filter(Boolean).map(Dunn.toNum).filter(mbFin);
+  function progSetpoints(P) {
+    const typed = numList(P.list);
+    if (typed.length) return { sp: typed, typed: true };
+    if (!mbFin(P.T0) || !mbFin(P.T1)) return { sp: [], err: 'Enter the start and final temperatures.' };
+    if (P.T1 !== P.T0 && !(P.step > 0)) return { sp: [], err: 'Enter a step larger than 0.' };
+    const dir = P.T1 >= P.T0 ? 1 : -1, sp = [];
+    for (let k = 0; k < 400 && P.T1 !== P.T0; k++) {
+      const T = +(P.T0 + dir * k * P.step).toFixed(6);
+      if (dir * (T - P.T1) > 1e-9) break;
+      sp.push(T);
+    }
+    if (!sp.length || Math.abs(sp[sp.length - 1] - P.T1) > 1e-9) sp.push(P.T1);
+    if (P.back) for (let k = sp.length - 2; k >= 0; k--) sp.push(sp[k]);
+    return { sp, typed: false };
+  }
+/* end VERBATIM */
+/* VERBATIM EA 10425-10491 */
+  /* natural cooling: after the ramp starts (tFrom), R leaves the level of the previous step and settles at a new one
+     (n points within the scatter and drift limits of step 3). The hold ends when R leaves that level again, so the
+     setpoint was reached a hold time earlier (the membrane lag cancels); for the last step reached, when R settles.
+     Returns { t: arrival (s), end: end of the hold or null, n: spectra after tFrom } */
+  function reachTime(ser, tFrom, holdPrev, hold) {
+    const sel = S.mb.sel, n = Math.max(3, Math.round(sel.n || 3)), dev = sel.dev ?? 1, dr = sel.drift ?? 1;
+    const before = ser.filter(q => q.t <= tFrom && q.t >= tFrom - Math.min(holdPrev, 10 * 60));
+    const ref = before.length ? Memb.mean(before.map(q => q.v)) : (ser.filter(q => q.t <= tFrom).pop() || {}).v;
+    const after = ser.filter(q => q.t > tFrom);
+    const leave = Math.max(3 * dev, 2) / 100;
+    for (let j = 0; j + n <= after.length; j++) {
+      const w = after.slice(j, j + n), st = Memb.windowStats(w.map(q => ({ x: q.t, v: q.v, T: 0 })));
+      if (mbFin(ref) && Math.abs(st.mean / ref - 1) < leave) continue;              // still at the previous level
+      if (!(st.cv <= dev + 1e-9 && st.drift <= dr + 1e-9)) continue;
+      const settle = w[0].t, level = st.mean;
+      let last = j + n - 1;
+      while (last + 1 < after.length && Math.abs(after[last + 1].v / level - 1) <= leave) last++;
+      if (last + 1 >= after.length) return { t: settle, end: null, n: after.length };
+      const end = (after[last].t + after[last + 1].t) / 2;
+      return { t: Math.min(settle, Math.max(tFrom, end - hold)), end, n: after.length };
+    }
+    return { t: null, end: null, n: after.length };
+  }
+  function buildProg(P) {
+    const { sp, err, typed } = progSetpoints(P);
+    if (err) return { err };
+    if (sp.length > 400) return { err: 'More than 400 setpoints: check the step.' };
+    const hl = numList(P.hold);
+    if (!hl.length || hl.some(h => h < 0)) return { err: 'Enter the hold time at each step (min).' };
+    const holds = sp.map((_, k) => hl[Math.min(k, hl.length - 1)]);
+    const natural = P.cool === 'natural';
+    const up = P.rate > 0 ? P.rate : null, down = natural ? null : P.rateDown > 0 ? P.rateDown : up;
+    if (sp.some((T, k) => k && T > sp[k - 1]) && !up) return { err: 'Enter the heating rate (°C/min).' };
+    if (!natural && sp.some((T, k) => k && T < sp[k - 1]) && !down) return { err: 'Enter the cooling rate (°C/min).' };
+    // the clock time as written (instrument start times are read the same way, without a time zone)
+    const cm = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?/.exec(P.start || '');
+    const abs = cm ? Date.UTC(+cm[1], +cm[2] - 1, +cm[3], +cm[4], +cm[5], 0) + (cm[6] ? parseFloat(cm[6]) * 1000 : 0) : NaN;
+    const absV = mbFin(abs) ? abs : null;
+    const t0 = absV !== null ? 0 : (P.delay || 0) * 60;
+    const pts = [[t0, sp[0]], [t0 + holds[0] * 60, sp[0]]];
+    const found = [], natSeg = [];
+    let t = t0 + holds[0] * 60, cut = null, ser = null;
+    for (let k = 1; k < sp.length; k++) {
+      const d = sp[k] - sp[k - 1];
+      if (d < 0 && natural) {
+        // natural cooling: the end of the ramp is read from the resistance
+        if (!ser) ser = progSeries(absV);
+        const r = reachTime(ser, t, holds[k - 1] * 60, holds[k] * 60);
+        if (r.t === null) { cut = { k, T: sp[k], none: r.n === 0 }; break; }
+        found.push({ from: sp[k - 1], to: sp[k], dt: r.t - t });
+        natSeg.push([t, r.t]);
+        t = r.t;
+        if (r.end !== null) { pts.push([t, sp[k]]); t = r.end; pts.push([t, sp[k]]); continue; }
+      } else t += d ? Math.abs(d) / (d > 0 ? up : down) * 60 : 0;
+      pts.push([t, sp[k]]);
+      t += holds[k] * 60;
+      pts.push([t, sp[k]]);
+    }
+    const BIG = 1e8;
+    // a program cut short (a cooling step not found) gives no temperature after its last known point
+    const tail = cut ? [] : [[t + BIG, sp[sp.length - 1]]];
+    let all = [[t0 - BIG, sp[0]], ...pts, ...tail];
+    // inside a natural-cooling ramp the temperature is not known: no value there
+    if (natSeg.length) all = all.flatMap(q => { const g = natSeg.find(([a, b]) => q[0] === b && b - a > 2); return g ? [[g[0] + 1e-3, NaN], [g[1] - 1e-3, NaN], q] : [q]; });
+    const log = { t: all.map(q => q[0]), T: all.map(q => q[1]), abs: absV, names: { t: 'program time', T: 'setpoint' }, file: 'oven program', prog: true, gaps: natSeg };
+    return { log, pts, sp, holds, up, down, natural, found, natSeg, cut, t0, t1: t, typed, abs: absV };
+  }
+/* end VERBATIM */
+  return buildProg(P);
+}
+
+export { Instr, Memb, membraneResistance, conductivity, temperatureSeries, ovenProgram };

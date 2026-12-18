@@ -14,17 +14,19 @@
  *     cdl(sets=[{v (V/s), E, j}], Em) -> {C, c0, r2, pts}; ecsa(Cdl, {Cs=0.040, area}) -> {RF, ECSA}; activity(jEta, {load, RF, n, sites})
  *     cell(j_Acm2, U, {hfr, Erev, lo, hi}) -> polarization breakdown; kWhPerKg(U, FE, n, M); ErevWater(Tc); ErevT(E25, Etn, Tc); feedMol(flow, conc, gas); drift(t, y, from)
  *     linfit(x, y), interp(xs, ys, x) helpers
+ *     stability(tests, {kind: 'E'|'I', ut, uy, from (h)}) -> {res: [{d, r: drift}], E} (stbCompute); faradaicEfficiency(rows [{prod, n, amt µmol, q C}]) -> {rows with fe and share, total, note}
+ *     new Electrolyzer(type='water'|'ammonia'|'urea'|'methanol'|'hydrazine'|'co2'|'nitrate'|'h2o2'|'custom'): setType, setReaction(side, R), setProduct(side, P), setProductName, setFE, setFeed(side, {flow, conc}), setTarget, setN, setM, setErev, setEtn, setTemperature, setReference(curve id|'const'), setUref, setArea, setRange, setTargets({j, U}), setUnits({x, v}), addCurve({x, y, hfr, fe, name}) -> id; analyze() -> {res, ok, ref, g, merits (kwh, rate, effG, effH, spc, save...), columns, table, equations}; durability(tests, {ut, uv, from}) -> {res with kWhStart/kWhEnd}; ecUI() gives the page functions on a fresh state
  *
  * Returns: Plain numbers and objects. tafel -> {b (V/dec), a, j0 (same unit as j), r2, lo, hi, n, auto, alpha} or {error}; cdl -> {C (mF cm-2 when j is mA cm-2 and v is V/s), c0, r2, pts} or {error}; atCurrent -> {E, eta} or null.
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: E must already be in V; j in one consistent unit (mA cm-2 for activity/ECSA units). RHE conversion uses 0.0591 V per pH (25 C) and tabulated reference potentials at 25 C. Tafel auto window picks the most linear decade below half the highest current; check r2 and the window, or pass lo/hi. alpha assumes 298.15 K. cdl needs CVs in a non-faradaic window that cross Em. No cycle/sweep selection: pass one sweep (see the CV tools when available). Not independently validated against instrument software.
+ * Limits: E must already be in V; j in one consistent unit (mA cm-2 for activity/ECSA units). RHE conversion uses 0.0591 V per pH (25 C) and tabulated reference potentials at 25 C. Tafel auto window picks the most linear decade below half the highest current; check r2 and the window, or pass lo/hi. alpha assumes 298.15 K. cdl needs CVs in a non-faradaic window that cross Em. No cycle/sweep selection: pass one sweep (see the CV tools when available). Not independently validated against instrument software. Electrolyzer and stability come from the page's UI code: the setters do what its inputs do (values out of range fall back as there), file loading and the plots are not included.
  *
- * Validation: tests/echem-basic.test.mjs (Node, 73 checks): VERBATIM block identical to Thuan's EC module; reference electrodes and reaction table equal the tables in the original V3 HTML; electrode values equal SciPlotStudio REF_ELECTRODES; Tafel slope 30 mV/dec, j0, eta@10, Cdl 2 mF cm-2 and cell Tafel slope recovered from synthetic data; results equal Thuan's EC functions.
+ * Validation: tests/echem-basic.test.mjs (Node, 73 checks): VERBATIM block identical to Thuan's EC module; reference electrodes and reaction table equal the tables in the original V3 HTML; electrode values equal SciPlotStudio REF_ELECTRODES; Tafel slope 30 mV/dec, j0, eta@10, Cdl 2 mF cm-2 and cell Tafel slope recovered from synthetic data; results equal Thuan's EC functions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Electrolyzer: E_rev at 80 °C from E_tn, Tafel slope, ohmic loss and U of a PEM curve, kWh/kg H2, HHV efficiency, degradation 10 µV/h after break-in; ammonia cell saving against the OER reference, NH3 single-pass conversion, constant reference; CO2 product change clears curve FE and resets E_rev; custom product needs E_rev; currents need the area. Stability drift in mV/h with minutes and mV, current retention; FE = n F amount / Q, shares and the 95/102% notes.
  *
  * Example:
- *     import {reaction, rheOffset, iRCorrect, polarization, cdl, ecsa} from './kpa_echem_basic.mjs';
+ *     import {reaction, rheOffset, iRCorrect, polarization, cdl, ecsa, Electrolyzer, kWhPerKg} from './kpa_echem_basic.mjs';
  *     const Eref = [], I = [];  // synthetic HER LSV vs Ag/AgCl (sat.), pH 14, Ru 5 ohm, 0.196 cm2, b = 30 mV/dec
  *     for (let k = 0; k <= 200; k++) { const e = -0.45 * k / 200, ImA = -0.196 * 10 ** (-e / 0.03); I.push(ImA / 1000); Eref.push(e - rheOffset('agcl_sat', 14) + I[k] * 5); }
  *     const E = iRCorrect(Eref.map(e => e + rheOffset('agcl_sat', 14)), I, 5), j = I.map(i => i * 1000 / 0.196);
@@ -33,19 +35,27 @@
  *     const sets = [0.01, 0.02, 0.05].map(v => ({v, E: [0.1, 0.15, 0.2, 0.15, 0.1], j: [2 * v, 2 * v, 2 * v, -2 * v, -2 * v]}));
  *     const c = cdl(sets, 0.15);
  *     if (Math.abs(c.C - 2) > 1e-9 || Math.abs(ecsa(c.C, {area: 0.196}).RF - 50) > 1e-6) throw Error('cdl');
- *     console.log('ok', r.tafel.b.toFixed(4), c.C);
+ *     const cell = new Electrolyzer('water').setTemperature(80).setTargets({j: [1]});   // PEM curve: U = Erev + b log(j/j0) + HFR j
+ *     const jc = [0.05, 0.1, 0.2, 0.5, 1, 1.5, 2], Uc = jc.map(x => cell.cell.Erev + 0.06 * Math.log10(x / 1e-6) + 0.1 * x);
+ *     cell.addCurve({x: jc, y: Uc, hfr: 0.1, name: 'PEM'});
+ *     const a = cell.analyze(), U1 = a.ok[0].r.Uat(1);
+ *     if (Math.abs(a.ok[0].r.parts(1).ohm - 0.1) > 1e-9 || Math.abs(a.merits.kwh(U1, 1) - kWhPerKg(U1, 1, 2, 2.016)) > 1e-9) throw Error('cell');
+ *     console.log('ok', r.tafel.b.toFixed(4), c.C, 'cell', U1.toFixed(3), 'V at 1 A/cm2,', a.merits.kwh(U1, 1).toFixed(1), 'kWh/kg H2');
  *
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and UI tables). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking. Reference electrode values also match SciPlotStudio (Le Hoai Phong, MIT); no SciPlotStudio code is copied.
  *
  * Sources:
- *     components/electrochemistry/echem-basic.mjs @ git blob 1af3bd38a7a2418c46852634b5b43f5b905045c4
+ *     components/electrochemistry/echem-basic.mjs @ git blob 35438eddfc5bab4e24436704a63e25e9950a0406
  */
 // KPA-ECHEM-BASIC-01: electrocatalysis basics (potential scale, iR, LSV metrics, Tafel, Cdl/ECSA, cell, drift).
 // Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and the UI functions REFS, rheEquation,
 // ecCurves, cdlCompute, ecCompute, RXN). Used with the author's permission, confirmed to the repository owner;
 // no open-source license is asserted. Reference electrode values also agree with SciPlotStudio (Le Hoai Phong,
 // MIT) REF_ELECTRODES. The block marked VERBATIM is copied unchanged from
-// sources/thuan-electrochemistry/modules/EC.mjs; everything after it is a KPA wrapper around the UI code.
+// sources/thuan-electrochemistry/modules/EC.mjs; everything after it is a KPA wrapper around the UI code. ecUI()
+// (stability, faradaic efficiency, electrolyzer full cell and durability: stbCompute, feOf, ELY, sideOf, cellCfg,
+// cellAuto, setCellType, cellCompute, cellM, cellCols, cellEquations, durCompute) holds lines of the page marked
+// "VERBATIM EA a-b", unchanged (tests/echem-ui.test.mjs checks them).
 //
 // Units: E in V, current density j in any consistent unit (mA cm^-2 in the examples), I in A for iR,
 // Ru in ohm, scan rate in V/s. Overpotentials are positive for the reaction direction `dir`
@@ -283,7 +293,388 @@ function polarization(E, j, { dir, Eeq, targets = [10], eta = 0.3, tafelRange = 
   };
 }
 
+
+/* ---------- Thuan V3 UI layer: stability, durability, faradaic efficiency and electrolyzer (full cell) ----------
+   ecUI() holds a fresh state S and the UI functions of electrochemical-analysis V3.html working on it. Each block
+   marked "VERBATIM EA a-b" is lines a-b of that file, unchanged (tests/echem-ui.test.mjs checks it); the small
+   adapters between them (EC, Dunn.toNum, Charts.fmtNum) give those functions the names they use in the page. */
+function ecUI() {
+  const S = {};
+  const EC = { F, drift, cell, kWhPerKg, ErevT, feedMol };
+  const Dunn = (() => {
+/* VERBATIM Dunn.mjs 5-14 */
+  const NUM_RE = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/;
+  function toNum(c) {
+    if (c === null || c === undefined) return null;
+    if (typeof c === 'number') return Number.isFinite(c) ? c : null;
+    if (typeof c !== 'string') return null;
+    const s = c.trim().replace(/[−‒–]/g, '-').replace(/[\s  ]/g, '');
+    if (!s || !NUM_RE.test(s)) return null;
+    const v = parseFloat(s.replace(',', '.'));
+    return Number.isFinite(v) ? v : null;
+  }
+/* end VERBATIM */
+    return { toNum };
+  })();
+  const Charts = (() => {
+/* VERBATIM EA 5310-5316 */
+  function fmtNum(v, sig = 4) {
+    if (!Number.isFinite(v)) return '–';
+    if (v === 0) return '0';
+    const a = Math.abs(v);
+    if (a < 1e-3 || a >= 1e5) return v.toExponential(sig - 1).replace('-', '−');
+    return (+v.toPrecision(sig)).toString().replace('-', '−');
+  }
+/* end VERBATIM */
+    return { fmtNum };
+  })();
+/* VERBATIM EA 5608-5608 */
+  const fmt = Charts.fmtNum;
+/* end VERBATIM */
+/* VERBATIM EA 8335-8335 */
+  const auxSrc = d => (d.sheet ? `${d.file} › ${d.sheet}` : d.file);
+/* end VERBATIM */
+/* VERBATIM EA 8948-8954 */
+  S.ec = { area: null, load: null, Ru: null, comp: 100, sweep: 'auto', rxn: 'HER', prod: 'H2', prodName: '', n: 2, Eeq: 0, targets: '10, 100', etaT: 300, tlo: null, thi: null, sites: null, example: false };
+  S.cdl = { ds: [], ui: 'mA', uv: 'V', E: null, cs: 40, forId: null, msgs: [], example: false };
+  S.stb = { ds: [], kind: 'E', ut: 'h', uy: 'V', from: 0, msgs: [], example: false };
+  S.fe = { rows: [{ prod: 'H₂', n: 2, amt: null, q: null }] };
+  S.cell = { ds: [], ux: 'A cm⁻²', uv: 'V', area: null, type: 'water', auto: true, catR: 'HER', catP: 'H2', catName: '', anR: 'OER', anP: 'O2', anName: '', target: 'cat', feC: 100, feA: 100, n: 2, M: 2.016,
+    Erev: 1.229, Etn: 1.481, T: null, fdC: { flow: null, conc: null }, fdA: { flow: null, conc: null }, ref: '', Uref: null, jT: '1, 2', uT: '1.8, 2.0', lo: null, hi: null, msgs: [], example: false };
+  S.dur = { ds: [], ut: 'h', uv: 'V', from: 0, msgs: [], example: false };
+/* end VERBATIM */
+/* VERBATIM EA 8960-8994 */
+  const fd = (name, M, nu, ph) => ({ name, M, nu, ph });
+  const CO2f = nu => fd('CO₂', 44.009, nu, 'gas'), NH3f = nu => fd('NH₃', 17.031, nu, 'liq'), NO3f = nu => fd('NO₃⁻', 62.004, nu, 'liq');
+  const RXN = {
+    HER: { name: 'Hydrogen evolution (HER)', dir: -1, products: [['H2', 'H₂', 0, 2, { Etn: 0, M: 2.016, eq: '2 H⁺ + 2 e⁻ → H₂' }]] },
+    OER: { name: 'Oxygen evolution (OER)', dir: 1, products: [['O2', 'O₂', 1.229, 4, { Etn: 1.481, M: 31.998, feed: fd('H₂O', 18.015, 2, 'water'), eq: '2 H₂O → O₂ + 4 H⁺ + 4 e⁻' }]] },
+    ORR: { name: 'Oxygen reduction (ORR)', dir: -1, products: [['H2O', 'H₂O (4 e⁻)', 1.229, 4, { noEly: true }], ['H2O2', 'H₂O₂ (2 e⁻)', 0.70, 2, { Etn: 0.991, M: 34.014, feed: fd('O₂', 31.998, 1, 'gas'), eq: 'O₂ + 2 H⁺ + 2 e⁻ → H₂O₂' }]] },
+    CO2RR: { name: 'CO₂ reduction (CO2RR)', dir: -1, products: [
+      ['CO', 'CO', -0.10, 2, { Etn: 0.015, M: 28.010, feed: CO2f(1), eq: 'CO₂ + 2 H⁺ + 2 e⁻ → CO + H₂O' }],
+      ['HCOOH', 'HCOOH / formate', -0.12, 2, { Etn: 0.165, M: 46.025, feed: CO2f(1), eq: 'CO₂ + 2 H⁺ + 2 e⁻ → HCOOH' }],
+      ['CH3OH', 'CH₃OH', 0.03, 6, { Etn: 0.226, M: 32.042, feed: CO2f(1), eq: 'CO₂ + 6 H⁺ + 6 e⁻ → CH₃OH + H₂O' }],
+      ['CH4', 'CH₄', 0.17, 8, { Etn: 0.328, M: 16.043, feed: CO2f(1), eq: 'CO₂ + 8 H⁺ + 8 e⁻ → CH₄ + 2 H₂O' }],
+      ['C2H4', 'C₂H₄', 0.08, 12, { Etn: 0.262, M: 28.054, feed: CO2f(2), eq: '2 CO₂ + 12 H⁺ + 12 e⁻ → C₂H₄ + 4 H₂O' }],
+      ['C2H5OH', 'C₂H₅OH', 0.09, 12, { Etn: 0.301, M: 46.069, feed: CO2f(2), eq: '2 CO₂ + 12 H⁺ + 12 e⁻ → C₂H₅OH + 3 H₂O' }],
+      ['CH3COOH', 'CH₃COOH / acetate', 0.11, 8, { Etn: 0.349, M: 60.052, feed: CO2f(2), eq: '2 CO₂ + 8 H⁺ + 8 e⁻ → CH₃COOH + 2 H₂O' }],
+      ['C3H7OH', 'n-C₃H₇OH', 0.10, 18, { Etn: 0.317, M: 60.096, feed: CO2f(3), eq: '3 CO₂ + 18 H⁺ + 18 e⁻ → C₃H₇OH + 5 H₂O' }],
+      ['H2', 'H₂ (competing HER)', 0, 2, { noEly: true }]] },
+    AOR: { name: 'Ammonia oxidation (AOR)', dir: 1, products: [
+      ['N2', 'N₂', 0.06, 6, { Etn: 0.159, M: 28.014, feed: NH3f(2), eq: '2 NH₃ + 6 OH⁻ → N₂ + 6 H₂O + 6 e⁻' }],
+      ['N2O', 'N₂O', 0.48, 8, { Etn: null, M: 44.013, feed: NH3f(2), eq: '2 NH₃ + 8 OH⁻ → N₂O + 7 H₂O + 8 e⁻' }],
+      ['NO2-', 'NO₂⁻', 0.66, 6, { Etn: null, M: 46.006, feed: NH3f(1), eq: 'NH₃ + 7 OH⁻ → NO₂⁻ + 5 H₂O + 6 e⁻' }],
+      ['NO3-', 'NO₃⁻', 0.69, 8, { Etn: null, M: 62.004, feed: NH3f(1), eq: 'NH₃ + 9 OH⁻ → NO₃⁻ + 6 H₂O + 8 e⁻' }]] },
+    NO3RR: { name: 'Nitrate reduction (NO3RR)', dir: -1, products: [
+      ['NH3', 'NH₃', 0.69, 8, { Etn: null, M: 17.031, feed: NO3f(1), eq: 'NO₃⁻ + 6 H₂O + 8 e⁻ → NH₃ + 9 OH⁻' }],
+      ['NO2-', 'NO₂⁻', 0.84, 2, { Etn: null, M: 46.006, feed: NO3f(1), eq: 'NO₃⁻ + H₂O + 2 e⁻ → NO₂⁻ + 2 OH⁻' }],
+      ['N2', 'N₂', 1.08, 10, { Etn: null, M: 28.014, feed: NO3f(2), eq: '2 NO₃⁻ + 6 H₂O + 10 e⁻ → N₂ + 12 OH⁻' }],
+      ['H2', 'H₂ (competing HER)', 0, 2, { noEly: true }]] },
+    UOR: { name: 'Urea oxidation (UOR)', dir: 1, products: [['N2', 'N₂ + CO₂', 0.37, 6, { Etn: null, M: 28.014, feed: fd('urea', 60.056, 1, 'liq'), eq: 'CO(NH₂)₂ + 6 OH⁻ → N₂ + CO₂ + 5 H₂O + 6 e⁻' }]] },
+    MOR: { name: 'Methanol oxidation (MOR)', dir: 1, products: [
+      ['CO2', 'CO₂', 0.03, 6, { Etn: 0.226, M: 44.009, feed: fd('CH₃OH', 32.042, 1, 'liq'), eq: 'CH₃OH + H₂O → CO₂ + 6 H⁺ + 6 e⁻' }],
+      ['HCOO-', 'Formate', -0.05, 4, { Etn: null, M: 45.017, feed: fd('CH₃OH', 32.042, 1, 'liq'), eq: 'CH₃OH + 5 OH⁻ → HCOO⁻ + 4 H₂O + 4 e⁻' }]] },
+    HzOR: { name: 'Hydrazine oxidation (HzOR)', dir: 1, products: [['N2', 'N₂', -0.33, 4, { Etn: -0.089, M: 28.014, feed: fd('N₂H₄', 32.045, 1, 'liq'), eq: 'N₂H₄ + 4 OH⁻ → N₂ + 4 H₂O + 4 e⁻' }]] },
+    ox: { name: 'Other oxidation (anodic)', dir: 1, products: [] },
+    red: { name: 'Other reduction (cathodic)', dir: -1, products: [] },
+  };
+  const CUSTOM = ['custom', 'Other product (type it)', null, null];
+/* end VERBATIM */
+/* VERBATIM EA 9009-9009 */
+  const listNum = txt => String(txt || '').split(/[;,\s]+/).map(x => Dunn.toNum(x)).filter(x => x !== null && x > 0);
+/* end VERBATIM */
+/* VERBATIM EA 9294-9303 */
+  const TUe = { s: 1, min: 60, h: 3600 };
+  function stbCompute() {
+    if (!S.stb.ds.length) return { error: 'Load a chronopotentiometry or chronoamperometry file, or the example.' };
+    const inc = S.stb.ds.filter(d => d.include);
+    if (!inc.length) return { error: 'Tick at least one test.' };
+    const tf = TUe[S.stb.ut] || 1, E = S.stb.kind === 'E';
+    const fy = E ? (S.stb.uy === 'mV' ? 1e-3 : 1) : 1;
+    const res = inc.map(d => ({ d, r: EC.drift(d.x.map(x => x * tf), d.y.map(y => y * fy), (S.stb.from || 0) * 3600) })).filter(x => !x.r.error);
+    return { res, E };
+  }
+/* end VERBATIM */
+/* VERBATIM EA 9354-9354 */
+  const feOf = r => (r.n > 0 && r.amt > 0 && r.q > 0 ? 100 * r.n * EC.F * r.amt * 1e-6 / r.q : NaN);
+/* end VERBATIM */
+/* VERBATIM EA 9369-9497 */
+  const CELL_UX = { 'A cm⁻²': [1, false], 'mA cm⁻²': [1e-3, false], A: [1, true], mA: [1e-3, true] };
+  /* electrolyzer types: cathode and anode half-reactions [reaction, default product], the side whose product the energy is counted for,
+     report targets, and a synthetic example (Tafel slope b in V dec⁻¹, j0 and j in A cm⁻², HFR in Ω cm², fe = FE of the target in %;
+     cat / an = feed [flow, concentration]; ref = the same cell with an OER anode) */
+  const REFX = { Erev: 1.229, b: 0.1, j0: 1e-7, hfr: 0.4 };
+  const ELY = {
+    water: { name: 'Water electrolyzer', pair: 'HER ‖ OER', cat: ['HER', 'H2'], an: ['OER', 'O2'], target: 'cat', jT: '1, 2', uT: '1.8, 2.0',
+      hint: 'H₂ and O₂ from water (PEM, AEM or alkaline). Efficiency on the higher heating value of H₂ (E_tn = 1.481 V) and on the Gibbs energy (E_rev = 1.229 V at 25 °C); 8.9 kg of water per kg of H₂.',
+      ex: { T: 80, jlo: 0.01, jhi: 3, jl: 4, curves: [['PEM 60 °C', { Erev: 1.199, b: 0.065, j0: 5e-7, hfr: 0.12 }], ['PEM 80 °C', { b: 0.06, j0: 1e-6, hfr: 0.1 }]],
+        note: 'Synthetic PEM water electrolyzer at 60 and 80 °C (Tafel slope 65 and 60 mV dec⁻¹, HFR 0.12 and 0.10 Ω cm²), analysed at 80 °C' } },
+    ammonia: { name: 'Ammonia electrolyzer', pair: 'HER ‖ AOR', cat: ['HER', 'H2'], an: ['AOR', 'N2'], target: 'cat', jT: '0.05, 0.1', uT: '0.4, 0.5',
+      hint: 'H₂ from ammonia: 2 NH₃ → N₂ + 3 H₂ needs 0.06 V instead of 1.23 V. Compare with the same cell on an OER anode for the electricity saved; NH₃ use per kg of H₂ and its conversion from the anolyte feed.',
+      ex: { area: 5, an: [2, 1], jlo: 0.002, jhi: 0.25, jl: 0.35, curves: [['Pt–Ir/C anode', { b: 0.09, j0: 2e-5, hfr: 0.4 }], ['NiCu anode', { b: 0.12, j0: 5e-6, hfr: 0.4 }]], ref: ['Water electrolysis, same cell', REFX],
+        note: 'Synthetic alkaline ammonia electrolyzer, 5 cm², 1 M NH₃ anolyte at 2 mL min⁻¹, two anodes, and the same cell on an OER anode as the water-electrolysis reference' } },
+    urea: { name: 'Urea electrolyzer', pair: 'HER ‖ UOR', cat: ['HER', 'H2'], an: ['UOR', 'N2'], target: 'cat', jT: '0.05, 0.1', uT: '1.1, 1.2',
+      hint: 'H₂ from urea (or urine-derived streams): CO(NH₂)₂ + H₂O → N₂ + CO₂ + 3 H₂ at 0.37 V. Compare with an OER anode for the saving; urea use per kg of H₂ and its conversion from the anolyte feed.',
+      ex: { area: 5, an: [2, 0.33], jlo: 0.002, jhi: 0.25, jl: 0.35, curves: [['NiMo anode', { b: 0.09, j0: 1e-9, hfr: 0.4 }], ['Ni(OH)₂ anode', { b: 0.1, j0: 1e-9, hfr: 0.4 }]], ref: ['Water electrolysis, same cell', REFX],
+        note: 'Synthetic urea electrolyzer, 5 cm², 0.33 M urea in KOH at 2 mL min⁻¹, two anodes, and the same cell on an OER anode as reference' } },
+    methanol: { name: 'Methanol electrolyzer', pair: 'HER ‖ MOR', cat: ['HER', 'H2'], an: ['MOR', 'CO2'], target: 'cat', jT: '0.1, 0.2', uT: '0.5, 0.6',
+      hint: 'H₂ from methanol, with CO₂ (reforming, E_rev ≈ 0.03 V) or formate (value-added anode product, E_rev ≈ −0.05 V at pH 14) at the anode: choose the anode product; its production rate is reported too. Compare with an OER anode for the saving.',
+      ex: { area: 5, an: [2, 1], jlo: 0.002, jhi: 0.3, jl: 0.4, curves: [['PtRu/C anode', { b: 0.12, j0: 1e-5, hfr: 0.3 }], ['Pt/C anode', { b: 0.14, j0: 3e-6, hfr: 0.3 }]], ref: ['Water electrolysis, same cell', { ...REFX, hfr: 0.3 }],
+        note: 'Synthetic methanol electrolyzer, 5 cm², 1 M methanol anolyte at 2 mL min⁻¹, two anodes, and the same cell on an OER anode as reference' } },
+    hydrazine: { name: 'Hydrazine electrolyzer', pair: 'HER ‖ HzOR', cat: ['HER', 'H2'], an: ['HzOR', 'N2'], target: 'cat', jT: '0.1, 0.2', uT: '0.2, 0.3',
+      hint: 'H₂ from hydrazine: N₂H₄ → N₂ + 2 H₂ is spontaneous (E_rev = −0.33 V), so an energy efficiency on E_rev is not defined; the saving against an OER anode and kWh per kg of H₂ are the figures of merit.',
+      ex: { area: 5, an: [2, 0.5], jlo: 0.01, jhi: 0.4, jl: 0.5, curves: [['Ni₃N anode', { b: 0.08, j0: 2e-7, hfr: 0.3 }], ['CoP anode', { b: 0.1, j0: 2e-7, hfr: 0.3 }]], ref: ['Water electrolysis, same cell', { ...REFX, hfr: 0.3 }],
+        note: 'Synthetic hydrazine electrolyzer, 5 cm², 0.5 M N₂H₄ anolyte at 2 mL min⁻¹, two anodes, and the same cell on an OER anode as reference' } },
+    co2: { name: 'CO₂ electrolyzer', pair: 'CO2RR ‖ OER', cat: ['CO2RR', 'CO'], an: ['OER', 'O2'], target: 'cat', jT: '0.1, 0.2', uT: '2.4, 2.5',
+      hint: 'A CO₂ reduction product with O₂ at the anode. Full-cell energy efficiency E_rev × FE / U (E_rev = 1.229 V − E_eq of the product), energy per kg of product, partial current density and single-pass conversion of CO₂ from the gas feed. Give the FE of each curve in the table.',
+      ex: { area: 5, cat: [20], jlo: 0.005, jhi: 0.4, jl: 0.5, curves: [['Ag GDE', { b: 0.2, j0: 1e-6, hfr: 0.25, fe: 95 }], ['Au GDE', { b: 0.22, j0: 1e-6, hfr: 0.3, fe: 85 }]],
+        note: 'Synthetic zero-gap CO₂-to-CO electrolyzer, 5 cm², 20 sccm CO₂, two cathodes (FE of CO 95 and 85%)' } },
+    nitrate: { name: 'Nitrate-to-ammonia electrolyzer', pair: 'NO3RR ‖ OER', cat: ['NO3RR', 'NH3'], an: ['OER', 'O2'], target: 'cat', jT: '0.1, 0.2', uT: '1.7, 1.8',
+      hint: 'NH₃ from nitrate with O₂ at the anode (E_rev = 1.229 − 0.69 = 0.54 V, pH 14). NH₃ yield in mmol and mg h⁻¹ cm⁻², partial current density, energy per kg of NH₃ and nitrate conversion from the catholyte feed.',
+      ex: { area: 5, cat: [5, 0.1], jlo: 0.005, jhi: 0.4, jl: 0.5, curves: [['Cu cathode', { b: 0.18, j0: 1e-7, hfr: 0.3, fe: 90 }], ['Co cathode', { b: 0.16, j0: 1e-7, hfr: 0.3, fe: 95 }]],
+        note: 'Synthetic nitrate-to-ammonia electrolyzer, 5 cm², 0.1 M NO₃⁻ catholyte at 5 mL min⁻¹, two cathodes (FE of NH₃ 90 and 95%)' } },
+    h2o2: { name: 'H₂O₂ electrolyzer', pair: '2e⁻ ORR ‖ OER', cat: ['ORR', 'H2O2'], an: ['OER', 'O2'], target: 'cat', jT: '0.05, 0.1', uT: '1.3, 1.4',
+      hint: 'H₂O₂ from 2-electron O₂ reduction with O₂ evolution at the anode (net H₂O + ½ O₂ → H₂O₂, E_rev = 0.53 V). Production rate, energy per kg of H₂O₂ and O₂ conversion from the gas feed.',
+      ex: { area: 5, cat: [20], jlo: 0.005, jhi: 0.3, jl: 0.4, curves: [['Carbon black GDE', { b: 0.15, j0: 1e-6, hfr: 0.25, fe: 85 }], ['Co–N–C GDE', { b: 0.14, j0: 1e-6, hfr: 0.25, fe: 92 }]],
+        note: 'Synthetic H₂O₂ electrolyzer, 5 cm², 20 sccm O₂, two gas-diffusion cathodes (FE of H₂O₂ 85 and 92%)' } },
+    custom: { name: 'Other pair (choose both electrodes)', pair: '', cat: null, an: null, target: 'cat', jT: '0.1, 0.2', uT: '',
+      hint: 'Any cathode with any anode from the lists, for paired electrolysis (CO2RR ‖ MOR, NO3RR ‖ AOR…), or “Other” with a typed product: then type E_rev, the electrons per molecule and the molar mass.',
+      ex: { area: 5, jlo: 0.005, jhi: 0.5, jl: 0.7, curves: [['Cell A', { b: 0.12, j0: 1e-6, hfr: 0.2 }], ['Cell B', { b: 0.14, j0: 1e-6, hfr: 0.25 }]],
+        note: 'Synthetic polarization curves built on the reversible voltage of the chosen pair' } },
+  };
+  const ELY_OF = { HER: 'water', OER: 'water', CO2RR: 'co2', AOR: 'ammonia', NO3RR: 'nitrate', UOR: 'urea', MOR: 'methanol', HzOR: 'hydrazine' };
+  const elyProds = r => [...(RXN[r] || RXN.HER).products.filter(p => !(p[4] && p[4].noEly)), CUSTOM];
+  /* one electrode of the cell: reaction, product and its data */
+  function sideOf(s) {
+    const cat = s === 'cat', R = cat ? S.cell.catR : S.cell.anR, list = elyProds(R);
+    const p = list.find(x => x[0] === (cat ? S.cell.catP : S.cell.anP)) || list[0], x = p[4] || {}, custom = p[0] === 'custom';
+    return { s, R, key: p[0], custom, side: cat ? 'cathode' : 'anode', name: custom ? ((cat ? S.cell.catName : S.cell.anName) || (cat ? 'cathode product' : 'anode product')) : p[1].replace(/ \(.*\)$/, ''),
+      Eeq: p[2], n: p[3], Etn: Number.isFinite(x.Etn) ? x.Etn : null, M: x.M || null, feed: x.feed || null, eq: x.eq || '', fe: (cat ? S.cell.feC : S.cell.feA) / 100 };
+  }
+  function cellCfg() {
+    const c = sideOf('cat'), a = sideOf('an'), tg = S.cell.target === 'an' ? a : c, water = c.R === 'HER' && a.R === 'OER';
+    return { c, a, tg, oth: tg === a ? c : a, n: S.cell.n > 0 ? S.cell.n : tg.n, M: S.cell.M > 0 ? S.cell.M : tg.M, Erev: S.cell.Erev, Etn: Number.isFinite(S.cell.Etn) ? S.cell.Etn : null,
+      water, hybrid: a.R !== 'OER', E25: Number.isFinite(a.Eeq) && Number.isFinite(c.Eeq) ? a.Eeq - c.Eeq : null };
+  }
+  /* E_rev, E_tn, n and M from the two half-reactions; full = false only refreshes E_rev (new temperature or E_tn) */
+  function cellAuto(full = true) {
+    const c = sideOf('cat'), a = sideOf('an'), tg = S.cell.target === 'an' ? a : c;
+    if (full) { S.cell.Etn = Number.isFinite(a.Etn) && Number.isFinite(c.Etn) ? +(a.Etn - c.Etn).toFixed(3) : null; S.cell.n = tg.n; S.cell.M = tg.M; }
+    if (Number.isFinite(a.Eeq) && Number.isFinite(c.Eeq)) S.cell.Erev = +EC.ErevT(a.Eeq - c.Eeq, S.cell.Etn, S.cell.T).toFixed(4);
+    else if (full) S.cell.Erev = null;          // a product without a tabulated E_eq: E_rev has to be typed
+  }
+  const clearCurveFE = () => S.cell.ds.forEach(d => { d.fe = null; });   // per-curve FE values belong to the counted product
+  function setCellType(key, opt = {}) {
+    const t = ELY[key] || ELY.water;
+    clearCurveFE();
+    S.cell.type = ELY[key] ? key : 'water';
+    if (t.cat) { S.cell.catR = t.cat[0]; S.cell.catP = opt.catP || t.cat[1]; S.cell.anR = t.an[0]; S.cell.anP = opt.anP || t.an[1]; S.cell.target = t.target; }
+    S.cell.jT = t.jT; S.cell.uT = t.uT; S.cell.feC = 100; S.cell.feA = 100;
+    S.cell.fdC = { flow: null, conc: null }; S.cell.fdA = { flow: null, conc: null }; S.cell.ref = ''; S.cell.Uref = null;
+    cellAuto();
+    if (S.cell.example) loadCellExample(true);
+    else if (S.dur.example) loadDurExample();
+  }
+  /* until the user picks a type, the full cell follows the reaction of the catalyst tab */
+  function syncCellType() {
+    if (!S.cell.auto) return;
+    const k = S.ec.rxn === 'ORR' ? (S.ec.prod === 'H2O2' ? 'h2o2' : null) : ELY_OF[S.ec.rxn];
+    if (!k) return;
+    const t = ELY[k], ok = elyProds(S.ec.rxn).some(p => p[0] === S.ec.prod && p[0] !== 'custom'), opt = {};
+    if (ok && t.cat[0] === S.ec.rxn) opt.catP = S.ec.prod;
+    if (ok && t.an[0] === S.ec.rxn) opt.anP = S.ec.prod;
+    if (k === S.cell.type && (!opt.catP || opt.catP === S.cell.catP) && (!opt.anP || opt.anP === S.cell.anP)) return;
+    setCellType(k, opt);
+  }
+  function cellCompute() {
+    if (!S.cell.ds.length) return { error: 'Load electrolyzer polarization curves, or the example.' };
+    const g = cellCfg();
+    const refId = g.hybrid && S.cell.ref && S.cell.ref !== 'const' ? +S.cell.ref : null;
+    const inc = S.cell.ds.filter(d => d.include && d.id !== refId);
+    if (!inc.length) return { error: 'Tick at least one curve in the table (the reference curve is only compared with).' };
+    const [f, perCurrent] = CELL_UX[S.cell.ux] || [1, false];
+    const A = S.cell.area > 0 ? S.cell.area : null;
+    if (perCurrent && !A) return { error: 'The current column holds currents: enter the cell active area.' };
+    if (!Number.isFinite(S.cell.Erev)) return { error: 'Type the reversible voltage of this electrolyzer (a product is not in the lists).' };
+    const fv = S.cell.uv === 'mV' ? 1e-3 : 1;
+    const run = d => EC.cell(d.x.map(x => x * f / (perCurrent ? A : 1)), d.y.map(v => v * fv), { hfr: d.hfr, Erev: S.cell.Erev, lo: S.cell.lo, hi: S.cell.hi });
+    const res = inc.map(d => ({ d, r: run(d), fe: (d.fe > 0 ? Math.min(d.fe, 100) : 100 * g.tg.fe) / 100 }));
+    let ref = null;
+    if (g.hybrid && S.cell.ref === 'const' && S.cell.Uref > 0) ref = { name: `${fmt(S.cell.Uref)} V`, Uat: () => S.cell.Uref, konst: true };
+    else if (refId !== null) { const d = S.cell.ds.find(x => x.id === refId), r = d ? run(d) : null; if (r && !r.error) ref = { name: cellName(d), Uat: r.Uat, r, d }; }
+    return { res, ok: res.filter(x => !x.r.error), jT: listNum(S.cell.jT), uT: listNum(S.cell.uT), g, ref, A, refId };
+  }
+  /* figures of merit of the chosen electrolyzer; x = a curve result (its FE applies to the target product) */
+  function cellM(o) {
+    const g = o.g, F = EC.F, side = s => (s === 'cat' ? g.c : g.a);
+    const feS = (x, s) => (s === g.tg.s ? x.fe : side(s).fe);
+    return {
+      kwh: (U, fe) => (g.M > 0 && g.n > 0 ? EC.kWhPerKg(U, fe, g.n, g.M) : NaN),
+      rate: (j, fe) => (g.n > 0 ? j * fe / (g.n * F) * 3.6e6 : NaN),                       // mmol h⁻¹ cm⁻², j in A cm⁻²
+      rateSide: (x, s, j) => { const sd = side(s); return sd.n > 0 ? j * feS(x, s) / (sd.n * F) * 3.6e6 : NaN; },
+      effG: (U, fe) => (g.Erev > 0 ? 100 * g.Erev * fe / U : NaN),
+      effH: (U, fe) => (g.Etn > 0 ? 100 * g.Etn * fe / U : NaN),
+      feeds: [g.c, g.a].filter(sd => sd.feed && sd.feed.nu > 0 && (sd.feed.ph !== 'water' || g.water)),   // water use only where it is the net reactant
+      perKg: (x, sd) => (g.M > 0 && g.n > 0 && sd.n > 0 ? (sd.feed.nu * feS(x, sd.s) / sd.n * sd.feed.M) / (x.fe / g.n * g.M) : NaN),
+      spc: (x, sd, j) => {
+        const f = sd.feed, q = sd.s === 'cat' ? S.cell.fdC : S.cell.fdA;
+        if (!o.A || !(q.flow > 0) || f.ph === 'water' || (f.ph === 'liq' && !(q.conc > 0)) || !(sd.n > 0)) return NaN;
+        return 100 * (j * o.A * feS(x, sd.s) / (sd.n * F)) * f.nu / EC.feedMol(q.flow, q.conc, f.ph === 'gas');
+      },
+      save: (x, j) => { if (!o.ref) return NaN; const u = x.r.Uat(j), ur = o.ref.Uat(j); return Number.isFinite(u) && ur > 0 ? 100 * (1 - u / ur) : NaN; },
+    };
+  }
+  const cellName = d => d.name || `${auxSrc(d)}${d.nPairs > 1 ? ', pair ' + d.pair : ''}`;
+  const setvIn = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v ?? ''; };
+  const f3 = v => v.toFixed(3).replace('-', '−'), fS = v => (v < 0 ? `(${f3(v)})` : f3(v));
+  const fKwh = v => (Number.isFinite(v) ? (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) : '–');
+/* end VERBATIM */
+/* VERBATIM EA 9678-9717 */
+  /* the type-dependent columns at the first target current density; plain = numbers for the workbook */
+  function cellCols(o, m, j1, plain) {
+    const g = o.g, tgN = g.tg.name, at = plain ? ` at ${j1} A/cm2` : ` at ${fmt(j1)}`, v = (x, d) => (plain ? (Number.isFinite(x) ? x : null) : numTxt(x, d)), U = x => x.r.Uat(j1);
+    const cols = [];
+    if (o.ref) cols.push([`ΔU vs reference${at} (mV)`, x => v((o.ref.Uat(j1) - U(x)) * 1000, 0)], [`Saving vs reference${at} (%)`, x => v(m.save(x, j1), 1)]);
+    const eG = [`ε Gibbs${at} (%)`, x => v(m.effG(U(x), x.fe), 1)], eH = [`ε ${g.water ? 'HHV' : 'enthalpy'}${at} (%)`, x => v(m.effH(U(x), x.fe), 1)];
+    (g.water ? [eH, eG] : [eG, eH]).forEach(c => { if (c === eG ? g.Erev > 0 : g.Etn > 0) cols.push(c); });
+    if (g.M > 0 && g.n > 0) {
+      cols.push([`kWh kg⁻¹ ${tgN}${at}`.replace('kWh kg⁻¹', plain ? 'kWh/kg' : 'kWh kg⁻¹'), x => v(m.kwh(U(x), x.fe), 2)]);
+      cols.push([`${tgN}${at} (${plain ? 'mmol/h/cm2' : 'mmol h⁻¹ cm⁻²'})`, x => v(m.rate(j1, x.fe), 4)], [`${tgN}${at} (${plain ? 'mg/h/cm2' : 'mg h⁻¹ cm⁻²'})`, x => v(m.rate(j1, x.fe) * g.M, 3)]);
+      if (g.oth.n > 0) cols.push([`${g.oth.name}${at} (${plain ? 'mmol/h/cm2' : 'mmol h⁻¹ cm⁻²'})`, x => v(m.rateSide(x, g.oth.s, j1), 4)]);
+    }
+    m.feeds.forEach(sd => {
+      cols.push([`${sd.feed.name} per kg ${tgN} (kg)`, x => v(m.perKg(x, sd), 3)]);
+      if (sd.feed.ph !== 'water') cols.push([`${sd.feed.name} single-pass conversion${at} (%)`, x => v(m.spc(x, sd, j1), 2)]);
+    });
+    cols.push([`Kinetic${at} (mV)`, x => v(x.r.parts(j1).kin * 1000, 0)], [`Ohmic${at} (mV)`, x => v(x.r.parts(j1).ohm * 1000, 0)], [`Mass transport${at} (mV)`, x => v(x.r.parts(j1).mt * 1000, 0)]);
+    return cols;
+  }
+  function cellEquations(plain) {
+    const x = plain ? 'x' : '×', g = cellCfg(), L = [];
+    if (g.c.eq) L.push(`Cathode: ${g.c.eq} (E_eq = ${f3(g.c.Eeq)} V vs RHE)`);
+    if (g.a.eq) L.push(`Anode: ${g.a.eq} (E_eq = ${f3(g.a.Eeq)} V vs RHE)`);
+    if (g.E25 !== null) L.push(`E_rev = E_eq,anode − E_eq,cathode = ${f3(g.E25)} V at 25 °C${Number.isFinite(S.cell.T) && g.Etn !== null ? `; E_rev(T) = E_rev − (E_tn − E_rev)(T − 25) / 298.15 = ${f3(EC.ErevT(g.E25, g.Etn, S.cell.T))} V at ${S.cell.T} °C` : ''}`);
+    L.push(`U = E_rev + η_kinetic + j ${x} HFR + η_mass transport`, `η_kinetic = a + b log10 j, fitted on U − j ${x} HFR − E_rev at low current density`);
+    if (g.water) L.push(`Energy efficiency = 1.481 V ${x} FE / U (HHV) or E_rev ${x} FE / U (Gibbs)`);
+    else if (g.Erev > 0) L.push(`Energy efficiency = E_rev ${x} FE / U (Gibbs)${g.Etn > 0 ? ` or E_tn ${x} FE / U (enthalpy, E_tn = ${f3(g.Etn)} V)` : ''}`);
+    if (g.M > 0 && g.n > 0) L.push(`Energy = n F U / (M ${x} FE) = ${EC.kWhPerKg(1, 1, g.n, g.M).toFixed(2)} kWh kg⁻¹ per volt for ${g.tg.name} at FE = 100%; production rate = j ${x} FE / (n F); partial current density = j ${x} FE`);
+    const fs = [g.c, g.a].filter(sd => sd.feed && sd.feed.nu > 0 && (sd.feed.ph !== 'water' || g.water));
+    fs.forEach(sd => L.push(`${sd.feed.name} used = ${fmt(sd.feed.nu)} per ${sd.name} (${fmt(sd.n)} e⁻)${sd.feed.ph !== 'water' ? `; single-pass conversion = (j A FE / n F) ${x} ${fmt(sd.feed.nu)} / feed, ${sd.feed.ph === 'gas' ? 'feed (mol s⁻¹) = sccm / (22 414 × 60)' : 'feed (mol s⁻¹) = flow (L s⁻¹) × concentration'}` : ''}`));
+    if (g.hybrid) L.push('Saving = 1 − U / U_ref at the same current density (U_ref: the same cathode with an OER anode)');
+    return plain ? L.map(l => l.replace(/⁻¹/g, '-1').replace(/⁻/g, '-').replace(/₂/g, '2').replace(/₃/g, '3').replace(/₄/g, '4').replace(/⁺/g, '+')) : L;
+  }
+  function durCompute() {
+    if (!S.dur.ds.length) return { error: 'Load a durability test (time, cell voltage), or the example.' };
+    const inc = S.dur.ds.filter(d => d.include);
+    if (!inc.length) return { error: 'Tick at least one test.' };
+    const tf = TUe[S.dur.ut] || 1, fv = S.dur.uv === 'mV' ? 1e-3 : 1;
+    return { res: inc.map(d => ({ d, r: EC.drift(d.x.map(x => x * tf), d.y.map(v => v * fv), (S.dur.from || 0) * 3600) })).filter(x => !x.r.error) };
+  }
+/* end VERBATIM */
+  return { S, RXN, ELY, ELY_OF, CELL_UX, TUe, feOf, stbCompute, durCompute, elyProds, sideOf, cellCfg, cellAuto, setCellType, clearCurveFE,
+    cellCompute, cellM, cellCols, cellEquations, cellName, fKwh, toNum: Dunn.toNum };
+}
+
+/* Stability test (stbCompute): tests [{x: time, y: potential or current, include=true}];
+   opts {kind='E'|'I', ut='s'|'min'|'h', uy='V'|'mV'|current unit, from=0 (h)} -> {res: [{d, r: EC.drift result}], E} | {error} */
+function stability(tests, opts = {}) {
+  const U = ecUI();
+  Object.assign(U.S.stb, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
+  return U.stbCompute();
+}
+
+/* Faradaic efficiency (feOf and the totals of renderFE): rows [{prod, n, amt (µmol), q (C)}]
+   -> {rows: [{...row, fe (%), share (% of the total)}], total (%), note} */
+function faradaicEfficiency(rows) {
+  const { feOf } = ecUI();
+  const fe = rows.map(r => feOf(r)), total = fe.reduce((a, v) => a + (Number.isFinite(v) ? v : 0), 0);
+  return {
+    rows: rows.map((r, k) => ({ ...r, fe: fe[k], share: Number.isFinite(fe[k]) && total > 0 ? 100 * fe[k] / total : NaN })),
+    total,
+    note: total > 102 ? 'above 100%: check the amounts or the charge' : total > 0 && total < 95 ? 'the rest went to unquantified products or losses' : '',
+  };
+}
+
+/* Electrolyzer (full cell) session: the state and the edits of the "Full cell" and "Durability" cards, as the page
+   applies them (each setter does what the matching input does), then analyze() / durability(). Curves: polarization
+   curves {x: current (density), y: cell voltage, hfr (ohm cm2), fe (% of the counted product), name, include=true}. */
+class Electrolyzer {
+  constructor(type = 'water') {
+    this.ui = ecUI();
+    this.S = this.ui.S;
+    this.cell = this.S.cell;
+    this._id = 1;
+    if (type !== 'water') this.setType(type);
+  }
+  _num(v) { return typeof v === 'number' ? (Number.isFinite(v) ? v : null) : this.ui.toNum(v); }
+  setType(key) { this.cell.auto = false; this.ui.setCellType(key); return this; }
+  setReaction(side, R) {
+    const kR = side + 'R', kP = side + 'P';
+    this.cell.auto = false; this.cell[kR] = R; this.cell[kP] = this.ui.elyProds(R)[0][0]; this.cell.ref = '';
+    if (this.cell.target === side) this.ui.clearCurveFE();
+    this.ui.cellAuto(); return this;
+  }
+  setProduct(side, P) {
+    this.cell.auto = false; this.cell[side + 'P'] = P;
+    if (this.cell.target === side) this.ui.clearCurveFE();
+    this.ui.cellAuto(); return this;
+  }
+  setProductName(side, name) { this.cell[side + 'Name'] = String(name).trim(); this.cell.auto = false; return this; }
+  setFE(side, v) { v = this._num(v); this.cell[side === 'cat' ? 'feC' : 'feA'] = v > 0 && v <= 100 ? v : 100; this.cell.auto = false; return this; }
+  setFeed(side, { flow, conc } = {}) {
+    const k = side === 'cat' ? 'fdC' : 'fdA';
+    if (flow !== undefined) { const v = this._num(flow); this.cell[k] = { ...this.cell[k], flow: v > 0 ? v : null }; }
+    if (conc !== undefined) { const v = this._num(conc); this.cell[k] = { ...this.cell[k], conc: v > 0 ? v : null }; }
+    this.cell.auto = false; return this;
+  }
+  setTarget(side) { this.cell.target = side; this.ui.clearCurveFE(); const tg = this.ui.sideOf(side); this.cell.n = tg.n; this.cell.M = tg.M; this.cell.auto = false; return this; }
+  setN(v) { v = this._num(v); this.cell.n = v > 0 ? v : null; this.cell.auto = false; return this; }
+  setM(v) { v = this._num(v); this.cell.M = v > 0 ? v : null; this.cell.auto = false; return this; }
+  setErev(v) { v = this._num(v); if (v !== null) this.cell.Erev = v; this.cell.auto = false; return this; }
+  setEtn(v) { this.cell.Etn = this._num(v); this.ui.cellAuto(false); this.cell.auto = false; return this; }
+  setTemperature(T) { this.cell.T = this._num(T); this.ui.cellAuto(false); this.cell.auto = false; return this; }
+  setReference(ref) { this.cell.ref = ref === null || ref === undefined ? '' : String(ref); this.cell.auto = false; return this; }
+  setUref(v) { v = this._num(v); this.cell.Uref = v > 0 ? v : null; this.cell.auto = false; return this; }
+  setArea(v) { v = this._num(v); this.cell.area = v && v > 0 ? v : null; return this; }
+  setRange(lo, hi) { for (const [k, x] of [['lo', lo], ['hi', hi]]) { const v = this._num(x); this.cell[k] = v && v > 0 ? v : null; } return this; }
+  setTargets({ j, U } = {}) {
+    if (j !== undefined) this.cell.jT = Array.isArray(j) ? j.join(', ') : String(j);
+    if (U !== undefined) this.cell.uT = Array.isArray(U) ? U.join(', ') : String(U);
+    return this;
+  }
+  setUnits({ x, v } = {}) {
+    if (x !== undefined) { if (!this.ui.CELL_UX[x]) throw new RangeError(`current unit: one of ${Object.keys(this.ui.CELL_UX).join(', ')}`); this.cell.ux = x; }
+    if (v !== undefined) this.cell.uv = v;
+    return this;
+  }
+  addCurve({ x, y, hfr = null, fe = null, name = '', include = true, file = 'curve' }) {
+    const id = this._id++, h = this._num(hfr), f = this._num(fe);
+    this.cell.ds.push({ id, file, sheet: null, pair: id, nPairs: 1, x: [...x], y: [...y], name: String(name).trim(), include, hfr: h > 0 ? h : null, fe: f > 0 && f <= 100 ? f : null });
+    this.cell.auto = false;
+    return id;
+  }
+  config() { return this.ui.cellCfg(); }
+  /* cellCompute + cellM + cellCols(plain) + cellEquations(plain): curve results (EC.cell: Uat, jAt, parts, tafel...),
+     figures of merit as functions, and the workbook table at the first target current density. */
+  analyze() {
+    const o = this.ui.cellCompute();
+    if (o.error) return o;
+    const m = this.ui.cellM(o), j1 = o.jT[0], cols = j1 ? this.ui.cellCols(o, m, j1, true) : [];
+    return { ...o, merits: m, j1: j1 ?? null, columns: cols.map(c => c[0]), table: o.ok.map(x => ({ name: this.ui.cellName(x.d), values: cols.map(c => c[1](x)) })), equations: this.ui.cellEquations(true) };
+  }
+  /* Durability (durCompute): tests [{x: time, y: cell voltage}]; opts {ut, uv, from (h)}; energy per kg of the
+     counted product at the start and the end, at its FE, as the durability card shows it. */
+  durability(tests, opts = {}) {
+    Object.assign(this.S.dur, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
+    const o = this.ui.durCompute();
+    if (o.error) return o;
+    const g = this.ui.cellCfg(), ek = U => (g.M > 0 && g.n > 0 ? kWhPerKg(U, g.tg.fe, g.n, g.M) : NaN);
+    return { ...o, res: o.res.map(x => ({ ...x, kWhStart: ek(x.r.y0), kWhEnd: ek(x.r.yEnd) })) };
+  }
+}
+
 export {
   F, Rg, linfit, interp, branch, atCurrent, atOverpotential, tafel, cdl, drift, cell, kWhPerKg, ErevWater, ErevT, feedMol,
   REFERENCE_ELECTRODES, REACTIONS, refPotential, rheOffset, toRHE, rheEquation, iRCorrect, ecsa, activity, reaction, polarization,
+  ecUI, stability, faradaicEfficiency, Electrolyzer,
 };

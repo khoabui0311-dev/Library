@@ -29,11 +29,11 @@ can take from the Library today. Levels used below:
 | Source | Groups | TOOL / TOOL-partial | COMPONENT only | REF only | NONE |
 |---|---:|---:|---:|---:|---:|
 | Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
-| Thuan UI layer (not catalogued) | 12 areas | 7 areas | 0 | 0 | 5 areas (P2/P3) |
+| Thuan UI layer (not catalogued) | 12 areas | 12 areas (11 full, 1 partial) | 0 | 0 | 0 |
 | SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 33 (26 full, 7 partial) | 0 | 0 | 4 |
 | SciPlotStudio features outside the catalogue | 13 | 13 (waves 8, 10, 11) | 0 | 0 | 0 |
 
-Counts updated after wave 14; the paragraph below describes the state before wave 1, kept for the record (see
+Counts updated after wave 15; the paragraph below describes the state before wave 1, kept for the record (see
 **Progress** for what each wave added).
 
 The Library covers the **generic** layer well (text/table import, OLS, peak
@@ -86,21 +86,21 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 ## Thuan PHAM — UI-layer computations not in the catalogue
 
 These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
-~6654–8992 and ~9342–10712). They were never extracted, so the Library has
-**nothing** for them. Several are simple, high-value formulas.
+~6654–8992 and ~9342–10712). They were never extracted as modules; waves 1–9 and 15 ported them (wave 15 copies
+the page lines themselves, marked VERBATIM EA/PZ with their line numbers).
 
 | Area | Functions (file) | Priority |
 |---|---|---|
 | Reference electrode / iR correction | applyPotential, rheEquation, REFS, ecCurves (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
-| Performance summaries | computePerf, stbCompute, durCompute (EA); knCompute → TOOL `kpa_cv.mjs` (wave 3); ecCompute → wave 1 | P2 |
-| Transients | trFit, trCompute (EA) | P2 |
+| Performance summaries | computePerf → TOOL `kpa_cv.mjs` (wave 15: storagePerformance); stbCompute, durCompute → TOOL `kpa_echem_basic.mjs` (wave 15: stability, Electrolyzer.durability); knCompute → TOOL `kpa_cv.mjs` (wave 3); ecCompute → wave 1 | TOOL |
+| Trasatti charge extrapolation (listed as "transients" before wave 15) | trFit, trCompute (EA) | TOOL `kpa_cv.mjs` (wave 3: trasatti) |
 | GCD / RFB / polarization / OCV | gcdCompute, rfbCompute, polCompute, ocvCompute, pseudoOCV, sdCompute (EA) | TOOL `kpa_gcd.mjs` (wave 4; theoretical capacity given directly as Qth) |
 | Cdl/ECSA and activities | cdlCompute, ecCompute (EA) | TOOL `kpa_echem_basic.mjs` (wave 1) |
-| Faradaic efficiency, cell | renderFE, cellCompute (EA) | P2 (cell breakdown: `EC.cell` in wave 1) |
+| Faradaic efficiency, cell | renderFE, cellCompute (EA) | TOOL `kpa_echem_basic.mjs` (wave 15: faradaicEfficiency; Electrolyzer session with ELY, sideOf, cellCfg, cellCompute, cellM, cellCols, cellEquations; cell breakdown `EC.cell` in wave 1) |
 | Membrane conductivity | mbCompute (EA) | TOOL `kpa_membrane.mjs` (wave 5) |
 | EIS plotting/fit UI | drawNyq, zFit, drawBode, circ* (EA); eisFit, eisAll (PZ) | TOOL `kpa_eis.mjs` (wave 2: fit, model, Bode data, roles; drawing not ported; Piezo.eisTimes is in `kpa_piezo.mjs`, wave 7) |
-| Programs and plateaus | progSetpoints, renderPlateaus (EA); stepProgram (PZ) | P3 |
-| Workbook export | buildWorkbook, exportXlsx (EA) | P2 |
+| Programs and plateaus | progSetpoints, buildProg (EA) → TOOL `kpa_membrane.mjs` (wave 15: ovenProgram); plateaus → `kpa_membrane.mjs` (wave 5, renderPlateaus only draws them); stepProgram (PZ) → TOOL `kpa_piezo.mjs` (wave 15) | TOOL |
+| Workbook export | exportXlsx (EA) → TOOL `kpa_instrument_io.mjs` (wave 15: exportSheets, exportStem; XLSXIO writer since wave 6); buildWorkbook (the per-analysis sheet layouts) not ported | TOOL-partial |
 | Piezo analysis | sensitivity, medTaus, pooled, lsvFit, cvRu, cvArea, cvRes, kinSummary, kinChecks, ifcAll, transportOf, estimateShift, spectrum (PZ) | TOOL `kpa_piezo.mjs` (wave 7: sensitivity, medTaus, pooled, gfOf, perOf, estimateShift, lsvFit, cvRes; kinSummary/kinChecks/ifcAll/transportOf depend on the cell form and are left to the Piezo namespace) |
 | Simulation UI | compareMeasured, startMechFit, startVoltFit (PZ) | TOOL `kpa_pzsim.mjs` (wave 9: startRun, startMechFit, useMech, startVoltFit; compareMeasured, the split by mechanism and the field drawings not ported) |
 
@@ -203,6 +203,15 @@ are in the Library.
   original app.js through the same clicks and dialog edits and compares the project and each result after every
   step. Found upstream: after Apply, the Plot Details dialog keeps editing the graph's own series and reference-line
   lists, so later edits in the same dialog change the graph without an undo step (the port keeps this).
+- **Wave 15 (done):** the last five areas of Thuan's UI layer, added to the existing tools that already carry the
+  modules they use: storage performance (computePerf: capacitance, capacity, Ragone) in `kpa_cv.mjs`; stability drift,
+  faradaic efficiency, an electrolyzer full-cell session (nine cell types, E_rev with temperature, efficiencies,
+  kWh/kg, production rate, savings against an OER reference, feed conversion) and durability in `kpa_echem_basic.mjs`;
+  the oven program as a temperature log (with natural cooling read from the resistance) in `kpa_membrane.mjs`; the
+  load-step program in `kpa_piezo.mjs`; the export formats (workbook, files, CSV, French CSV, zip) in
+  `kpa_instrument_io.mjs`. The page's own lines are copied unchanged (18 blocks checked line by line against the HTML);
+  only thin setters around them are new. The "transients" row was Trasatti, already ported in wave 3. Not ported: the
+  per-analysis sheet layouts of buildWorkbook, and every drawing.
 
 ## Recommended next tools (in order)
 

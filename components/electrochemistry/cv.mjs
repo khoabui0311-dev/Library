@@ -6,7 +6,8 @@
 // computeResults, trRebuild/trCompute, forwardDir, knDetectSign, knCompute). Used with the author's permission,
 // confirmed to the repository owner; no open-source license is asserted. Blocks VERBATIM Dunn and VERBATIM Kin are
 // the modules sources/thuan-electrochemistry/modules/{Dunn,Kin}.mjs unchanged (without their export lines);
-// everything after them is a KPA wrapper that follows the UI code.
+// everything after them is a KPA wrapper that follows the UI code. storagePerformance holds lines of the page
+// itself (curSI, PU, computePerf) marked "VERBATIM EA a-b", unchanged (tests/echem-ui.test.mjs checks them).
 //
 // Units, as in the source: E in V, scan rate v in mV/s, current in any unit (amperes for kinetics, or pass ampFactor).
 // k1 is in current per (mV/s), k2 in current per (mV/s)^1/2.
@@ -1138,4 +1139,66 @@ function kinetics(prep, opts = {}) {
   return { ...out, peaks, lo, hi, sign: sg, det };
 }
 
-export { Dunn, Kin, prepareCurves, dunn, trasatti, kinetics, detectSign, forwardDir };
+
+/* Storage performance (curSI, PU and computePerf of electrochemical-analysis V3.html, blocks "VERBATIM EA a-b"
+   unchanged) on prepared curves: capacitance and capacity at each scan rate; with a 2-electrode cell also the single
+   electrode capacitance, energy and power (Ragone). opts:
+   {unit='mA' (A, mA, µA, nA, or a density 'A cm⁻²', 'mA cm⁻²', 'µA cm⁻²', 'A g⁻¹', 'mA g⁻¹'), normalized=false (current
+   already divided by the sample amount, then sample kind gives the unit), sample='mass'|'area'|'volume', scope='both'|'one'
+   (2E: active material of both electrodes or one), setup='3E'|'2E', mode='avg'|'pos'|'neg', energy='half'|'int'}
+   -> {rows: [{v, ce, q, C, Cel?, dt?, E?, P?}] in SI per denominator (C, F, J, W), si, U (display units), dU, two, one} | {error} */
+function storagePerformance(prep, opts = {}) {
+  if (prep.error) return { error: prep.error };
+  const S = { prep, units: { I: opts.unit ?? 'mA' }, cur: { normalized: !!opts.normalized }, sample: { kind: opts.sample ?? 'mass', scope: opts.scope ?? 'both' },
+    setup: opts.setup ?? '3E', pf: { mode: opts.mode ?? 'avg', energy: opts.energy ?? 'half' } };
+  const curU = () => S.units.I;
+/* VERBATIM EA 5891-5891 */
+  const PFX = { A: 1, mA: 1e-3, 'µA': 1e-6, nA: 1e-9 };
+/* end VERBATIM */
+/* VERBATIM EA 6768-6808 */
+  /* SI factor of the current values (A per unit of the denominator) and that denominator */
+  function curSI() {
+    const base = S.units.I;
+    if (S.cur.normalized && PFX[base] !== undefined) return { a: S.sample.kind === 'area' ? 1e-3 : 1, denom: { mass: 'g', area: 'cm²', volume: 'cm³' }[S.sample.kind] };
+    if (S.cur.normalized) return null;
+    if (PFX[base] !== undefined) return { a: PFX[base], denom: null };
+    const dens = { 'A cm⁻²': [1, 'cm²'], 'mA cm⁻²': [1e-3, 'cm²'], 'µA cm⁻²': [1e-6, 'cm²'], 'A g⁻¹': [1, 'g'], 'mA g⁻¹': [1e-3, 'g'] };
+    return dens[base] ? { a: dens[base][0], denom: dens[base][1] } : null;
+  }
+  /* display units: [label, factor from SI per denominator] */
+  const PU = {
+    g: { q: ['C g⁻¹', 1], cap: ['mAh g⁻¹', 1 / 3.6], C: ['F g⁻¹', 1], E: ['Wh kg⁻¹', 1 / 3.6], P: ['W kg⁻¹', 1000] },
+    'cm²': { q: ['mC cm⁻²', 1e3], cap: ['µAh cm⁻²', 1e3 / 3.6], C: ['mF cm⁻²', 1e3], E: ['µWh cm⁻²', 1e3 / 3.6], P: ['mW cm⁻²', 1e3] },
+    'cm³': { q: ['C cm⁻³', 1], cap: ['mAh cm⁻³', 1 / 3.6], C: ['F cm⁻³', 1], E: ['mWh cm⁻³', 1 / 3.6], P: ['W cm⁻³', 1] },
+    none: { q: ['mC', 1e3], cap: ['µAh', 1e3 / 3.6], C: ['mF', 1e3], E: ['µWh', 1e3 / 3.6], P: ['mW', 1e3] },
+  };
+  function computePerf() {
+    if (!S.prep || S.prep.error) return null;
+    const si = curSI();
+    if (!si) return { error: `Capacitance needs a current in amperes (A, mA, µA, nA) or a current density. The current unit in step 1 is “${curU()}”.` };
+    const { items, grid } = S.prep, E = grid.E, dU = E[E.length - 1] - E[0];
+    const two = S.setup === '2E';
+    const one = two && si.denom && S.sample.scope === 'one';
+    const t = one ? 0.5 : 1;
+    const ints = Dunn.sweepIntegrals(E, items);
+    const rows = items.map((it, k) => {
+      const vSI = it.v / 1000;
+      const qPos = Math.abs(ints[k].pos) / vSI * si.a, qNeg = Math.abs(ints[k].neg) / vSI * si.a;
+      const qm = S.pf.mode === 'pos' ? qPos : S.pf.mode === 'neg' ? qNeg : (qPos + qNeg) / 2;
+      const r = { v: it.v, ce: qPos > 0 ? 100 * qNeg / qPos : NaN };
+      if (!two) { r.q = qm; r.C = qm / dU; return r; }
+      r.q = qm * t;
+      r.C = r.q / dU;
+      r.Cel = si.denom ? (one ? 2 * qm / dU : 4 * r.C) : 2 * r.C;
+      r.dt = dU / vSI;
+      r.E = S.pf.energy === 'int' ? t * si.a * ints[k].uNeg / vSI : 0.5 * r.C * dU * dU;
+      r.P = r.E / r.dt;
+      return r;
+    });
+    return { rows, si, U: PU[si.denom || 'none'], dU, two, one, E0: E[0], E1: E[E.length - 1] };
+  }
+/* end VERBATIM */
+  return computePerf();
+}
+
+export { Dunn, Kin, prepareCurves, dunn, trasatti, kinetics, detectSign, forwardDir, storagePerformance };

@@ -7,7 +7,8 @@
 // Ported from Thuan PHAM, piezoionic-analysis-simulation V3 (modules Piezo and PzGlobal; UI functions chan, srcEvents,
 // srcAnalysis, pooled, sensitivity, medTaus, gfOf, perOf, estimateShift, lsvFit, cvRes). Used with the author's
 // permission, confirmed to the repository owner; no open-source license is asserted. The VERBATIM blocks are
-// sources/thuan-electrochemistry/modules/{Piezo,PzGlobal}.mjs unchanged, without their export lines.
+// sources/thuan-electrochemistry/modules/{Piezo,PzGlobal}.mjs unchanged, without their export lines; stepProgram is
+// "VERBATIM PZ 8323-8328" of the page (tests/echem-ui.test.mjs).
 //
 // Units: t in s, V in V, load in kPa (stress), N (force), % (strain), um (displacement) or V (analog); thickness L in mm,
 // loaded area Aload in cm2; time constants in s; sensitivity in V per load unit. Electrochemistry: E/U in V, I in A,
@@ -1742,5 +1743,18 @@ function cvRateSeries(items, { n = 1, A = 1, c_mM = NaN, T_C = 25, Ru = 0, cfg =
   return { ...Piezo.cvAnalyze(pts, { n, A, c: c_mM > 0 ? c_mM * 1e-6 : NaN, T: T_C + 273.15, Ru, cfg, alpha: fin(alpha) ? alpha : NaN }), pts };
 }
 
-export { Piezo, PzGlobal, loadChannel, readRecording, detectEvents, analyzeEvents, sensitivitySummary, medianTaus, fitWholeRecording,
+
+/* Load-step program of the examples (stepProgram of piezoionic-analysis-simulation V3.html, "VERBATIM PZ 8323-8328"
+   unchanged): levels held `hold` s each with `rest` s at zero between them, from t0 -> {st: [{t, level}], end};
+   st is what Piezo.stepLoad takes. */
+/* VERBATIM PZ 8323-8328 */
+  function stepProgram(levels, hold, rest, t0) {
+    const st = [];
+    let t = t0;
+    for (const L of levels) { st.push({ t, level: L }); st.push({ t: t + hold, level: 0 }); t += hold + rest; }
+    return { st, end: t };
+  }
+/* end VERBATIM */
+
+export { stepProgram, Piezo, PzGlobal, loadChannel, readRecording, detectEvents, analyzeEvents, sensitivitySummary, medianTaus, fitWholeRecording,
   periodicResponse, alignLoadLog, polarizationFit, cvRateSeries };

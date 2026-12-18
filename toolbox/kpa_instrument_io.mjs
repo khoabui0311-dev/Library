@@ -12,14 +12,15 @@
  *     datasetsOf(table, 'cv'|'gcd', label) -> {datasets, notes, warns} | {error}
  *     writeXlsx([{name, rows}]) -> Promise<Uint8Array>; toCsv({rows}, ','|';') -> string; decodeText(bytes) -> string
  *     namespaces: Mpr (parse, isMpr, modules, COLS, FLAGS), Instr (fromText, fromRows, fromParsed, parse, roleOf, unitFactor, hms, num, sweepRates, kindOf, toSheet, readAs), XLSXIO (read, write, zip, csv), Dunn (parseText, analyzeSheet, ...)
+ *     exportSheets(sheets, {fmt: 'book'|'files'|'csv'|'csvfr', stem}) -> Promise<{name, data: Uint8Array}> (exportXlsx without the download); exportStem({kind, file, example, date})
  *
  * Returns: Instrument tables in SI units (t in s, E in V, I in A). Datasets as the electrochemical-analysis app uses them: mode 'cv' -> d.E potential (V), d.Iraw current in d.unit.label (the file's own unit unless amperes would show small numbers), d.sr scan rate (mV/s); mode 'gcd' -> d.E time (s from the block start), d.Iraw potential (V), d.IarrA measured current (A), d.sdis sign of the discharge current, d.curA discharge current (A). .mpr parse -> {format, header, rows, meta: {technique, start (ms UTC), note}}.
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: .mpr: only checked against synthetic files built to the layout the reader decodes (old module header, records at offset 100); no real EC-Lab .mpr file is in the Library, so test a real file before relying on it, and use the .mpt text export when the layout is not recognised. Text formats checked with synthetic files in each layout, not with files from the instruments. Reading .xlsx needs DOMParser and DecompressionStream (browsers; in Node pass opts.DOMParser); old .xls is refused. Impedance files are refused for CV/GCD (use EIS-01 or MEMBRANE-01). Columns are found by header name: unusual headers fall back to column pairs by position (result.plain).
+ * Limits: .mpr: only checked against synthetic files built to the layout the reader decodes (old module header, records at offset 100); no real EC-Lab .mpr file is in the Library, so test a real file before relying on it, and use the .mpt text export when the layout is not recognised. Text formats checked with synthetic files in each layout, not with files from the instruments. Reading .xlsx needs DOMParser and DecompressionStream (browsers; in Node pass opts.DOMParser); old .xls is refused. Impedance files are refused for CV/GCD (use EIS-01 or MEMBRANE-01). Columns are found by header name: unusual headers fall back to column pairs by position (result.plain). exportSheets writes the sheets it is given: the page's own sheet builders (buildWorkbook: one layout per analysis) are not ported; each tool returns its numbers for the app to lay out.
  *
- * Validation: tests/instrument-io.test.mjs (Node, 57 checks): verbatim Dunn, Instr, Mpr and XLSXIO blocks identical to the extracted modules; synthetic EC-Lab .mpt (roles, mA, measured and header scan rate, two scan rates split), Gamry .DTA (units line, SCANRATE), CH Instruments (V/s), Windows-1252 file with µA and decimal commas, Arbin and Neware rate tests split by discharge current (hh:mm:ss times), impedance refused, column pairs by position, .xls refused; a synthetic .mpr (flags, f8 time, f4 values to single precision, technique from the control sweep or the settings text, start from the log OLE date) read through the instrument table. tests/test_instrument_io_xlsx.py: workbook written by the tool read by openpyxl; openpyxl workbook read by the tool in Chromium (summary sheet skipped, CV found); tool write then tool read in Chromium.
+ * Validation: tests/instrument-io.test.mjs (Node, 57 checks): verbatim Dunn, Instr, Mpr and XLSXIO blocks identical to the extracted modules; synthetic EC-Lab .mpt (roles, mA, measured and header scan rate, two scan rates split), Gamry .DTA (units line, SCANRATE), CH Instruments (V/s), Windows-1252 file with µA and decimal commas, Arbin and Neware rate tests split by discharge current (hh:mm:ss times), impedance refused, column pairs by position, .xls refused; a synthetic .mpr (flags, f8 time, f4 values to single precision, technique from the control sweep or the settings text, start from the log OLE date) read through the instrument table. tests/test_instrument_io_xlsx.py: workbook written by the tool read by openpyxl; openpyxl workbook read by the tool in Chromium (summary sheet skipped, CV found); tool write then tool read in Chromium. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Export: one workbook, one file per sheet zipped, French CSV (semicolon, decimal comma), several CSVs zipped, file stem (unsafe characters, 40 characters, example).
  *
  * Example:
  *     import {readInstrumentFile, writeXlsx, Mpr} from './kpa_instrument_io.mjs';
@@ -37,7 +38,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Instr, Mpr, XLSXIO and Dunn; file-reading UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/data-io/instrument-io.mjs @ git blob 76f56e364b2494d01eb90e0c487b530a25801347
+ *     components/data-io/instrument-io.mjs @ git blob 2f81cac2d3bb1471386e9737948814e4b202f394
  */
 // KPA-INSTRUMENT-IO-01: reading electrochemistry instrument files and writing workbooks - BioLogic EC-Lab binary
 // .mpr, text exports (EC-Lab .mpt, Gamry .DTA, CH Instruments, Arbin, Neware, Autolab NOVA, any labelled table),
@@ -1545,4 +1546,32 @@ async function writeXlsx(sheets) {
 /* CSV text of one sheet {rows}: sep ',' (decimal point) or ';' (decimal comma) */
 const toCsv = (sheet, sep = ',') => XLSXIO.csv(sheet, sep);
 
-export { Dunn, Instr, Mpr, XLSXIO, decodeText, readSheets, tableOf, datasetsOf, readInstrumentFile, writeXlsx, toCsv };
+
+/* Export as the page's "Export" button does (exportXlsx of electrochemical-analysis V3.html, without the download):
+   fmt 'book' one workbook; 'files' one .xlsx per sheet (zipped when more than one); 'csv' (comma, decimal point) or
+   'csvfr' (semicolon, decimal comma), zipped when more than one sheet. Files are named `${stem}_${sheet}`.
+   -> Promise<{name, data: Uint8Array}> */
+async function exportSheets(sheets, { fmt = 'book', stem = 'export' } = {}) {
+  if (!sheets.length) throw new Error('nothing to export');
+  const bytes = async blob => new Uint8Array(await blob.arrayBuffer());
+  if (fmt === 'book') return { name: `${stem}.xlsx`, data: await bytes(XLSXIO.write(sheets)) };
+  if (fmt === 'files') {
+    if (sheets.length === 1) return { name: `${stem}_${sheets[0].name}.xlsx`, data: await bytes(XLSXIO.write(sheets)) };
+    const files = [];
+    for (const sh of sheets) files.push({ name: `${stem}_${sh.name}.xlsx`, data: await bytes(XLSXIO.write([sh])) });
+    return { name: `${stem}.zip`, data: await bytes(XLSXIO.zip(files, 'application/zip')) };
+  }
+  if (fmt !== 'csv' && fmt !== 'csvfr') throw new RangeError("fmt: 'book', 'files', 'csv' or 'csvfr'");
+  const sep = fmt === 'csvfr' ? ';' : ',';
+  const csvs = sheets.map(sh => ({ name: `${stem}_${sh.name}.csv`, data: XLSXIO.csv(sh, sep) }));
+  if (csvs.length === 1) return { name: csvs[0].name, data: new TextEncoder().encode(csvs[0].data) };
+  return { name: `${stem}_csv.zip`, data: await bytes(XLSXIO.zip(csvs, 'application/zip')) };
+}
+/* The page's file stem: `${kind}_${file without extension, unsafe characters as _, 40 characters}_${YYYY-MM-DD}`;
+   kind e.g. 'cv-energy', 'gcd', 'rfb', 'electrocatalysis', 'membrane'; example data give 'example'. */
+function exportStem({ kind = 'cv-energy', file = 'data', example = false, date = new Date() } = {}) {
+  const base = (example ? 'example' : String(file || 'data')).replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_').slice(0, 40);
+  return `${kind}_${base}_${date.toISOString().slice(0, 10)}`;
+}
+
+export { Dunn, Instr, Mpr, XLSXIO, decodeText, readSheets, tableOf, datasetsOf, readInstrumentFile, writeXlsx, toCsv, exportSheets, exportStem };
