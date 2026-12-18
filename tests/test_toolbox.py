@@ -1,6 +1,7 @@
 """Copy-paste toolbox contract: each toolbox/ file is current, self-contained and runs alone."""
 import importlib.util, json, os, shutil, subprocess, sys
 from pathlib import Path
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,6 +113,11 @@ def test_split_modules_keep_existing_api_and_numbers():
     for bad in (([0, 1], [1, 2]), ([1, 1, 1], [1, 2, 3]), ([0, 1, float('nan')], [1, 2, 3]), ([[0, 1, 2]], [[1, 2, 3]])):
         with pytest.raises(ValueError):
             ols.fit_xy(*bad)
+    # review QA-24-03: Booleans, text and complex values are refused, not coerced; NumPy reals are accepted
+    for bad in (([True, False, True, False], [1, 2, 3, 4]), (['0', '1', '2'], [1, 3, 5]), ([0, 1, 2], np.array([1, 3, 5]) + 0j), ([0, 1, 2], np.array([True, False, True]))):
+        with pytest.raises(ValueError):
+            ols.fit_xy(*bad)
+    assert ols.fit_xy(np.arange(3), np.array([1.0, 3.0, 5.0]))['parameters'] == ols.fit_xy([0, 1, 2], [1, 3, 5])['parameters']
 
 
 def test_tools_md_lists_every_tool():

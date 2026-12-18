@@ -11,9 +11,9 @@ Returns: {method, engine, parameters:{slope, intercept, slope_se, intercept_se},
 
 Requires: numpy, scipy  (Python >= 3.11; CI uses 3.13)
 
-Limits: Needs >=3 finite points and >=2 distinct X. SE assumes independent homoscedastic residuals and exact X. No weighting, no units, no method-specific inference (e.g. no Tafel/Randles-Sevcik interpretation). Same numerical path as the workbook run_linear.
+Limits: Needs >=3 finite points and >=2 distinct X. SE assumes independent homoscedastic residuals and exact X. No weighting, no units, no method-specific inference (e.g. no Tafel/Randles-Sevcik interpretation). Same numerical path as the workbook run_linear. fit_xy refuses Booleans, text, complex and non-finite values (no coercion).
 
-Validation: Known-answer tests in tests/test_import_fit.py and tests/test_vendor_tools.py; no independent review.
+Validation: Known-answer tests in tests/test_import_fit.py and tests/test_toolbox.py; no independent review. tests/test_toolbox.py also checks the refused inputs (review QA-24-03).
 
 Example:
     from kpa_ols import fit_xy
@@ -27,7 +27,7 @@ Example:
 License: KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.
 
 Sources:
-    components/workbook/ols.py @ git blob e4ae194f0875234dd999d301c5c9eaadf7623c48
+    components/workbook/ols.py @ git blob 3d792dda4cf366e66aef1f11fa5ca9d4b2685f5e
 """
 from math import isfinite
 
@@ -70,6 +70,22 @@ def _ols(x, y):
     return dict(parameters=params, r_squared=r2, rss=rss, pred=pred, residual=residual, warnings=warnings)
 
 
+def _real_vector(values, name):
+    """Finite real numbers only: Booleans, text and complex values are refused, not coerced (review QA-24-03)."""
+    if isinstance(values, np.ndarray):
+        if values.dtype.kind not in 'iuf':
+            raise ValueError(f'{name}: finite real numbers required (got dtype {values.dtype})')
+        a = values.astype(float)
+    else:
+        vals = list(values)
+        if any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)) for v in vals):
+            raise ValueError(f'{name}: finite real numbers required (no Booleans, text or complex values)')
+        a = np.asarray(vals, dtype=float)
+    if not np.all(np.isfinite(a)):
+        raise ValueError(f'{name}: finite real numbers required (NaN or infinity found)')
+    return a
+
+
 def fit_xy(x, y):
     """Standalone unweighted OLS with intercept on plain 1-D sequences.
 
@@ -77,7 +93,7 @@ def fit_xy(x, y):
     Returns parameters (slope, intercept and their SEs), statistics, fitted and
     residual values, warnings and assumptions. Units are the caller's job.
     """
-    x = np.asarray(x, dtype=float); y = np.asarray(y, dtype=float)
+    x = _real_vector(x, 'x'); y = _real_vector(y, 'y')
     if x.ndim != 1 or y.shape != x.shape:
         raise ValueError('x and y must be 1-D sequences of equal length')
     f = _ols(x, y)

@@ -96,13 +96,60 @@ def order(start, index):
 
 
 def defined(tree):
+    """Every name a module binds at module scope, at any statement depth (if/for/while/try/with/match bodies,
+    for and with targets, except names, walrus), not inside functions, classes or comprehensions. Imports are
+    handled apart (review QA-24-06)."""
     names = set()
-    for n in tree.body:
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            names.add(n.name)
-        elif isinstance(n, (ast.Assign, ast.AnnAssign)):
-            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
-                names.update(x.id for x in ast.walk(t) if isinstance(x, ast.Name))
+
+    def targets(t):
+        names.update(x.id for x in ast.walk(t) if isinstance(x, ast.Name) and isinstance(x.ctx, (ast.Store, ast.Del)))
+
+    def expr(e):
+        for x in ast.walk(e):
+            if isinstance(x, ast.NamedExpr):
+                targets(x.target)
+
+    def stmts(body):
+        for n in body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names.add(n.name)
+                for d in n.decorator_list:
+                    expr(d)
+                continue
+            if isinstance(n, (ast.Import, ast.ImportFrom)):
+                continue
+            if isinstance(n, ast.Assign):
+                for t in n.targets:
+                    targets(t)
+            elif isinstance(n, (ast.AnnAssign, ast.AugAssign)):
+                targets(n.target)
+            elif isinstance(n, (ast.For, ast.AsyncFor)):
+                targets(n.target)
+            elif isinstance(n, (ast.With, ast.AsyncWith)):
+                for it in n.items:
+                    if it.optional_vars is not None:
+                        targets(it.optional_vars)
+            elif isinstance(n, ast.Try) or (hasattr(ast, 'TryStar') and isinstance(n, ast.TryStar)):
+                for h in n.handlers:
+                    if h.name:
+                        names.add(h.name)
+                    stmts(h.body)
+            elif isinstance(n, ast.Match):
+                for c in n.cases:
+                    for x in ast.walk(c.pattern):
+                        for attr in ('name', 'rest'):
+                            v = getattr(x, attr, None)
+                            if isinstance(v, str):
+                                names.add(v)
+                    stmts(c.body)
+            for field in ('test', 'iter', 'value', 'subject'):
+                v = getattr(n, field, None)
+                if isinstance(v, ast.AST):
+                    expr(v)
+            for field in ('body', 'orelse', 'finalbody'):
+                stmts(getattr(n, field, []) or [])
+
+    stmts(tree.body)
     return names - {'__all__'}
 
 
@@ -111,11 +158,14 @@ def bundle(tool, index):
     owners, imports, bodies, sources, third, bound_by, embedded = {}, [], [], [], set(), {}, []
     for name in mods:
         path = index[name]; text = path.read_text(); tree = ast.parse(text); lines = text.splitlines()
-        for sym in defined(tree):
+        # names bound by this module: its own definitions and the aliases of its imports from other Library modules
+        own = defined(tree) | {a.asname for n in tree.body if isinstance(n, ast.ImportFrom) and n.level == 0 and n.module
+                               and n.module.split('.')[0] in index for a in n.names if a.asname and a.asname != a.name}
+        for sym in own:
             if sym in owners:
                 raise SystemExit(f'Name clash {sym!r} in {owners[sym]} and {name}; rename before bundling')
             owners[sym] = name
-        drop, aliases = set(), []
+        drop, repl = set(), {}
         for mname, alias, n in embeds(tree, index):
             drop |= set(range(n.lineno, n.end_lineno + 1))
             for sym in (alias, f'_KPA_SRC_{mname}', '_kpa_embed'):
@@ -138,8 +188,11 @@ def bundle(tool, index):
             if isinstance(n, ast.Expr) and isinstance(getattr(n, 'value', None), ast.Constant) and isinstance(n.value.value, str) and n is tree.body[0]:
                 drop |= span
             elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module.split('.')[0] in index:
+                # the import of another Library module becomes its aliases, at the same place (used at import time)
                 drop |= span
-                aliases += [f'{a.asname} = {a.name}' for a in n.names if a.asname and a.asname != a.name]
+                al = [f'{a.asname} = {a.name}' for a in n.names if a.asname and a.asname != a.name]
+                if al:
+                    repl[n.lineno] = '\n'.join(al)
             elif isinstance(n, (ast.Import, ast.ImportFrom)):
                 drop |= span
                 for a in n.names:
@@ -160,11 +213,11 @@ def bundle(tool, index):
                 for m in ([node.module] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names]):
                     if m and m.split('.')[0] not in sys.stdlib_module_names:
                         third.add(m.split('.')[0] + ' (optional, imported inside a function)')
-        body = '\n'.join(l for i, l in enumerate(lines, 1) if i not in drop).strip('\n')
+        body = '\n'.join(repl.get(i, l) for i, l in enumerate(lines, 1) if i not in drop or i in repl).strip('\n')
         rel = path.relative_to(ROOT).as_posix()
         doc = ast.get_docstring(tree)
         intro = f'# ---- from {rel}' + (''.join(f'\n# {l}' if l else '\n#' for l in doc.splitlines()) if doc else '')
-        bodies.append(intro + '\n\n' + body + ('\n' + '\n'.join(aliases) if aliases else ''))
+        bodies.append(intro + '\n\n' + body)
         sources.append(f'{rel} @ git blob {blob(path.read_bytes())}')
     third = sorted(third, key=lambda s: ('(' in s, s))
     ex = tool['example'].rstrip('\n')

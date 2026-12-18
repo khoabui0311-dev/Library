@@ -13,6 +13,6 @@ Ported from Thuan PHAM, electrochemical-analysis V3: the modules Dunn, Instr, Mp
 `tabOfSheet`, `instrDatasets`, `readFiles`). Used with the author's permission, confirmed to the repository owner; no
 open-source license is asserted.
 
-Tests: `tests/instrument-io.test.mjs` (Node, 57 checks), `tests/test_instrument_io_xlsx.py` (openpyxl and Chromium).
+Tests: `tests/instrument-io.test.mjs` (Node, 110 checks; fix round 1), `tests/test_instrument_io_xlsx.py` (openpyxl and Chromium).
 Limits: every test file is synthetic. The `.mpr` reader is checked only against files built to the layout it decodes;
 check a real EC-Lab file before relying on it. Reading `.xlsx` needs `DOMParser` (browser, or pass `opts.DOMParser`).

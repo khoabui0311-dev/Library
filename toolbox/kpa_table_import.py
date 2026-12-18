@@ -29,12 +29,13 @@ Example:
 License: KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.
 
 Sources:
-    components/electrochemistry/core.py @ git blob 76cef8994ccde2a466790bb08d866843e661e162
+    components/electrochemistry/core.py @ git blob c7e6e1f9aa4039b03f14be57efc513ebdc80735b
     components/workbook/workbook.py @ git blob 91b6e99015ecf8a2af470789b13761ebefb3b7c0
     components/workbook/table_import.py @ git blob d2d7f252cb30a3e2eb418625d9bb266e50497141
 """
 from copy import deepcopy
 from dataclasses import dataclass
+from fractions import Fraction
 from hashlib import sha256
 from io import BytesIO
 from math import isfinite
@@ -86,11 +87,31 @@ def _vec(x,name,*,finite=True):
     return a
 
 def _positive(*v):
-    if any(not math.isfinite(x) or x<=0 for x in v): raise ValidationError('Expected finite positive inputs')
+    try:
+        valid=all(not isinstance(x,(bool,np.bool_)) and math.isfinite(x) and float(x)>0 for x in v)
+    except (TypeError,OverflowError,ValueError):
+        valid=False
+    if not valid: raise ValidationError('Expected finite positive inputs')
+
+def _positive_ratio(numerator,denominator):
+    """Combine mantissas and binary exponents before rounding the final ratio."""
+    mantissa=1.0; exponent=0
+    for factors,sign in ((numerator,1),(denominator,-1)):
+        for factor in factors:
+            m,e=math.frexp(factor)
+            mantissa=mantissa*m if sign==1 else mantissa/m
+            exponent+=sign*e
+            mantissa,shift=math.frexp(mantissa); exponent+=shift
+    try:
+        result=math.ldexp(mantissa,exponent)
+    except OverflowError as exc:
+        raise ValidationError('Conductivity outside floating-point range') from exc
+    if not math.isfinite(result) or result<=0: raise ValidationError('Conductivity outside floating-point range')
+    return result
 
 def _time(t):
     t=_vec(t,'coordinate')
-    if np.any(np.diff(t)<=0): raise ValidationError('Coordinates must be strictly increasing')
+    if np.any(t[1:]<=t[:-1]): raise ValidationError('Coordinates must be strictly increasing')
     return t
 
 @dataclass(frozen=True)
@@ -102,9 +123,40 @@ class Integral:
 def integrate(x,y,*,allow_partial=False):
     x=_time(x); y=_vec(y,'y',finite=False)
     if len(x)!=len(y): raise ValidationError('Length mismatch')
-    dx=np.diff(x); ok=np.isfinite(y[:-1])&np.isfinite(y[1:]); coverage=float(dx[ok].sum()/dx.sum())
+    with np.errstate(over='ignore'):
+        dx=np.diff(x)
+    if not np.isfinite(dx).all(): raise ValidationError('Integration coordinate span outside floating-point range')
+    try:
+        span=math.fsum(dx)
+    except OverflowError as exc:
+        raise ValidationError('Integration coordinate span outside floating-point range') from exc
+    ok=np.isfinite(y[:-1])&np.isfinite(y[1:])
     if not ok.any() or (not ok.all() and not allow_partial): raise ValidationError('Incomplete integration coverage')
-    return Integral(float(np.sum(dx[ok]*(y[:-1][ok]+y[1:][ok])/2)),coverage,int((~ok).sum()))
+    widths=dx[ok]; left=y[:-1][ok]; right=y[1:][ok]
+    coverage=math.fsum(widths)/span
+    if coverage<=0: raise ValidationError('Integration coverage outside floating-point range')
+    # Average first; in the overflow case halve each endpoint before addition.
+    # Rare extreme terms use exact binary-rational arithmetic before rounding.
+    with np.errstate(over='ignore',under='ignore',invalid='ignore'):
+        sums=left+right
+        means=np.where(np.isfinite(sums),sums/2,left/2+right/2)
+        areas=widths*means
+    tiny=np.finfo(float).tiny
+    extreme=(~np.isfinite(areas))|((left!=-right)&((np.abs(means)<tiny)|(np.abs(areas)<tiny)))
+    try:
+        if np.any(extreme):
+            raise OverflowError
+        value=math.fsum(areas)
+    except (OverflowError,ValueError):
+        exact=sum((Fraction(float(w))*(Fraction(float(a))+Fraction(float(b)))/2
+                   for w,a,b in zip(widths,left,right)),Fraction())
+        try:
+            value=float(exact)
+        except OverflowError as exc:
+            raise ValidationError('Integral outside floating-point range') from exc
+        if exact and value==0: raise ValidationError('Integral outside floating-point range')
+    if not math.isfinite(value): raise ValidationError('Integral outside floating-point range')
+    return Integral(value,coverage,int((~ok).sum()))
 
 def integrate_power(time_s,current_A,voltage_V):
     """Signed energy in J; piecewise linear interpolation of I and V.
@@ -116,13 +168,13 @@ def integrate_power(time_s,current_A,voltage_V):
 
 def conductivity(resistance_ohm, *, geometry, thickness_um, area_cm2=None, gap_cm=None, width_cm=None):
     """S/cm; explicit geometry, no assumed electrode area."""
-    _positive(resistance_ohm,thickness_um); thick=thickness_um*1e-4
+    _positive(resistance_ohm,thickness_um)
     if geometry=='through':
         if area_cm2 is None: raise ValidationError('Area required')
-        _positive(area_cm2); return thick/(resistance_ohm*area_cm2)
+        _positive(area_cm2); return _positive_ratio((thickness_um,1e-4),(resistance_ohm,area_cm2))
     if geometry=='in-plane':
         if gap_cm is None or width_cm is None: raise ValidationError('Gap and width required')
-        _positive(gap_cm,width_cm); return gap_cm/(resistance_ohm*width_cm*thick)
+        _positive(gap_cm,width_cm); return _positive_ratio((gap_cm,),(resistance_ohm,width_cm,thickness_um,1e-4))
     raise ValidationError('Unknown geometry')
 
 def propagate_sum(covariance):
@@ -132,7 +184,16 @@ def propagate_sum(covariance):
     if not np.allclose(a,a.T,rtol=1e-10,atol=0): raise ValidationError('Covariance must be symmetric')
     scale=max(float(np.max(np.abs(a))),np.finfo(float).tiny)
     if np.min(np.linalg.eigvalsh(a/scale)) < -1e-10: raise ValidationError('Covariance is not PSD')
-    return math.sqrt(max(float(a.sum()),0))
+    try:
+        return math.sqrt(max(math.fsum(a.flat),0))
+    except OverflowError:
+        # The variance sum can overflow even though its square root is finite.
+        # Exact fallback also preserves cancellation before scaling.
+        total=max(sum((Fraction(float(x)) for x in a.flat),Fraction()),0)
+        try:
+            return math.sqrt(float(total))
+        except OverflowError:
+            return math.sqrt(float(total/(2**1024)))*2**512
 
 def dunn_point(scan_rate_V_s,current_A):
     """OLS in transformed coordinates: I/sqrt(v)=k1 sqrt(v)+k2.
@@ -159,9 +220,26 @@ def arrhenius(temperature_K,conductivity_S_cm):
 
 def rc_impedance(frequency_Hz,rs_ohm,r_ohm,c_F):
     """One analytic topology only: Rs + (R || C), complex Z convention."""
+    if any(isinstance(x,(bool,np.bool_)) for x in np.asarray(frequency_Hz,dtype=object).flat):
+        raise ValidationError('Boolean frequency is not a number')
     f=_vec(frequency_Hz,'frequency');_positive(r_ohm,c_F)
-    if np.any(f<=0) or not math.isfinite(rs_ohm) or rs_ohm<0: raise ValidationError('Invalid frequency or series resistance')
-    return rs_ohm+r_ohm/(1+1j*2*np.pi*f*r_ohm*c_F)
+    try:
+        valid_rs=not isinstance(rs_ohm,(bool,np.bool_)) and math.isfinite(rs_ohm) and rs_ohm>=0
+    except (TypeError,OverflowError,ValueError):
+        valid_rs=False
+    if np.any(f<=0) or not valid_rs: raise ValidationError('Invalid frequency or series resistance')
+    with np.errstate(over='ignore',under='ignore',invalid='ignore',divide='ignore'):
+        omega=2*np.pi*f
+        for factor in (r_ohm,c_F):
+            if np.any(~np.isfinite(omega)) or np.any(omega<np.finfo(float).tiny):
+                raise ValidationError('RC intermediate outside supported floating-point range')
+            omega=omega*factor
+        if np.any(~np.isfinite(omega)) or np.any(omega<np.finfo(float).tiny):
+            raise ValidationError('RC intermediate outside supported floating-point range')
+        result=rs_ohm+r_ohm/(1+1j*omega)
+    if not np.isfinite(result).all() or np.any(result.imag>=0):
+        raise ValidationError('RC impedance outside supported floating-point range')
+    return result
 
 def hydrogen_energy(cell_voltage_V,faradaic_efficiency_fraction):
     _positive(cell_voltage_V,faradaic_efficiency_fraction)

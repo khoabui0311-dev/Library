@@ -37,6 +37,22 @@ def _ols(x, y):
     return dict(parameters=params, r_squared=r2, rss=rss, pred=pred, residual=residual, warnings=warnings)
 
 
+def _real_vector(values, name):
+    """Finite real numbers only: Booleans, text and complex values are refused, not coerced (review QA-24-03)."""
+    if isinstance(values, np.ndarray):
+        if values.dtype.kind not in 'iuf':
+            raise ValueError(f'{name}: finite real numbers required (got dtype {values.dtype})')
+        a = values.astype(float)
+    else:
+        vals = list(values)
+        if any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)) for v in vals):
+            raise ValueError(f'{name}: finite real numbers required (no Booleans, text or complex values)')
+        a = np.asarray(vals, dtype=float)
+    if not np.all(np.isfinite(a)):
+        raise ValueError(f'{name}: finite real numbers required (NaN or infinity found)')
+    return a
+
+
 def fit_xy(x, y):
     """Standalone unweighted OLS with intercept on plain 1-D sequences.
 
@@ -44,7 +60,7 @@ def fit_xy(x, y):
     Returns parameters (slope, intercept and their SEs), statistics, fitted and
     residual values, warnings and assumptions. Units are the caller's job.
     """
-    x = np.asarray(x, dtype=float); y = np.asarray(y, dtype=float)
+    x = _real_vector(x, 'x'); y = _real_vector(y, 'y')
     if x.ndim != 1 or y.shape != x.shape:
         raise ValueError('x and y must be 1-D sequences of equal length')
     f = _ols(x, y)
