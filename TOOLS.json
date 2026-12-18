@@ -97,7 +97,7 @@
     {
       "id": "PUB-FIGURE-01",
       "file": "toolbox/kpa_pub_figure.py",
-      "status": "usable",
+      "status": "experimental",
       "language": "python",
       "need": "Make a Matplotlib figure at an exact physical size in mm (journal column width), with a publication rc style and multi-panel mosaic, and export PNG/TIFF/PDF/SVG at that exact size without tight-bbox cropping.",
       "module": "components/publication/publication.py",
@@ -115,12 +115,13 @@
       "limits": "Layout/export helper only; no data processing. Uses constrained layout and pyplot (call matplotlib.use('Agg') in headless code). Panel IDs must form rectangles. Does not check journal rules: see PUB-PREFLIGHT-01.",
       "validation": "Unit tests in tests/test_publication.py (exact pixel size, mosaic validation); no independent review.",
       "license": "KPA original implementation using the public Matplotlib API; no upstream code copied. No public license asserted yet: for use in the repository owner's own projects.",
-      "example": "import matplotlib; matplotlib.use('Agg')\nfrom kpa_pub_figure import create_mosaic, publication_style, save_exact\nwith publication_style(8):\n    fig, ax = create_mosaic([['a', 'b']], 82.55, 60)\n    for k in ax:\n        ax[k].plot([0, 1, 2], [0, 1, 4], lw=1); ax[k].set_xlabel('E (V)')\n    path = save_exact(fig, 'figure.png', 82.55, 60, dpi=300)\nfrom PIL import Image\nassert Image.open(path).size == (975, 708)\nprint('ok', path)\n"
+      "example": "import matplotlib; matplotlib.use('Agg')\nfrom kpa_pub_figure import create_mosaic, publication_style, save_exact\nwith publication_style(8):\n    fig, ax = create_mosaic([['a', 'b']], 82.55, 60)\n    for k in ax:\n        ax[k].plot([0, 1, 2], [0, 1, 4], lw=1); ax[k].set_xlabel('E (V)')\n    path = save_exact(fig, 'figure.png', 82.55, 60, dpi=300)\nfrom PIL import Image\nassert Image.open(path).size == (975, 708)\nprint('ok', path)\n",
+      "experimental_note": "the component's own records say extracted, not production ready, not independently reviewed. The single file runs alone and its tests pass, but check the output in your app before relying on it. (Owner decision on review #25, QA-25-04.)"
     },
     {
       "id": "PUB-PREFLIGHT-01",
       "file": "toolbox/kpa_journal_preflight.py",
-      "status": "usable",
+      "status": "experimental",
       "language": "python",
       "need": "Check a live Matplotlib figure (and optionally its exported PNG/TIFF) against journal artwork rules: column width, depth with caption, minimum text size and line width, effective DPI and embedded physical size.",
       "module": "components/publication/journal_preflight.py",
@@ -137,12 +138,13 @@
       "limits": "Profiles only for ACS Macromolecules, ACS AMI and ACS Macro Letters (manuscript stage, checked 2026-12-15); other journals return UNKNOWN. Vector output, fonts, clipping and accessibility are not checked (reported as manual_review UNKNOWN).",
       "validation": "Unit tests in tests/test_journal_preflight.py; journal rules transcribed from public author guidelines; no independent review.",
       "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
-      "example": "import matplotlib; matplotlib.use('Agg')\nfrom matplotlib.figure import Figure\nfrom kpa_journal_preflight import preflight\nfig = Figure(figsize=(82.55 / 25.4, 60 / 25.4)); ax = fig.subplots()\nax.plot([0, 1, 2], [0, 1, 4], lw=1); ax.set_xlabel('E (V)', fontsize=7)\nfig.savefig('fig.png', dpi=300)\nchecks = {c['rule']: c['status'] for c in preflight(fig, 'macromolecules', 'single', stage='manuscript', caption_lines=3, raster='fig.png', artwork='color')}\nassert checks['column_width'] == 'PASS' and checks['effective_dpi'] == 'PASS' and checks['manual_review'] == 'UNKNOWN'\nassert preflight(fig, 'unknown-journal', 'single', stage='manuscript')[0]['status'] == 'UNKNOWN'\nprint('ok', checks)\n"
+      "example": "import matplotlib; matplotlib.use('Agg')\nfrom matplotlib.figure import Figure\nfrom kpa_journal_preflight import preflight\nfig = Figure(figsize=(82.55 / 25.4, 60 / 25.4)); ax = fig.subplots()\nax.plot([0, 1, 2], [0, 1, 4], lw=1); ax.set_xlabel('E (V)', fontsize=7)\nfig.savefig('fig.png', dpi=300)\nchecks = {c['rule']: c['status'] for c in preflight(fig, 'macromolecules', 'single', stage='manuscript', caption_lines=3, raster='fig.png', artwork='color')}\nassert checks['column_width'] == 'PASS' and checks['effective_dpi'] == 'PASS' and checks['manual_review'] == 'UNKNOWN'\nassert preflight(fig, 'unknown-journal', 'single', stage='manuscript')[0]['status'] == 'UNKNOWN'\nprint('ok', checks)\n",
+      "experimental_note": "the component's own records say extracted, not production ready, not independently reviewed. The single file runs alone and its tests pass, but check the output in your app before relying on it. (Owner decision on review #25, QA-25-04.)"
     },
     {
       "id": "KPA-OVERLAY-01",
       "file": "toolbox/kpa_overlay_plot.py",
-      "status": "usable",
+      "status": "experimental",
       "language": "python",
       "need": "Quick overlay of several XY curves (e.g. repeated scans) in one Matplotlib figure, exported to PNG/SVG/PDF/TIFF, keeping acquisition order and NaN gaps.",
       "module": "components/plotting/overlay.py",
@@ -157,12 +159,13 @@
       "limits": "Fixed 5 x 3.6 in figure (use PUB-FIGURE-01 for journal sizes). No sorting, normalisation, unit conversion or aggregation; axis labels must carry the caller's units. Infinite values rejected, NaN breaks the line.",
       "validation": "Unit tests in tests/test_overlay.py; no independent review.",
       "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
-      "example": "import matplotlib; matplotlib.use('Agg')\nfrom kpa_overlay_plot import overlay\npath, fig, ax = overlay([{'x': [0, 1, 2], 'y': [0, 1, 4], 'label': 'scan 1'}, {'x': [0, 1, 2], 'y': [0, 2, float('nan')], 'label': 'scan 2'}], xlabel='E (V)', ylabel='I (mA)', output='overlay.svg')\nassert path.exists() and len(ax.get_lines()) == 2 and ax.get_xlabel() == 'E (V)'\nprint('ok', path)\n"
+      "example": "import matplotlib; matplotlib.use('Agg')\nfrom kpa_overlay_plot import overlay\npath, fig, ax = overlay([{'x': [0, 1, 2], 'y': [0, 1, 4], 'label': 'scan 1'}, {'x': [0, 1, 2], 'y': [0, 2, float('nan')], 'label': 'scan 2'}], xlabel='E (V)', ylabel='I (mA)', output='overlay.svg')\nassert path.exists() and len(ax.get_lines()) == 2 and ax.get_xlabel() == 'E (V)'\nprint('ok', path)\n",
+      "experimental_note": "the component's own records say extracted, not production ready, not independently reviewed. The single file runs alone and its tests pass, but check the output in your app before relying on it. (Owner decision on review #25, QA-25-04.)"
     },
     {
       "id": "GI-GEOMETRY-01",
       "file": "toolbox/kpa_plot_geometry.mjs",
-      "status": "usable",
+      "status": "experimental",
       "language": "javascript",
       "need": "Browser/Node coordinate math for interactive plots on a rendered image: pixel <-> data on linear or log axes, CSS -> image pixels, Matplotlib extent -> image box, topmost hit box, drag threshold, legend/text anchor from a dragged box.",
       "module": "components/graph-interaction/geometry.mjs",
@@ -185,12 +188,13 @@
       "license_files": [
         "sources/phong-sciplot/original/sciplot/LICENSE"
       ],
-      "example": "import {imagePointToData, dataToImagePoint, hitTest} from './kpa_plot_geometry.mjs';\nconst box = [100, 50, 500, 350], X = {min: 0, max: 10, scale: 'linear'}, Y = {min: 1, max: 1000, scale: 'log'};\nconst d = imagePointToData({x: 300, y: 200}, box, X, Y);\nif (d.x !== 5 || Math.abs(d.y - Math.sqrt(1000)) > 1e-9 || !d.inside) throw Error('imagePointToData');\nconst p = dataToImagePoint({x: 5, y: 10}, box, X, Y);\nif (p.x !== 300 || Math.abs(p.y - 250) > 1e-9) throw Error('dataToImagePoint');\nconst hit = hitTest({x: 120, y: 60}, [{id: 'axes', box, priority: 0}, {id: 'legend', box: [110, 55, 200, 90], priority: 2}]);\nif (hit.id !== 'legend') throw Error('hitTest');\nconsole.log('ok', d);\n"
+      "example": "import {imagePointToData, dataToImagePoint, hitTest} from './kpa_plot_geometry.mjs';\nconst box = [100, 50, 500, 350], X = {min: 0, max: 10, scale: 'linear'}, Y = {min: 1, max: 1000, scale: 'log'};\nconst d = imagePointToData({x: 300, y: 200}, box, X, Y);\nif (d.x !== 5 || Math.abs(d.y - Math.sqrt(1000)) > 1e-9 || !d.inside) throw Error('imagePointToData');\nconst p = dataToImagePoint({x: 5, y: 10}, box, X, Y);\nif (p.x !== 300 || Math.abs(p.y - 250) > 1e-9) throw Error('dataToImagePoint');\nconst hit = hitTest({x: 120, y: 60}, [{id: 'axes', box, priority: 0}, {id: 'legend', box: [110, 55, 200, 90], priority: 2}]);\nif (hit.id !== 'legend') throw Error('hitTest');\nconsole.log('ok', d);\n",
+      "experimental_note": "the component's own records say extracted, not production ready, not independently reviewed and no browser or renderer tests. The single file runs alone and its tests pass, but check the output in your app before relying on it. (Owner decision on review #25, QA-25-04.)"
     },
     {
       "id": "GI-PICK-01",
       "file": "toolbox/kpa_curve_picking.mjs",
-      "status": "usable",
+      "status": "experimental",
       "language": "javascript",
       "need": "Find the curve point or segment nearest to the mouse in screen pixels (for hover/click picking on an interactive plot), returning the source row identity.",
       "module": "components/graph-interaction/curve-picking.mjs",
@@ -205,7 +209,8 @@
       "license_files": [
         "sources/external/mplcursors/LICENSE.txt"
       ],
-      "example": "import {nearestCurve} from './kpa_curve_picking.mjs';\nconst s = {id: 's1', points: [{x: 0, y: 0, rowId: 'a'}, {x: 10, y: 0, rowId: 'b'}]};\nconst pick = nearestCurve({x: 5, y: 2}, [s]);\nif (pick.kind !== 'segment' || pick.t !== 0.5 || pick.fromRowId !== 'a' || pick.distance !== 2) throw Error('segment pick');\nif (nearestCurve({x: 10, y: 1}, [s], {mode: 'point'}).rowId !== 'b') throw Error('point pick');\nif (nearestCurve({x: 5, y: 8}, [s]) !== null) throw Error('radius');\nconsole.log('ok', pick.seriesId);\n"
+      "example": "import {nearestCurve} from './kpa_curve_picking.mjs';\nconst s = {id: 's1', points: [{x: 0, y: 0, rowId: 'a'}, {x: 10, y: 0, rowId: 'b'}]};\nconst pick = nearestCurve({x: 5, y: 2}, [s]);\nif (pick.kind !== 'segment' || pick.t !== 0.5 || pick.fromRowId !== 'a' || pick.distance !== 2) throw Error('segment pick');\nif (nearestCurve({x: 10, y: 1}, [s], {mode: 'point'}).rowId !== 'b') throw Error('point pick');\nif (nearestCurve({x: 5, y: 8}, [s]) !== null) throw Error('radius');\nconsole.log('ok', pick.seriesId);\n",
+      "experimental_note": "the component's own records say extracted, not production ready, not independently reviewed and no browser or renderer tests. The single file runs alone and its tests pass, but check the output in your app before relying on it. (Owner decision on review #25, QA-25-04.)"
     },
     {
       "id": "ECHEM-BASIC-01",

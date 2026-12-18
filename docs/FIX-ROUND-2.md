@@ -32,7 +32,7 @@ fix round 1. All test data are synthetic.
 | Figure tools (#25) | QA-25-01 `save_exact` keeps every figure | fixed (`close=True` opt-in; test of 50 exports) |
 | | QA-25-02 `overlay` accepts Booleans and text | fixed (refused; None kept as a gap) |
 | | QA-25-03 JS guard sees only `import ` at line start | fixed (`js_imports()` finds static, re-export and dynamic imports; test over the whole source) |
-| | QA-25-04 `usable` label vs canonical records | open (governance: owner) |
+| | QA-25-04 `usable` label vs canonical records | fixed (owner decision: the 5 tools are `experimental`; each copy starts with an `EXPERIMENTAL:` line; TOOLS.md defines the label) |
 | ECHEM-BASIC-01 (#27) | L1 `iRCorrect` with a missing current, L2 `Ru = Infinity` | fixed (NaN at that point; finite Ru required) |
 | | L3 negative C_dl in `ecsa` | fixed (refused) |
 | | L4 negative reaction current at η | fixed (warning) |
@@ -70,7 +70,7 @@ mutants and two more were applied one by one: `tests/echem-ui.test.mjs` fails on
 
 ## What was not done
 
-- QA-25-04 (labels) and QA-24-05 (CI files of #20, merge order) are owner decisions.
+- QA-24-05 (references to the CI files of #20): owner decision, merge #20 first; nothing changed here.
 - No real instrument recordings were available: the fixes are checked against synthetic data, the modules' own
   generators and, where the reviews gave them, independent oracles (exact rational OLS, the reviewer's fixtures).
 - Upstream defects (Thuan PHAM's and Lê Hoài Phong's sources) are fixed here only; reporting them to the authors goes

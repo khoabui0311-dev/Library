@@ -6,7 +6,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = json.loads((ROOT/'TOOLS.json').read_text())['tools']
-USABLE = [t for t in TOOLS if t['status'] == 'usable']
 CLEAN = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
 CLEAN['PYTHONDONTWRITEBYTECODE'] = '1'
 LIBRARY_MODULES = {p.stem for top in ('components', 'examples') for p in (ROOT/top).rglob('*.py')}
@@ -38,7 +37,16 @@ def test_toolbox_files_are_up_to_date():
 HEAVY = {'matplotlib': 'matplotlib', 'openpyxl': 'openpyxl', 'scipy': 'scipy', 'PIL': 'pillow', 'numpy': 'numpy'}
 
 
-@pytest.mark.parametrize('tool', USABLE, ids=[t['id'] for t in USABLE])
+def test_experimental_tools_carry_the_warning():
+    """QA-25-04: an experimental tool says so at the top of its copy; a usable one does not."""
+    exp = [t for t in TOOLS if t['status'] == 'experimental']
+    assert {t['id'] for t in exp} >= {'PUB-FIGURE-01', 'PUB-PREFLIGHT-01', 'KPA-OVERLAY-01', 'GI-GEOMETRY-01', 'GI-PICK-01'}
+    for t in TOOLS:
+        head = (ROOT/t['file']).read_text(encoding='utf-8')[:3000]
+        assert ('EXPERIMENTAL:' in head) == (t['status'] == 'experimental'), t['id']
+
+
+@pytest.mark.parametrize('tool', TOOLS, ids=[t['id'] for t in TOOLS])
 def test_single_file_runs_alone(tmp_path, tool):
     shutil.copy(ROOT/tool['file'], tmp_path)
     assert [p.name for p in tmp_path.iterdir()] == [Path(tool['file']).name]
