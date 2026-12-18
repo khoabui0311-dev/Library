@@ -180,6 +180,43 @@ function rqq({ Rs, Rb, Qb, nb, Qdl, ndl, L = 0, f1 = 1e6 }) {
 }
 // the recorded patches (checked last, so that a run with one patch removed reaches the checks above first)
 {
-  same(patchIds(read('components/electrochemistry/membrane.mjs')), ['MB-M2', 'MB-H4', 'MB-M2b', 'MB-H1', 'MB-H1b', 'MB-M1', 'MB-H1c', 'MB-H1d', 'MB-M1b', 'MB-H2', 'MB-H2b', 'MB-M1c', 'MB-M1d'], 'patch list');
+  same(patchIds(read('components/electrochemistry/membrane.mjs')), ['MB-M2', 'MB-H4', 'MB-M2b', 'MB-H1', 'MB-H1b', 'MB-M1', 'MB-H1c', 'MB-H1d', 'MB-M1b', 'MB-H2', 'MB-H2b', 'MB-H1e', 'MB-M1c', 'MB-M1d'], 'patch list');
+}
+{
+  // fix round 3: the #43 review (Codex) counterexamples
+  // finding 5: SI prefixes keep their case; unknown scales are refused
+  const R1 = h => M.Memb.fromTable([h], [[3]]), F1 = u => M.Memb.fromTable([`Frequency (${u})`, 'Re(Z) (Ω)', 'Im(Z) (Ω)'], [[3, 2, 3], [2, 2, 2], [1, 2, 1]]);
+  rel(R1('Conductivity (MS/m)').points[0].sig, 3e4, 1e-12, '#43-5 MS/m is mega'); rel(R1('Conductivity (nS/m)').points[0].sig, 3e-11, 1e-12, '#43-5 nS/m');
+  rel(R1('Resistance (nΩ)').points[0].R, 3e-9, 1e-12, '#43-5 nΩ'); rel(R1('Resistance (μΩ)').points[0].R, 3e-6, 1e-12, '#43-5 μΩ');
+  same(F1('GHz').spectra[0].f, [3e9, 2e9, 1e9], '#43-5 GHz');
+  for (const h of ['Resistance (gΩ)', 'Conductivity (xS/cm)']) ok(/unit prefix not recognised/.test(R1(h).error), `#43-5 refused: ${h}`);
+  ok(/unit prefix not recognised/.test(F1('xHz').error), '#43-5 refused: xHz');
+  // finding 4: zero-based draw 1959 of the review sweep, apex ≈ 10.67 MHz: the high-frequency R + CPE fit gave 23.70 Ω
+  // unflagged instead of Rs + Rb = 25.4356 Ω
+  const spec = ([rs, r, q, n, h, m]) => {
+    const f = [], x = [], y = [];
+    for (let i = 0; i <= 60; i++) {
+      const hz = 10 ** (6 - i / 10), w = 2 * Math.PI * hz, a = 1 / r + q * w ** n * Math.cos(n * Math.PI / 2), b = q * w ** n * Math.sin(n * Math.PI / 2), D = a * a + b * b;
+      f.push(hz); x.push(rs + a / D + Math.cos(m * Math.PI / 2) / h / w ** m); y.push(b / D + Math.sin(m * Math.PI / 2) / h / w ** m);
+    }
+    return { f, x, y };
+  };
+  const p = [0.6967075373977423, 24.738886780754186, 3.0427045704862835e-9, 0.9101633958867751, 3.966706079245556e-7, 0.7889256370719522];
+  const r = M.membraneResistance(spec(p));
+  ok(r.flagged && r.used === 'spike' && r.rejected && r.rejected.used === 'fit' && /R \+ CPE fit/.test(r.warning), '#43-4 R + CPE fallback cross-checked and flagged');
+  rel(r.R, p[0] + p[1], 0.002, '#43-4 low-frequency line used');
+  // the review sweep (LCG seed 43), 2000 draws: no unflagged error above 5 %
+  let seed = 43, bad = 0;
+  const rnd = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296, U = (a, b) => a + (b - a) * rnd(), L = (a, b) => a * Math.pow(b / a, rnd());
+  for (let j = 0; j < 2000; j++) {
+    const q = [U(0.5, 5.5), L(10, 3000), L(1e-10, 1e-8), U(0.8, 0.95), L(3e-7, 1e-5), U(0.75, 0.95)], z = M.membraneResistance(spec(q));
+    if (!z.flagged && !(Math.abs(z.R / (q[0] + q[1]) - 1) <= 0.05)) bad++;
+  }
+  ok(bad === 0, `#43-4 sweep of 2000 spectra: ${bad} unflagged errors above 5 %`);
+  // finding 8: frequencies must be finite numbers
+  for (const f of [[Infinity, 200, 100], ['300', 200, 100]]) {
+    const z = M.membraneResistance({ f, x: [20, 40, 60], y: [10, 20, 10] }, { method: 'min' });
+    ok(z.flagged && /not finite/.test(z.error), `#43-8 frequency ${f[0]} refused`);
+  }
 }
 console.log(`ok membrane: ${count} checks`);

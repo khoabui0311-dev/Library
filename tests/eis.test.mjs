@@ -139,7 +139,7 @@ const between = (a, b) => tool.slice(tool.indexOf('\n', tool.indexOf(a)) + 1, to
   ok(/unknown element X9/.test(T.fitEIS(s61, 'R1-p(R2,C1)', { use: ['X9'] }).error), 'use: unknown name -> error');
   // M2: every parameter fixed: evaluated, no TypeError
   const af = T.fitEIS(s61, 'R1-p(R2,C1)', { fixed: { R1: 5, R2: 100, C1: 1e-4 } });
-  ok(af.R === 105 && af.Rse === 0 && af.chi < 1e-12 && af.free.length === 0, 'all fixed');
+  ok(af.R === 105 && af.Rse === null && /not estimated/.test(af.RseFrom) && af.chi < 1e-12 && af.free.length === 0, 'all fixed');
   // M3: a malformed spectrum object, frequencies ≤ 0 in model()
   ok(/same length/.test(T.fitEIS({ f: [100, 10, 1, 0.1, 0.01, 0.001], x: [10, 20, 30, 40, 50, 60], y: [-1, -2, -3] }, 'R1').error), 'length mismatch -> error');
   ok(/not finite/.test(T.fitEIS({ f: [100, -10, 1, 0.1], x: [1, 2, 3, 4], y: [1, 2, 3, 4] }, 'R1').error), 'f ≤ 0 -> error');
@@ -151,5 +151,24 @@ const between = (a, b) => tool.slice(tool.indexOf('\n', tool.indexOf(a)) + 1, to
   ok(/circuit "R1-Cdl"/.test(T.fitEIS(s61, 'R1-Cdl').error), 'bad circuit -> error');
   // L2: numeric text accepted, dropped rows listed
   same(T.spectrum([100, 10, 1, -1, 0.1], ['5', 2, null, 4, 5], [1, 1, 1, 1, 1]), { f: [100, 10, 0.1], x: [5, 2, 5], y: [-1, -1, -1], kept: [0, 1, 4], dropped: [2, 3] }, 'spectrum rows kept and dropped');
+}
+{
+  // fix round 3, #43 finding 3 (Codex): R1-R2 on noisy pure-resistance data; only the sum is determined. Oracle: with
+  // w = 1/x², R = Σ(wx)/Σw and SE = √(Σw(x−R)² / ((2n−1)Σw)); the source covariance gave 0 or 10.0 for some n
+  const sumA = a => a.reduce((x, y) => x + y, 0);
+  let zero = 0, off = 0, unflagged = 0;
+  for (let n = 5; n <= 80; n++) {
+    const s = { f: Array.from({ length: n }, (_, i) => n - i), x: Array.from({ length: n }, (_, i) => 50 + Math.sin(i)), y: Array(n).fill(0) };
+    const w = s.x.map(v => 1 / v ** 2), R = sumA(s.x.map((v, i) => v * w[i])) / sumA(w), se = Math.sqrt(sumA(s.x.map((v, i) => w[i] * (v - R) ** 2)) / ((2 * n - 1) * sumA(w)));
+    const a = T.fitEIS(s, 'R1-R2'), b = T.fitEIS(s, 'R1-R2', { use: ['R1'] });
+    if (a.Rse === 0) zero++;
+    if (!(Math.abs(a.R / R - 1) < 1e-8 && Math.abs(a.Rse / se - 1) < 1e-6)) off++;
+    if (!(b.flagged && Number.isNaN(b.Rse))) unflagged++;
+    if (n === 7) { rel(a.Rse, 0.18506085, 1e-6, '#43-3 n = 7 sum SE'); ok(a.RseFrom === 'rank-aware covariance' && !a.flagged, '#43-3 n = 7 rank-aware, not flagged'); }
+    if (n === 6) rel(a.Rse, 0.214961, 1e-5, '#43-3 n = 6 sum SE (source covariance gave 10.0031)');
+  }
+  ok(zero === 0 && off === 0 && unflagged === 0, `#43-3 n = 5…80: zero SE ${zero}, off the oracle ${off}, R1 alone unflagged ${unflagged}`);
+  // #43 finding 8: a fixed model needs data; its Rse is not an estimate
+  ok(/no data points/.test(T.fitEIS({ f: [], x: [], y: [] }, 'R1', { fixed: { R1: 3 } }).error), '#43-8 fixed model on no data refused');
 }
 console.log(`ok eis: ${count} checks`);

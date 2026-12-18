@@ -687,8 +687,10 @@ function rankAwareRse(s, tree, prm, P, freeKeys, rkKeys) {
      largest), and the best fit is kept; if it still fails, converged is false and flagged is true;
    - when the source covariance leaves a chosen resistance without an error (parameters the data do not determine
      one by one, e.g. R1-R2 in series), Rse comes from a rank-aware covariance: finite when the sum is determined,
-     NaN (flagged) otherwise. It is never reported as 0;
-   - with every parameter fixed, the model is evaluated: P = fixed, se = {}, Rse = 0, chi of the data. */
+     NaN (flagged) otherwise. The rank is checked on every fit (fix round 3): a finite source error is replaced when
+     the Jacobian is rank-deficient. An estimated Rse is never reported as 0;
+   - with every parameter fixed, the model is evaluated on at least one point: P = fixed, se = {}, Rse = null
+     (RseFrom says it was not estimated), chi of the data. */
 function fitEIS(s, circ, opt = {}) {
   let c;
   if (typeof circ === 'string') { const r = parseCircuit(circ); if (r.error) return { error: `circuit "${circ}": ${r.error}` }; c = { tree: r.tree, text: circuitText(r.tree) }; }
@@ -720,9 +722,11 @@ function fitEIS(s, circ, opt = {}) {
   const useSet = new Set(useIds || prm.filter(p => p.el === 'R').map(p => p.u));
   const rkKeys = prm.filter(p => useSet.has(p.u) && (p.el === 'R' || ((p.el === 'Wo' || p.el === 'Ws') && p.j === 0))).map(p => p.key);
   if (!freeKeys.length) {
+    // fix round 3 (#43 finding 8): an evaluation needs data; its Rse is not an estimate (null, not 0)
+    if (!so.x.length) return { error: 'no data points: the fixed model cannot be evaluated' };
     const P = { ...fixed }, mod = so.x.map((x, i) => Math.hypot(x, so.y[i]) || 1), r = [];
     so.f.forEach((f, i) => { const z = zCircuit(c.tree, P, f, prm); r.push((z[0] - so.x[i]) / mod[i], (-z[1] - so.y[i]) / mod[i]); });
-    return { R: sum(rkKeys.map(k => P[k])), Rse: 0, P, se: {}, chi: Math.sqrt(sum(r.map(v => v * v)) / r.length), prm, rk: rkKeys, free: [], q: P,
+    return { R: sum(rkKeys.map(k => P[k])), Rse: null, RseFrom: 'not estimated: every parameter fixed', P, se: {}, chi: Math.sqrt(sum(r.map(v => v * v)) / r.length), prm, rk: rkKeys, free: [], q: P,
       circuit: c.text, tree: c.tree, roles, converged: true, flagged: false, warnings: ['every parameter fixed: the model is evaluated, not fitted'], noise: floor, restarts: 0 };
   }
   const limit = 3 * Math.max(fin(floor) ? floor : 0, 0.002);
@@ -754,10 +758,16 @@ function fitEIS(s, circ, opt = {}) {
   const undetermined = F.free.filter(k => !fin(F.se[k]));
   if (undetermined.length) warnings.push(`not determined by the data one by one: ${undetermined.join(', ')}`);
   let Rse = F.Rse, RseFrom = 'covariance';
-  if (rkKeys.some(k => F.free.includes(k) && !fin(F.se[k]))) {
+  // fix round 3 (#43 finding 3): the rank of the Jacobian is checked on every fit, not only when the source left a
+  // standard error empty: a near-singular covariance can give finite (even zero) diagonal entries for parameters the
+  // data determine only as a sum (R1-R2 in series with noisy data)
+  if (rkKeys.some(k => F.free.includes(k))) {
     const ra = rankAwareRse(s, c.tree, prm, F.P, F.free, rkKeys);
-    Rse = ra.Rse; RseFrom = 'rank-aware covariance';
-    if (!ra.estimable) warnings.push('the chosen resistance sum is not determined by the data: Rse unavailable');
+    if (ra.rank < F.free.length || !ra.estimable || !fin(Rse) || !(Rse > 0)) {
+      Rse = ra.Rse; RseFrom = 'rank-aware covariance';
+      if (ra.rank < F.free.length && !undetermined.length) warnings.push(`the data determine ${ra.rank} of the ${F.free.length} free parameters (rank-deficient Jacobian)`);
+      if (!ra.estimable) warnings.push('the chosen resistance sum is not determined by the data: Rse unavailable');
+    }
   }
   const converged = !pr.length;
   return { ...F, Rse, RseFrom, circuit: c.text, tree: c.tree, roles, converged, flagged: !converged || !fin(Rse), warnings, noise: floor, restarts };
