@@ -6,16 +6,16 @@
  * Do not edit the copy; fix the component in the Library and copy the regenerated file again.
  *
  * Exports:
- *     readRecording(header, rows, {units, dt, sign}) -> {t (s), V (V), M, mRole, sig, names, dt} | {error}
+ *     readRecording(header, rows, {units, dt, sign, order: 'sort'}) -> {t (s), V (V), M, mRole, sig, names, dt, warnings, order?} | {error, resets?, repeats?, column?, unit?}
  *     loadChannel(M, role 'P'|'F'|'S'|'D'|'A', {Aload (cm2), L (mm), cal (N/V)}) -> {X, xk, xu, note}
- *     detectEvents(t, V, X | null, {from: 'load'|'volt'|'manual', thrL=5, thrV=3 (% of span), win=2 (s), first=1, manual, dx}) -> {list: [{ts, R, D, type, dX, include}], mode}
+ *     detectEvents(t, V, X | null, {from: 'load'|'volt'|'manual', thrL=5, thrV=3 (% of span), win=2 (s), first=1, manual, dx}) -> {list: [{ts, R, D, type, dX, include}], mode, warnings}
  *     analyzeEvents(t, V, events, {base='super', pre=10, drift='auto', model='auto'|'step'|'relax'|'rd'|'rdp', weight='log', maxWin, delay, sig}) -> [{n, ev, o: {r, sh, F} | null}]
  *     sensitivitySummary(rows, {peak: 'data'|'fit'}) -> {all, press, release, pulse, n}; medianTaus(rows) -> {taur, taud, tau, a, ...}
  *     fitWholeRecording(t, V, X, events, {model='auto', amp='one'|'each', drift=1}) -> PzGlobal.fitRecording result
- *     periodicResponse(t, V, X, {skip=1, f}) -> {f, S, phase, V1, M1, thdV, tauLag, ...}; Piezo.fitBandpass([{f, S, phase}]) -> {a, taur, taud}
- *     alignLoadLog(tv, V, tm, M, {thrL, win, base, iter=2}) -> {shift (s), corr, n, delays}
- *     polarizationFit(U (V), I (A), {cfg='sym'|'three', Ae, n, T_C, R, lim, couple, alpha}) -> {j0, alpha, R, il, ba, bc, r2, ...}
- *     cvRateSeries([{v (mV/s), E, I (A)}], {n, A, c_mM, T_C, Ru, cfg, alpha}) -> {Drs, k0, k0how, alpha, pts, ...}
+ *     periodicResponse(t, V, X, {skip=1, f, minSnr=5}) -> {f, S, phase, V1, M1, seM1, snrM, thdV, tauLag, status: 'ok', ...} | {error, status: 'undefined', f, M1, seM1, V1}; Piezo.fitBandpass([{f, S, phase}]) -> {a, taur, taud}
+ *     alignLoadLog(tv, V, tm, M, {thrL, win, base, iter=2, minCorr=0.5}) -> {shift (s), corr, n, events, delays, status: 'events'|'correlation'} | {error, status: 'undetermined', shift: NaN}
+ *     polarizationFit(U (V), I (A), {cfg='sym'|'three', Ae, n, T_C, R, lim, couple, alpha}) -> {j0, alpha, R, il, ba, bc, r2, se | null, n, nIn, status: 'ok'|'j0-lower-bound', j0Fit?, j0Lower?, Rfit?, dChi2Inf, etaMax, warnings, notes, ...}
+ *     cvRateSeries([{v (mV/s), E, I (A)}], {n, A, c_mM, T_C, Ru, cfg, alpha}) -> {Drs, k0, k0how, alpha, pts (per rate: dEp, X, regime, k0, eq, K), peaks (raw), warnings, notes, ipRuMax?, ...}
  *     Piezo namespace (synth, stepLoad, simCV, cellI, fft, mainFreq, lockin, hRD, eisTimes, interfaceOf, ionPair, ...); PzGlobal (filt, fitRecording, stepPeak, nelder)
  *     stepProgram(levels, hold, rest, t0) -> {st: [{t, level}], end} (the examples' load steps, for Piezo.stepLoad)
  *
@@ -23,7 +23,7 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Linear response assumed (superposition of event responses). An unticked event ends the windows but its response is not removed from the next one. Events from the voltage need the load change typed (dx). The transient and band-pass checks use the module's own generator, so they confirm self-consistency, not the physics; not compared with recordings from a real piezoionic test. Kinetics: polarisation and CV checked against the module's Butler-Volmer and digital-CV simulators only. Interface and transport classification (interfaceOf, ionPair) are exported but not wrapped or tested here.
+ * Limits: Linear response assumed (superposition of event responses). An unticked event ends the windows but its response is not removed from the next one. Events from the voltage need the load change typed (dx). The transient and band-pass checks use the module's own generator, so they confirm self-consistency, not the physics; not compared with recordings from a real piezoionic test. Kinetics: polarisation and CV checked against the module's Butler-Volmer and digital-CV simulators only. Interface and transport classification (interfaceOf, ionPair) are exported but not wrapped or tested here. Review #33 (fix round 2), all in the wrapper, the VERBATIM blocks unchanged: readRecording refuses a written unit it does not support (the Piezo block read mPa as MPa and kept µs and µε as s and a fraction) and names a load or voltage column left out for its unit; a time that goes back or repeats is refused with the rows (order: 'sort' keeps the block's sorting and returns the row map); periodicResponse gives no S or phase unless the load harmonic is at least minSnr standard errors and 4 samples per cycle; alignLoadLog returns status 'undetermined' and shift NaN when no onset matches and corr < minCorr. Event timing (PZ-M2, documented, not fixed): an abrupt step is placed to about one sample, so a rise time shorter than about 20 samples reads high (tau_r +7 % at tau_r = 10 samples on ideal steps); detectEvents warns when a load change takes 3 samples or less; type the event times or sample faster. polarizationFit: j0 is NaN with a lower bound when the fit cannot tell it from an infinitely fast interface (ohmic drop dominant), alpha at a bound or in the linear regime is flagged and its SE dropped, missing SEs are se: null, and the thinning to every floor(N/250)-th point is reported (250 to 499 points are kept). cvRateSeries: Ru corrects the peak potentials only (flag 'ru-currents' above 0.1 RT/nF; D about -9 % and k0 -13 % at 1.15 RT/F against an independent oracle); k0 from Klingler-Kochi (alpha not 0.5) reads 8 to 11 % high (flag 'kk-bias').
  *
  * Validation: tests/piezo.test.mjs (Node, 101 checks): verbatim Piezo and PzGlobal blocks identical to the extracted modules; load conversions (N to kPa, um to %, analog calibration); headers and mV in a labelled table; four events with start, ramp and load change; rise-decay chosen by AICc with tau_r, tau_d within 1 % and amplitude within 0.5 %; sensitivity equal to the peak of the ramp response; voltage-only and manual events; whole-recording fit (also with the load written negative); lock-in |H| within 0.5 % and phase within 0.05 deg of the analytic band-pass at five frequencies, band-pass fit recovering tau_r, tau_d, a; a load log 5 s off realigned within 0.01 s; Butler-Volmer j0, alpha, R, limiting current to 0.1 %; D within 2 % and k0 within 5 % from simulated CVs at four scan rates. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. stepProgram: step times and levels.
  *
@@ -45,7 +45,7 @@
  * License: Ported from Thuan PHAM, piezoionic-analysis-simulation V3 (modules Piezo and PzGlobal; analysis UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/piezo.mjs @ git blob f06cf8df2d95bcdd507d3fbcc589d2d726fd3b39
+ *     components/electrochemistry/piezo.mjs @ git blob e0c3f846161675b08f37488c3529ea1577cc9ae3
  */
 // KPA-PIEZO-01: piezoionic (mechano-electrical) recordings - voltage transients under step, pulse or periodic loading.
 // Load channel to stress/strain, loading events from the load or from the voltage, baseline with superposition of the
@@ -1680,21 +1680,84 @@ function loadChannel(M, role, { Aload = null, L = null, cal = null } = {}) {
   throw new Error(`unknown load role ${role}: use P, F, S, D or A`);
 }
 
+/* the units the wrapper accepts, to s, V, kPa, N, µm and % (the working units of the Piezo block). Case matters where a
+   prefix does (mPa is not MPa, mN is not MN); a unit not listed is refused rather than read as the working unit (review #33
+   PZ-H2: the Piezo block reads "mPa" as MPa and keeps "µs" and "µε" in s and as a fraction). */
+const UNIT_STRICT = {
+  t: [[/^(s|sec|secs|second|seconds)$/i, 1], [/^(ms|msec)$/, 1e-3], [/^(µs|μs|us)$/, 1e-6], [/^ns$/, 1e-9], [/^(min|mins|minute|minutes)$/i, 60], [/^(h|hr|hrs|hour|hours)$/i, 3600]],
+  V: [[/^(µ|μ|u)[vV]$/, 1e-6], [/^m[vV]$/, 1e-3], [/^[kK][vV]$/, 1e3], [/^[vV](\s*vs\.?.*)?$/, 1], [/^volts?$/i, 1]],
+  P: [[/^[pP][aA]$/, 1e-3], [/^[kK][pP][aA]$/, 1], [/^M[pP][aA]$/, 1e3], [/^m[pP][aA]$/, 1e-6], [/^[gG][pP][aA]$/, 1e6], [/^bar$/i, 100], [/^mbar$/, 0.1],
+      [/^psi$/i, 6.894757], [/^atm$/i, 101.325], [/^[nN]\s*\/\s*mm(2|²|\^2)$/, 1e3], [/^[nN]\s*\/\s*m(2|²|\^2)$/, 1e-3], [/^kgf\s*\/\s*cm(2|²|\^2)$/i, 98.0665],
+      [/^(torr|mmhg|mmHg)$/i, 0.1333224]],
+  F: [[/^[nN]$/, 1], [/^mN$/, 1e-3], [/^[kK][nN]$/, 1e3], [/^MN$/, 1e6], [/^c[nN]$/, 1e-2], [/^(gf|g)$/i, 9.80665e-3], [/^(kgf|kg)$/i, 9.80665], [/^(lbf|lb|lbs)$/i, 4.448222]],
+  D: [[/^m$/, 1e6], [/^mm$/, 1e3], [/^(µ|μ|u)m$/, 1], [/^nm$/, 1e-3], [/^cm$/, 1e4], [/^(in|inch)$/i, 25400]],
+  S: [[/^%$/, 1], [/^(mm\/mm|m\/m|-|1)$/i, 100], [/^(µε|με|ue|µstrain|microstrain)$/i, 1e-4], [/^(mε|mstrain|millistrain)$/i, 0.1]],
+};
+UNIT_STRICT.sV = UNIT_STRICT.V;
+const strictFactor = (role, u) => { for (const [re, f] of UNIT_STRICT[role] || []) if (re.test(u)) return f; return null; };
+
 /* a recording from a labelled table: time, the best voltage, load and voltage-uncertainty columns (readTable, defaults)
-   -> {t, V, M, mRole, sig, cols, names, dt, how, abs} (M null without a load column) */
+   -> {t, V, M, mRole, sig, cols, names, dt, how, abs, warnings} (M null without a load column) | {error}.
+   A written unit that is not supported is refused ({error, column, unit}). The time must increase from row to row: a time
+   that goes back (a reset of the clock, a second acquisition block) or repeats is refused with the rows where it happens
+   ({error, resets, repeats}), so separate blocks are never interleaved (review #33 PZ-H3). order: 'sort' sorts by time
+   instead, as the Piezo block does, and returns the row of every sample (order) with a warning. */
 function readRecording(header, rows, opt = {}) {
   const T = Piezo.readTable(header, rows, opt), d = Piezo.defaults(T.cols);
   if (d.v < 0) return { error: 'no voltage column was found', cols: T.cols };
-  const cv = T.cols[d.v], cm = d.m >= 0 ? T.cols[d.m] : null, cs = d.s >= 0 ? T.cols[d.s] : null;
+  const warnings = [];
+  // the time order of the rows, by the same parsing: the row number read as one more column
+  const probe = Piezo.readTable([...header, '__row__ (V)'], rows.map((r, k) => [...Array.from({ length: header.length }, (_, j) => r[j]), k]), opt);
+  const pc = probe.cols.find(c => c.name === '__row__ (V)');
+  const order = pc ? Array.from(pc.data) : [];
+  if (pc && opt.order !== 'sort') {
+    const raw = order.map((r, k) => [r, probe.t[k]]).sort((a, b) => a[0] - b[0]);
+    const resets = [], repeats = [];
+    for (let k = 1; k < raw.length; k++) { if (raw[k][1] < raw[k - 1][1]) resets.push(raw[k][0]); else if (raw[k][1] === raw[k - 1][1]) repeats.push(raw[k][0]); }
+    if (resets.length || repeats.length)
+      return { error: `the time ${resets.length ? 'goes back' : 'repeats'} at row ${(resets.length ? resets : repeats)[0]} (rows counted from 0 below the header): `
+        + 'split the acquisition blocks, or pass {order: \'sort\'} to sort by time', resets, repeats, cols: T.cols };
+  }
+  if (opt.order === 'sort' && order.some((r, k) => k && r < order[k - 1])) warnings.push('rows sorted by time: order gives the row of every sample');
+  // units: refuse one that is not supported, correct the factor where the Piezo block reads the prefix wrong
+  const units = opt.units || [];
+  const ti = T.timeCol ? header.findIndex(h => String(h || '').trim() === T.timeCol) : -1;
+  const tr = ti >= 0 ? Piezo.colRole(header[ti], units[ti]) : null;
+  let tScale = 1;
+  if (tr && tr.role === 't' && tr.unit) {
+    const g = strictFactor('t', tr.unit);
+    if (g === null) return { error: `the time unit "${tr.unit}" of ${T.timeCol} is not supported`, column: T.timeCol, unit: tr.unit, cols: T.cols };
+    tScale = g / tr.f;
+  }
+  const scaled = c => {
+    if (!c || !c.unit) return c ? { c, k: 1 } : { c: null, k: 1 };
+    const role = c.role === 'A' ? (strictFactor('V', c.unit) !== null ? 'V' : null) : c.role;
+    if (!role) return { c, k: 1 };
+    const g = strictFactor(role, c.unit);
+    if (g === null) return { err: `the unit "${c.unit}" of ${c.name} is not supported`, c };
+    return { c, k: c.f ? g / c.f : 1 };
+  };
+  const cv = scaled(T.cols[d.v]), cm = scaled(d.m >= 0 ? T.cols[d.m] : null), cs = scaled(d.s >= 0 ? T.cols[d.s] : null);
+  for (const x of [cv, cm, cs]) if (x.err) return { error: x.err, column: x.c.name, unit: x.c.unit, cols: T.cols };
+  // a load or voltage column left out because its unit is not recognised is named, not dropped silently
+  header.forEach((h, i) => {
+    const u = Piezo.unitOf(h) || String(units[i] || '').trim();
+    if (u && !Piezo.colRole(h, units[i]) && /(stress|pressure|force|load|strain|displacement|extension|voltage|potential)/.test(Piezo.baseOf(h)))
+      warnings.push(`column ${String(h).trim()} left out: its unit "${u}" is not recognised`);
+  });
   const sign = opt.sign || 1;
-  return { t: T.t, V: Float64Array.from(cv.data, v => v * sign), M: cm ? cm.data : null, mRole: cm ? cm.role : null, sig: cs ? cs.data : null,
-    cols: T.cols, names: { V: cv.name, M: cm ? cm.name : null, sig: cs ? cs.name : null }, dt: Piezo.dtOf(T.t), how: T.how, abs: T.abs };
+  const t = tScale === 1 ? T.t : Float64Array.from(T.t, v => v * tScale);
+  const out = { t, V: Float64Array.from(cv.c.data, v => v * sign * cv.k), M: cm.c ? (cm.k === 1 ? cm.c.data : Float64Array.from(cm.c.data, v => v * cm.k)) : null,
+    mRole: cm.c ? cm.c.role : null, sig: cs.c ? (cs.k === 1 ? cs.c.data : Float64Array.from(cs.c.data, v => v * cs.k)) : null,
+    cols: T.cols, names: { V: cv.c.name, M: cm.c ? cm.c.name : null, sig: cs.c ? cs.c.name : null }, dt: Piezo.dtOf(t), how: T.how, abs: T.abs, warnings };
+  if (opt.order === 'sort') out.order = order;
+  return out;
 }
 
 /* loading events (srcEvents without the per-event edits). from: 'load' (needs X; falls back to 'volt'), 'volt' or 'manual'
    (manual: [{ts, type: 'press'|'release'|'pulse'}]). thrL, thrV in % of the span; win (s); first: sign of a press for 'volt';
    dx: the load change to give events that have none (signed by their type).
-   -> {list: [{ts, R, D, t50, type, dX, src, include}], mode, pol, delta} */
+   -> {list: [{ts, R, D, t50, type, dX, src, include}], mode, pol, delta, warnings} */
 function detectEvents(t, V, X, { from = 'load', thrL = 5, thrV = 3, win = 2, first = 1, manual = [], dx = null } = {}) {
   const mode = from === 'load' && !X ? 'volt' : from;
   let raw;
@@ -1707,7 +1770,12 @@ function detectEvents(t, V, X, { from = 'load', thrL = 5, thrV = 3, win = 2, fir
     if (fin(dX) && e.src !== 'load') dX = Math.abs(dX) * (e.type === 'release' ? -1 : 1);
     return { ...e, dX, include: true };
   }).sort((a, b) => a.ts - b.ts);
-  return { ...raw, list };
+  // a step resolved by a few samples: its start is known to about one sample only (review #33 PZ-M2)
+  const warnings = [], dtv = Piezo.dtOf(t);
+  if (mode !== 'manual' && fin(dtv) && list.some(e => e.type !== 'pulse' && !(e.R > 3.5 * dtv)))
+    warnings.push(`a load change takes ${mode === 'volt' ? 'an unknown time' : '3 samples or less'}: its start is known to about one sample (${+dtv.toPrecision(3)} s), `
+      + 'which biases a rise time shorter than about 20 samples (tau_r +7 % for tau_r = 10 samples on ideal steps); type the event times or sample faster');
+  return { ...raw, list, warnings };
 }
 
 /* the response of every event (srcAnalysis + pooled): base 'super' | 'line' | 'mean' | 'auto'; drift 'auto' | 'mean' |
@@ -1751,19 +1819,40 @@ function fitWholeRecording(t, V, X, events, { model = 'auto', amp = 'one', drift
   } catch (e) { return { error: e.message }; }
 }
 
-/* periodic loading (perOf): lock-in of the voltage and the load at the loading frequency over whole cycles */
-const periodicResponse = (t, V, X, { skip = 1, f = null } = {}) => (X ? Piezo.periodic(t, V, X, { skip, f }) : { error: 'no load channel' });
+/* periodic loading (perOf): lock-in of the voltage and the load at the loading frequency over whole cycles.
+   S = V1/M1 and the phase are defined only when the load harmonic M1 is resolved: M1 at least minSnr times its standard
+   error and above the rounding of the load, with 4 samples per cycle at least; otherwise {error, status: 'undefined',
+   f, M1, seM1, V1} and no sensitivity (review #33 PZ-H1: a constant or zero load gave S = 1.8e13 or Infinity). */
+function periodicResponse(t, V, X, { skip = 1, f = null, minSnr = 5 } = {}) {
+  if (!X) return { error: 'no load channel' };
+  const r = Piezo.periodic(t, V, X, { skip, f });
+  if (r.error) return r;
+  const dt = Piezo.dtOf(t), seM1 = r.fitM.seAmp;
+  let big = 0;
+  for (const v of X) if (fin(v)) big = Math.max(big, Math.abs(v));
+  const base = { status: 'undefined', f: r.f, M1: r.M1, seM1, V1: r.V1 };
+  if (!(1 / (r.f * dt) >= 4)) return { ...base, error: `the loading frequency ${r.f.toPrecision(3)} Hz has fewer than 4 samples per cycle` };
+  if (!(r.M1 > 1e-9 * big) || !(r.M1 >= minSnr * seM1))
+    return { ...base, error: 'no load harmonic is resolved at the loading frequency: the sensitivity and the phase are undefined' };
+  return { ...r, seM1, snrM: seM1 > 0 ? r.M1 / seM1 : Infinity, status: 'ok' };
+}
 
 /* time shift of a separate load log (estimateShift): cross-correlation, then the onsets, then (iter times) the median
    fitted delay of the events. tv, V: the voltage recording; tm, M: the log, M in its working unit; base (s): a shift
-   known from the clocks (start of the log minus start of the recording). -> {shift (s, total), corr, n, delays} */
-function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto', base = 0, iter = 2 } = {}) {
+   known from the clocks (start of the log minus start of the recording). -> {shift (s, total), corr, n, events, delays,
+   status: 'events' (onsets matched) | 'correlation' (cross-correlation only, corr >= minCorr)}, or {error, status:
+   'undetermined', shift: NaN} when no onset matched and the correlation is below minCorr */
+function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto', base = 0, iter = 2, minCorr = 0.5 } = {}) {
   const span = Math.max(tv[tv.length - 1], tm[tm.length - 1]);
   const al = Piezo.alignShift(tv, V, tm, M, { maxLag: span * 0.5 });
   const pol = Piezo.polarity(tm, M);
   const y = Float64Array.from(M, v => (v - pol.rest) * pol.sign);
   const on = Piezo.eventsFromLoad(tm, y, { thr: thrL / 100, win }).events.map(e => e.ts);
   const rf = Piezo.refineShift(tv, V, on, al.shift);
+  // no onset in the log matched in the voltage and no clear correlation: there is nothing to align on (review #33 PZ-M1)
+  if (!rf.n && !(al.corr >= minCorr))
+    return { error: on.length ? 'no loading event of the log was found in the voltage, and the correlation is weak: the shift is not determined'
+      : 'the load log has no loading event: the shift is not determined', status: 'undetermined', shift: NaN, corr: al.corr, n: 0, events: on.length, delays: [] };
   let shift = +(rf.shift - base).toFixed(3);
   const delays = [];
   for (let it = 0; it < iter; it++) {
@@ -1776,20 +1865,108 @@ function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto
     shift = +(shift + d).toFixed(3); delays.push(d);
     if (Math.abs(d) < 0.005) break;
   }
-  return { shift: base + shift, corr: al.corr, n: rf.n, delays };
+  return { shift: base + shift, corr: al.corr, n: rf.n, events: on.length, delays, status: rf.n ? 'events' : 'correlation' };
 }
 
 /* Butler-Volmer polarisation fit (lsvFit): U (V), I (A); cfg 'sym' (two identical electrodes) or 'three'; Ae (cm2);
-   n; T_C (degC); R (ohm, fixed; NaN to fit); lim (fit a limiting current); couple 'metal'|'redox'; alpha (NaN to fit) */
-const polarizationFit = (U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, lim = true, couple = 'redox', alpha = NaN } = {}) =>
-  Piezo.fitPol(U, I, { cfg, Ae: Ae > 0 ? Ae : 1, n, T: T_C + 273.15, R, lim, couple, alpha });
+   n; T_C (degC); R (ohm, fixed; NaN to fit); lim (fit a limiting current); couple 'metal'|'redox'; alpha (NaN to fit).
+   Piezo.fitPol thins the data to every k-th point after sorting by U, k = floor(N / 250): so between 250 and 499 points
+   are kept once N >= 250 (its comment says "at most 250"). n is the number used, nIn the number given.
+   Checks added to the fit (review #33 PZ-Q-H1, Q-L1, Q-L3), reported in warnings with the text in notes:
+   - j0 must be told apart from an infinitely fast interface: with j0 made 1e4 times larger (R refitted) the fit must get
+     worse by more than chi2 = 4 on the scale of its own residuals. If not ('j0-undetermined'), j0 is NaN, j0Fit keeps the
+     point estimate, j0Lower is the j0 below which the fit does get worse by 4, R is the ohmic resistance with j0 -> inf
+     (Rfit keeps the fitted one) and status is 'j0-lower-bound' (the ohmic drop dominates: Rct << R).
+   - 'alpha-bound': alpha at a bound of its range (0.02, or 0.98 for three electrodes); se.alpha is dropped.
+   - 'linear-regime': the largest kinetic overpotential is below RT/nF: alpha and the Tafel slopes are not determined
+     (se.alpha is dropped).
+   - 'no-se': the covariance is singular (often a symmetric cell with alpha at 0.5, the edge of its range): se is null.
+   - 'decimated': fewer points were used than given. */
+function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, lim = true, couple = 'redox', alpha = NaN } = {}) {
+  const r = Piezo.fitPol(U, I, { cfg, Ae: Ae > 0 ? Ae : 1, n, T: T_C + 273.15, R, lim, couple, alpha });
+  if (r.error) return r;
+  const warnings = [], notes = {};
+  const warn = (k, txt) => { warnings.push(k); notes[k] = txt; };
+  const out = { ...r, se: { ...r.se }, status: 'ok', warnings, notes };
+  // the points and weights of fitPol, again
+  const idx = [];
+  for (let i = 0; i < U.length; i++) if (fin(U[i]) && fin(I[i])) idx.push(i);
+  out.nIn = idx.length;
+  idx.sort((a, b) => U[a] - U[b]);
+  const st = Math.max(1, Math.floor(idx.length / 250)), use = idx.filter((_, k) => k % st === 0);
+  const Uu = use.map(i => U[i]), Iu = use.map(i => I[i]);
+  if (use.length < idx.length) warn('decimated', `${use.length} of ${idx.length} points used (every ${st}th after sorting by voltage)`);
+  const Imax = Math.max(...Iu.map(Math.abs)), sI = Iu.map(i => 0.005 * Math.abs(i) + 0.001 * Imax);
+  const ssrOf = p => { let s = 0, prev = NaN; for (let k = 0; k < Uu.length; k++) { const im = Piezo.cellI(Uu[k], p, prev); prev = im; s += fin(im) ? ((im - Iu[k]) / sI[k]) ** 2 : 1e12; } return s; };
+  const p0 = r.p, ss0 = ssrOf(p0);
+  const npar = 1 + (r.fitA ? 1 : 0) + (r.fitR ? 1 : 0) + (r.fitL ? 1 : 0);
+  const s2 = Math.max(ss0 / Math.max(1, Uu.length - npar), 1e-300);
+  // the profile in j0: R refitted (golden section) when it is fitted, alpha and the limiting current kept
+  const prof = i0 => {
+    if (!r.fitR) return { ss: ssrOf({ ...p0, i0 }), R: p0.R };
+    let a = 0, b = 1.5 * Math.max(r.Rpol, p0.R) + 1e-12;
+    const g = 0.6180339887498949, f = R2 => ssrOf({ ...p0, i0, R: R2 });
+    let c = b - g * (b - a), d = a + g * (b - a), fc = f(c), fd = f(d);
+    for (let k = 0; k < 60 && b - a > 1e-9 * (Math.abs(c) + 1e-12); k++) {
+      if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = f(c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = f(d); }
+    }
+    return fc < fd ? { ss: fc, R: c } : { ss: fd, R: d };
+  };
+  const inf = prof(p0.i0 * 1e4);
+  out.dChi2Inf = (inf.ss - ss0) / s2;
+  if (!(out.dChi2Inf > 4)) {
+    let lower = NaN;
+    for (let k = 1; k <= 24; k++) { const i0 = p0.i0 * Math.pow(10, -0.25 * k); if ((prof(i0).ss - ss0) / s2 > 4) { lower = i0; break; } }
+    Object.assign(out, { j0: NaN, j0Fit: r.j0, j0Lower: lower, status: 'j0-lower-bound', Rfit: r.R, R: r.fitR ? inf.R : r.R });
+    delete out.se.logi0;
+    warn('j0-undetermined', 'the data cannot tell j0 from an infinitely fast interface (the ohmic drop dominates, Rct << R): '
+      + `j0 is only bounded below${fin(lower) ? ` (j0 > ${lower.toPrecision(2)} A cm-2)` : ''}, and R is the ohmic resistance with j0 -> inf`);
+  }
+  // alpha at a bound of its range
+  if (r.fitA) {
+    const hi = r.sym ? 0.5 : 0.98;
+    if (p0.alpha - 0.02 < 1e-3 || (!r.sym && hi - p0.alpha < 1e-3)) { delete out.se.alpha; warn('alpha-bound', `alpha sits at a bound of its range (${p0.alpha.toFixed(3)}): it is not determined`); }
+  }
+  // the largest kinetic overpotential (the ohmic drop removed), per electrode for a symmetric cell
+  let etaMax = 0;
+  for (let k = 0; k < Uu.length; k++) etaMax = Math.max(etaMax, Math.abs((Uu[k] - (r.sym ? 0 : p0.Eeq) - Iu[k] * (fin(p0.R) ? p0.R : 0)) / (r.sym ? 2 : 1)));
+  out.etaMax = etaMax;
+  if (r.fitA && etaMax * p0.nf < 1) {
+    delete out.se.alpha;
+    warn('linear-regime', `the kinetic overpotential stays below RT/nF (${(etaMax * 1000).toPrecision(2)} mV): alpha and the Tafel slopes are not determined`);
+  }
+  if (!Object.keys(out.se).length) { out.se = null; warn('no-se', 'no standard errors: the covariance is singular (for a symmetric cell alpha often sits at 0.5, the edge of its range)'); }
+  return out;
+}
 
 /* voltammograms at several scan rates (cvRes): items [{v (mV/s), E (V), I (A)}]; peaks of the last cycle of each, then
-   D (Randles-Sevcik with the kinetic correction) and k0. c_mM in mmol/L, A in cm2, Ru (ohm), T_C (degC). */
+   D (Randles-Sevcik with the kinetic correction) and k0. c_mM in mmol/L, A in cm2, Ru (ohm), T_C (degC).
+   -> cvAnalyze's result: pts is the analysed list (per rate dEp, X, regime, k0, eq, K), peaks the raw peaks (review #33
+   PZ-Q-L2: the raw list used to overwrite pts). Codes added to warnings, with their text in notes (PZ-Q-M1, Q-M2):
+   'ru-currents' when Ru is given and the largest ip·Ru exceeds 0.1 RT/nF (only the peak potentials are corrected, the
+   lowered peak currents are not: D -9 % and k0 -13 % at ip·Ru = 1.15 RT/F against an independent oracle);
+   'kk-bias' when a k0 comes from Klingler-Kochi (alpha not 0.5): +8 to +11 % against the same oracle. */
 function cvRateSeries(items, { n = 1, A = 1, c_mM = NaN, T_C = 25, Ru = 0, cfg = 'three', alpha = NaN } = {}) {
-  const pts = [];
-  items.forEach((it, id) => { if (!(it.v > 0)) return; const pk = Piezo.cvPeaks(it.E, it.I); if (pk.valid) pts.push({ v: it.v / 1000, Epa: pk.Epa, Epc: pk.Epc, ipa: pk.ipa, ipc: pk.ipc, ia0: pk.ia0, ic0: pk.ic0, fwd: pk.fwd, id }); });
-  return { ...Piezo.cvAnalyze(pts, { n, A, c: c_mM > 0 ? c_mM * 1e-6 : NaN, T: T_C + 273.15, Ru, cfg, alpha: fin(alpha) ? alpha : NaN }), pts };
+  const peaks = [];
+  items.forEach((it, id) => { if (!(it.v > 0)) return; const pk = Piezo.cvPeaks(it.E, it.I); if (pk.valid) peaks.push({ v: it.v / 1000, Epa: pk.Epa, Epc: pk.Epc, ipa: pk.ipa, ipc: pk.ipc, ia0: pk.ia0, ic0: pk.ic0, fwd: pk.fwd, id }); });
+  const out = Piezo.cvAnalyze(peaks, { n, A, c: c_mM > 0 ? c_mM * 1e-6 : NaN, T: T_C + 273.15, Ru, cfg, alpha: fin(alpha) ? alpha : NaN });
+  out.peaks = peaks;
+  out.notes = {};
+  const RTnF = Piezo.RG * (T_C + 273.15) / (n * Piezo.FC);
+  if (Ru > 0 && peaks.length) {
+    const ipRu = Math.max(...peaks.map(p => Math.max(Math.abs(p.ipa), Math.abs(p.ipc)))) * Ru;
+    out.ipRuMax = ipRu;
+    if (ipRu > 0.1 * RTnF) {
+      out.warnings.push('ru-currents');
+      out.notes['ru-currents'] = `the largest ip·Ru is ${(ipRu * 1000).toPrecision(2)} mV (${(ipRu / RTnF).toPrecision(2)} RT/nF): Ru corrects the peak potentials only, `
+        + 'not the peak currents it lowers, so D and k0 read low (about -9 % and -13 % at 1.15 RT/F)';
+    }
+  }
+  if ((out.pts || []).some(p => p.eq === 'Klingler–Kochi')) {
+    out.warnings.push('kk-bias');
+    out.notes['kk-bias'] = 'k0 from Klingler-Kochi (alpha not 0.5) reads 8 to 11 % high against an independent simulation: the reverse peak does not start from a uniform solution';
+  }
+  return out;
 }
 
 
