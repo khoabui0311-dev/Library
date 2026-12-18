@@ -30,10 +30,10 @@ can take from the Library today. Levels used below:
 |---|---:|---:|---:|---:|---:|
 | Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
 | Thuan UI layer (not catalogued) | 12 areas | 7 areas | 0 | 0 | 5 areas (P2/P3) |
-| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 23 (13 full, 10 partial) | 8 | 0 | 6 |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 28 (15 full, 13 partial) | 5 | 0 | 4 |
 | SciPlotStudio features outside the catalogue | 13 | 13 (waves 8, 10, 11) | 0 | 0 | 0 |
 
-Counts updated after wave 12; the paragraph below describes the state before wave 1, kept for the record (see
+Counts updated after wave 13; the paragraph below describes the state before wave 1, kept for the record (see
 **Progress** for what each wave added).
 
 The Library covers the **generic** layer well (text/table import, OLS, peak
@@ -111,13 +111,13 @@ These functions sit in the app UI code (EA lines ~5603–12774, PZ lines
 | SP01, SP02 | number/decimal detection, text split/decode | `kpa_numeric.py`, `kpa_table_import.py`; `kpa_sciplot_sheet.py` (wave 12: the SciPlot rules themselves, checked against the JS) | TOOL |
 | SP03 | orientation detection, paste reading | `kpa_sciplot_sheet.py` (wave 12: readPasted, looksHorizontal, detectDec, sheetPaste and pasteNewBook without the UI) | TOOL |
 | SP04, SP05 | XY auto-pairing, sheet editing | `kpa_sciplot_sheet.py` (wave 12: aoaToCols, autoXY, setXYPairs, xGroups, seriesFromSelection); WB components; the sheet editing UI is not ported | TOOL-partial |
-| SP06 | column designations, add/delete | WB-SNAPSHOT-01, WB-GRAPH-01 | COMPONENT |
-| SP07, SP08 | explorer/tabs, new book/graph | — | NONE (app shell, P3) |
+| SP06 | column designations, add/delete | `kpa_sciplot_project.py` (wave 13: setDesig, addColumn, deleteColumns, transposeBook); WB-SNAPSHOT-01, WB-GRAPH-01 | TOOL |
+| SP07, SP08 | explorer/tabs, new book/graph | `kpa_sciplot_project.py` (wave 13: new book/graph, rename, duplicate, delete, open/active lists; the explorer and tab widgets are the app's) | TOOL-partial |
 | SP09–SP12, SP21 | hit-testing, px↔data, drag, legend/text | GI components; `kpa_plot_geometry.mjs`, `kpa_curve_picking.mjs` | TOOL-partial |
 | SP13–SP17 | rubber-band zoom, viewport, dialogs | GI-VIEWPORT-01, GI-DOM-01 … | COMPONENT (P2: make a zoom/viewport tool) |
 | SP18 | plot details | `kpa_overlay_plot.py` | TOOL-partial |
-| SP19 | style copy/templates | GI/app components | COMPONENT |
-| SP20 | undo/redo/autosave | GI-TRANSACTION-01 | COMPONENT (P2: undo/redo tool) |
+| SP19 | style copy/templates | `kpa_sciplot_project.py` (wave 13: styleOf/applyStyle, copy/paste format, built-in templates; user templates passed by the app) | TOOL |
+| SP20 | undo/redo/autosave | `kpa_sciplot_project.py` (wave 13: 60-step undo/redo and .sciplot.json save/load; autosave left to the app); GI-TRANSACTION-01 | TOOL-partial |
 | SP23 | `_fit_series` (fits on series) | `kpa_sciplot_studio.py` (wave 11: linear, through origin, poly2, poly3 with SE and adjusted R²) | TOOL |
 | SP24 | results to workbook | ANA components; `kpa_sciplot_studio.py` returns the results table as JSON (wave 11) | TOOL-partial |
 | SP25, SP26 | unstack, formula columns | `kpa_sciplot_studio.py` (wave 11, Python side; the JS sheet UI is not ported) | TOOL |
@@ -189,6 +189,12 @@ are in the Library.
   column designations, series from a selection) ported to Python with no dependencies. The test runs the original
   JavaScript in Node and compares it with the port on generated inputs; upstream quirks are kept and documented
   (`1,2e-3` alone, `s.d.` and `+/- x` names). Excel reading and the sheet editing UI are not ported.
+- **Wave 13 (done):** `toolbox/kpa_sciplot_project.py` (SCIPLOT-PROJECT-01, MIT) is the project model of SciPlot
+  Studio (`docs/app.js`) in Python: .sciplot.json projects, import of text and .xlsx files, paste, plot from a
+  selection, the graph dialogs, format and templates, samples and undo/redo, drawing through SCIPLOT-STUDIO-01. The
+  test plays the same command scripts on the original app.js (in Node, screen stubbed) and on the port and compares
+  the project after every step. Not ported: the window manager, the worksheet editor and the plot-details, fit and
+  sample-label dialogs.
 
 ## Recommended next tools (in order)
 
