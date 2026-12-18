@@ -40,7 +40,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Dunn and Kin; Dunn/Trasatti/kinetics UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/cv.mjs @ git blob dfa9e448f75d93b313fc34bd8c41510ddd2d576a
+ *     components/electrochemistry/cv.mjs @ git blob 0d0eb79f7670560a8683c07bb04a30c3a4f48165
  */
 // KPA-CV-01: cyclic voltammetry series - sweep and cycle detection, branch interpolation on a common potential grid,
 // Dunn analysis i = k1 v + k2 v^1/2 with capacitive/diffusive contributions and b-values, automatic choice of the
@@ -1085,10 +1085,15 @@ const CHOICE = c => (c === 'avg' ? { mode: 'avg' } : c === undefined || c === nu
 function prepareCurves(curves, opts = {}) {
   const set = { smooth: 1, trim: 0, eMin: null, eMax: null, step: null, ...opts };
   const notes = [], good = [];
+  // a missing cell (null, undefined, '' or text that is not a number) is a gap (NaN), never a measured 0
+  const num = v => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : NaN);
   curves.forEach((d, k) => {
-    if (!(d.v > 0)) throw new TypeError(`curve ${k}: scan rate v (mV/s) must be > 0`);
+    if (!(Number.isFinite(d.v) && d.v > 0)) throw new TypeError(`curve ${k}: scan rate v (mV/s) must be finite and > 0`);
     if (!d.E || !d.I || d.E.length !== d.I.length) throw new TypeError(`curve ${k}: E and I must have the same length`);
-    const E = Float64Array.from(d.E), I = Float64Array.from(d.I);
+    const E = Float64Array.from(d.E, num), I = Float64Array.from(d.I, num);
+    const gaps = [];
+    for (let i = 0; i < E.length; i++) if (!Number.isFinite(E[i]) || !Number.isFinite(I[i])) gaps.push(i);
+    if (gaps.length) notes.push(`${d.label ?? `curve ${k + 1}`}: ${gaps.length} missing or non-numeric value(s) left as gaps, not zeros (row ${gaps.slice(0, 5).join(', ')}${gaps.length > 5 ? '…' : ''}).`);
     const cycInfo = Dunn.cycleInfo(E);
     const pb = Dunn.prepare({ E, I, cycInfo }, set, CHOICE(d.cycle ?? set.cycle));
     if (!pb.pos || !pb.neg) { notes.push(`${d.label ?? `curve ${k + 1}`}: a positive-going and a negative-going sweep are both needed; this curve is skipped.`); return; }
@@ -1111,10 +1116,24 @@ function dunn(prep, opts = {}) {
   if (prep.error) return { error: prep.error };
   const { items, grid } = prep, n = grid.E.length, r2thr = opts.r2thr ?? 0.98, minPts = opts.minPts ?? 5;
   const auto = Dunn.autoRange(items, n, r2thr, minPts);
+  if (opts.selection) {
+    const s0 = [...opts.selection];
+    const badIdx = s0.filter(k => !(Number.isInteger(k) && k >= 0 && k < items.length));
+    if (badIdx.length) return { error: `selection: no curve ${badIdx.join(', ')} (indices 0 to ${items.length - 1})`, auto };
+    if (new Set(s0).size !== s0.length) return { error: 'selection: a curve is listed more than once', auto };
+  }
   const sel = opts.selection ? [...opts.selection].sort((a, b) => items[a].v - items[b].v) : auto.selection.slice().sort((a, b) => a - b);
-  if (sel.length < 3) return { error: 'At least 3 scan rates are needed.', auto };
+  // the fit needs independent scan rates: curves at the same rate count once
+  const rates = new Set(sel.map(k => items[k].v)).size;
+  if (rates < 3) return { error: `At least 3 different scan rates are needed (${rates} in the selection).`, auto };
   const fit = Dunn.fitAll(items, sel, n);
-  return { auto, sel, confirmed: opts.selection ? sel.length >= minPts : auto.status === 'ok', fit, contrib: Dunn.contributions(grid.E, items, fit), score: Dunn.linearityScore(items, sel, n) };
+  const contrib = Dunn.contributions(grid.E, items, fit).map(c => ({ ...c, outside: !(c.surf >= 0 && c.surf <= 100) }));
+  const warnings = [];
+  if (rates < sel.length) warnings.push(`${sel.length - rates} curve(s) repeat a scan rate already in the selection`);
+  const out = contrib.filter(c => c.outside);
+  if (out.length) warnings.push(`k₁v and k₂v^½ have opposite signs at ${out.map(c => `${c.v} mV/s`).join(', ')}: the surface share ${out.map(c => `${c.surf.toFixed(1)} %`).join(', ')} is a signed decomposition, not a fraction between 0 and 100 %`);
+  const confirmed = (opts.selection ? rates >= minPts : auto.status === 'ok') && !out.length;
+  return { auto, sel, rates, confirmed, fit, contrib, score: Dunn.linearityScore(items, sel, n), warnings };
 }
 
 /* Trasatti analysis (trRebuild + trCompute). opts: {mode='avg'|'pos'|'neg', thr=0.99, minPts=5, outer, total (item indices)}
@@ -1158,18 +1177,38 @@ function detectSign(prep) {
    model, system='solution'|'insertion'|'film', mat, dPeak, exclude (item indices)} -> Kin.analyze result + {peaks, sign} */
 function kinetics(prep, opts = {}) {
   if (prep.error) return { error: prep.error };
-  const af = opts.ampFactor ?? 1, { items, grid } = prep, base = opts.base ?? 'linear';
+  const af = opts.ampFactor ?? 1, { items, grid } = prep;
+  let base = opts.base ?? 'linear';
   const glo = grid.E[0], ghi = grid.E[grid.E.length - 1];
   const lo = Number.isFinite(opts.lo) ? Math.max(glo, opts.lo) : glo, hi = Number.isFinite(opts.hi) ? Math.min(ghi, opts.hi) : ghi;
   const det = detectSign(prep), sg = det.sign, excl = new Set(opts.exclude || []);
-  const peaks = items.map(it => {
+  const peaksWith = bm => items.map(it => {
     const b = it.pb, l = Math.max(lo, b.pos.lo, b.neg.lo), h = Math.min(hi, b.pos.hi, b.neg.hi);
     const fp = e => Dunn.interpBranch(b.pos, e), fn = e => Dunn.interpBranch(b.neg, e);
-    const pa = h > l ? Kin.findPeak(fp, l, h, 1, sg, base, 0.1) : { valid: false, why: 'empty search range' };
-    const pc = h > l ? Kin.findPeak(fn, l, h, -1, sg, base, 0.1) : { valid: false, why: 'empty search range' };
+    const pa = h > l ? Kin.findPeak(fp, l, h, 1, sg, bm, 0.1) : { valid: false, why: 'empty search range' };
+    const pc = h > l ? Kin.findPeak(fn, l, h, -1, sg, bm, 0.1) : { valid: false, why: 'empty search range' };
     const fwd = forwardDir(it), isp = fwd > 0 ? sg * fp(b.pos.hi) : -sg * fn(b.neg.lo);
     return { it, pa, pc, fwd, isp: isp * af, ok: pa.valid && pc.valid, l, h };
   });
+  let peaks = peaksWith(base);
+  // review of CV-01 (M1): the default linear baseline of a peak is fitted at the start of its sweep. When the
+  // vertex is close to the forward peak, the start of the reverse sweep is still the decaying forward current and
+  // the extrapolated line moves the reverse peak. When the zero baseline (Nicholson) puts a peak more than
+  // max(20 mV, ΔEp/4) away, the zero baseline is used and the switch is reported.
+  let baseNote = null;
+  if (opts.base === undefined) {
+    const zero = peaksWith('none');
+    const moved = peaks.map((p, k) => {
+      const z = zero[k];
+      if (!(p.ok && z.ok)) return null;
+      const tol = Math.max(0.02, Math.abs(z.pa.E - z.pc.E) / 4);
+      return Math.abs(p.pc.E - z.pc.E) > tol || Math.abs(p.pa.E - z.pa.E) > tol ? `${p.it.v} mV/s` : null;
+    }).filter(Boolean);
+    if (moved.length) {
+      peaks = zero; base = 'none';
+      baseNote = ['warn', `The linear baseline moves the peak position at ${moved.join(', ')} (the start of the sweep still carries the decaying current of the previous peak), so the zero baseline was used. Set base: 'linear' to keep the linear baseline.`];
+    }
+  }
   const pts = peaks.map((p, k) => ({ p, k })).filter(({ p, k }) => p.ok && !excl.has(k)).map(({ p, k }) => ({
     id: k, v: p.it.v, fwd: p.fwd, isp: p.isp, fwhma: p.pa.fwhm, fwhmc: p.pc.fwhm,
     Epa: p.pa.E, Epc: p.pc.E, ipa: p.pa.h * af, ipc: p.pc.h * af, ipa0: p.pa.h0 * af, ipc0: p.pc.h0 * af,
@@ -1180,7 +1219,7 @@ function kinetics(prep, opts = {}) {
     Duser: opts.D ?? null, E0: opts.E0 ?? null, minPts: opts.minPts ?? 5, model: opts.model, baseMode: base, dPeak: opts.dPeak,
     system: opts.system ?? 'solution', mat: opts.mat ?? {},
   });
-  return { ...out, peaks, lo, hi, sign: sg, det };
+  return { ...out, ...(baseNote ? { warnings: [baseNote, ...(out.warnings || [])] } : {}), peaks, lo, hi, sign: sg, det, base };
 }
 
 

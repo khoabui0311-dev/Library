@@ -99,4 +99,66 @@ const cvSeries = (sign = 1) => RATES.map(v => {
   rejects(() => C.prepareCurves([{ v: 1, E: [0, 1], I: [0] }]), 'length');
   ok(C.dunn({ error: 'x' }).error === 'x', 'errors pass through');
 }
+// Review findings of PR #29 (docs/REVIEW-BACKLOG.md).
+{
+  // the reviewers' analytic series: i(E, v) = ±(0.02 v + k2 √v)
+  const curves = (rates = [2, 5, 10, 20, 50, 100], gap = undefined, k2 = 0.5) => rates.map(v => {
+    const E = [], I = [], f = 0.02 * v + k2 * Math.sqrt(v);
+    for (let k = 0; k <= 400; k++) { E.push(k / 500); I.push(gap !== undefined && v === 100 && k >= 100 && k <= 300 ? gap : f); }
+    for (let k = 399; k >= 0; k--) { E.push(k / 500); I.push(-f); }
+    return { v, E, I };
+  });
+  const j = 80, p = C.prepareCurves(curves()), d = C.dunn(p);
+  ok(d.auto.status === 'ok' && Math.abs(d.fit.pos.k1[j] - 0.02) < 1e-12 && Math.abs(d.fit.pos.k2[j] - 0.5) < 1e-12 && d.warnings.length === 0, 'clean control unchanged');
+  // CV-H1: a missing current is a gap, not 0 A
+  for (const gap of [null, undefined, '', 'n/a']) {
+    const b = C.prepareCurves(curves(undefined, gap === undefined ? 'undef' : gap).map(c => (gap === undefined ? { ...c, I: c.I.map(v => (v === 'undef' ? undefined : v)) } : c)));
+    const db = C.dunn(b);
+    ok(b.notes.some(t => /missing or non-numeric.*row 100/.test(t)), `gap ${JSON.stringify(gap)} reported with its row`);
+    ok(Number.isNaN(b.items[5].pos[j]) || Math.abs(db.fit.pos.k1[j] - 0.02) < 1e-9, `gap ${JSON.stringify(gap)}: no fabricated zero`);
+    ok(Math.abs(db.fit.pos.k1[j] - 0.02) < 1e-9 && Math.abs(db.fit.pos.k2[j] - 0.5) < 1e-9, `gap ${JSON.stringify(gap)}: fit on the remaining rates`);
+  }
+  same(C.prepareCurves(curves().map(c => ({ ...c, E: c.E.map(String), I: c.I.map(String) }))).items[0].pos[j], p.items[0].pos[j], 'numeric text read as numbers');
+  // L2: a scan rate must be finite
+  rejects(() => C.prepareCurves(curves([2, 5, Infinity])), 'v = Infinity rejected');
+  // CV-M1 / L3: repeated indices and repeated scan rates
+  ok(/more than once/.test(C.dunn(p, { selection: [0, 0, 0, 0, 1] }).error), 'repeated indices -> error');
+  ok(/no curve 9/.test(C.dunn(p, { selection: [0, 1, 9] }).error), 'unknown index -> error');
+  const same10 = C.prepareCurves(curves([10, 10, 10, 10, 10]));
+  ok(/3 different scan rates/.test(C.dunn(same10, { selection: [0, 1, 2, 3, 4] }).error) && /3 different/.test(C.dunn(same10).error), 'one scan rate -> error');
+  const rep = C.dunn(C.prepareCurves(curves([2, 5, 5, 10, 20, 50])), { selection: [0, 1, 2, 3, 4] });
+  ok(rep.rates === 4 && !rep.confirmed && /repeat a scan rate/.test(rep.warnings.join()), 'repeated rate counted once');
+  // CV-M2: opposing terms give shares outside 0-100 %: flagged, not confirmed
+  const op = C.dunn(C.prepareCurves(curves(undefined, undefined, -0.02)));
+  ok(op.contrib[0].outside && op.contrib[0].surf > 100 && !op.confirmed && /opposite signs/.test(op.warnings.join()), 'opposing terms flagged');
+  ok(d.contrib.every(c => !c.outside && Math.abs(c.surf + c.diff - 100) < 1e-9), 'positive terms: shares within 0-100 %');
+}
+// M1 (kinetics): the linear baseline of the reverse peak near the vertex. Curves from an independent finite-difference
+// simulator (R -> O + e, planar diffusion, Butler-Volmer), D = 1e-5 cm²/s, 1 cm², 1 mM.
+{
+  function cvSim(v, k0, Elo, Ehi) {
+    const F = 96485.33212, f = F / (8.314462618 * 298.15), D = 1e-5, Cb = 1e-6, dE = 0.0005, dt = dE / (v / 1000);
+    const dx = Math.sqrt(D * dt / 0.45), N = Math.ceil(6 * Math.sqrt(D * 2 * (Ehi - Elo) / (v / 1000)) / dx) + 5;
+    let cR = new Float64Array(N).fill(Cb), cO = new Float64Array(N);
+    const a = 2 * D * dt / dx ** 2, b = 2 * dt / dx, l = D * dt / dx ** 2, E = [], I = [], ns = Math.round((Ehi - Elo) / dE);
+    for (let k = 1; k <= 2 * ns; k++) {
+      const e = k <= ns ? Elo + k * dE : Ehi - (k - ns) * dE, ko = k0 * Math.exp(0.5 * f * e), kr = k0 * Math.exp(-0.5 * f * e);
+      const nR = new Float64Array(N), nO = new Float64Array(N);
+      for (let i = 1; i < N - 1; i++) { nR[i] = cR[i] + l * (cR[i - 1] - 2 * cR[i] + cR[i + 1]); nO[i] = cO[i] + l * (cO[i - 1] - 2 * cO[i] + cO[i + 1]); }
+      nR[N - 1] = Cb;
+      const AR = cR[0] + a * (cR[1] - cR[0]), AO = cO[0] + a * (cO[1] - cO[0]), m11 = 1 + b * ko, m12 = -b * kr, m21 = -b * ko, m22 = 1 + b * kr, dt2 = m11 * m22 - m12 * m21;
+      nR[0] = (AR * m22 - m12 * AO) / dt2; nO[0] = (m11 * AO - m21 * AR) / dt2;
+      cR = nR; cO = nO; E.push(e); I.push(F * (ko * nR[0] - kr * nO[0]));
+    }
+    return { v, E, I };
+  }
+  const rates = [10, 20, 50, 100, 200, 500, 1000];
+  const irr = C.prepareCurves(rates.map(v => cvSim(v, 1e-5, -0.6, 0.55)));
+  const k = C.kinetics(irr, { A: 1, C: 1, n: 1, T: 25 });
+  ok(k.model === 'irrev' && k.base === 'none' && /zero baseline was used/.test(k.warnings[0][1]), 'irreversible, vertex near the peak: zero baseline used');
+  rel(k.res.irrev.D ?? k.res.irrev.rsI.D, 1e-5, 0.01, 'irreversible D within 1 %');
+  ok(C.kinetics(irr, { A: 1, C: 1, n: 1, T: 25, base: 'linear' }).base === 'linear', 'base: linear kept when asked');
+  const rev = C.kinetics(C.prepareCurves(rates.map(v => cvSim(v, 1, -0.4, 0.5))), { A: 1, C: 1, n: 1, T: 25 });
+  ok(rev.model === 'rev' && rev.base === 'linear' && !(rev.warnings || []).some(w => /zero baseline/.test(w[1])), 'reversible series unchanged');
+}
 console.log(`ok cv: ${count} checks`);
