@@ -22,9 +22,9 @@ Returns: NumPy arrays and dicts as listed; plots return (Figure, Axes, the compu
 
 Requires: numpy, matplotlib (optional, imported inside a function), openpyxl (optional, imported inside a function), scipy (optional, imported inside a function), statsmodels (optional, imported inside a function)  (Python >= 3.11; CI uses 3.13)
 
-Limits: Only numpy is imported at module load; scipy, matplotlib, openpyxl and statsmodels when a function needs them. Without statsmodels 'lowess' falls back to a quadratic fit, as in SciPlotStudio. Tables are dicts of columns, not data frames. The SciPlotStudio plots with many options (bar dodge/stack, box/violin, heatmap with dendrograms and annotations, volcano labels, XRD reference sticks and phase markers, multi-panel figures, electrochemistry plots) are not ported as plots; their computations are. Auto Tauc window is a heuristic: give fit_range for a reported value.
+Limits: Only numpy is imported at module load; scipy, matplotlib, openpyxl and statsmodels when a function needs them. Without statsmodels 'lowess' falls back to a quadratic fit, as in SciPlotStudio. Tables are dicts of columns, not data frames. The SciPlotStudio plots with many options (bar dodge/stack, box/violin, heatmap with dendrograms and annotations, volcano labels, XRD reference sticks and phase markers, multi-panel figures, electrochemistry plots) are not ported as plots; their computations are. Auto Tauc window is a heuristic: give fit_range for a reported value. Deliberate deviations from sciplot.py (review #34): fits are computed on centred and scaled x (exact with absolute time stamps), fewer distinct x than parameters gives a fit dict with error and no curve, and no residual degree of freedom gives no band with a warning; volcano drops p-values outside [0, 1] and counts them (invalid_p); pca refuses fewer than 2 complete rows or all-constant columns; binwidth histograms always count the maximum; tauc drops missing points and non-positive wavelengths (keep mask) and flags a window with slope <= 0, bet flags C <= 0 or area <= 0 (admissible, warnings; the numbers are still returned); load_table decodes strictly (encoding= for cp1252 and others), keeps quoted multi-line cells, renames repeated headers E, E.1 as pandas does, refuses rows longer than the header, reads 1e400 as inf, drops empty rows from CSV and XLSX alike; Boolean columns are not taken as numeric y in wide tables; stack_spectra with an empty xlim window raises a ValueError naming the series.
 
-Validation: tests/test_sciplot_core.py (11 tests): mean/SD/SE/CI95, linear fit against scipy linregress and the analytic band, exact quadratic, PCA against the eigenvectors of the correlation matrix, ellipse axes, KDE area, clustered blocks, volcano counts, CSV/TSV/XLSX reading and the three table shapes, Savitzky-Golay on a parabola, stacking, BET area and C exact on a BET isotherm, Tauc Eg exact (direct, indirect, eV input), themes, palettes, plots. tests/test_sciplot_reference.py (8 tests, needs pandas, skipped otherwise): identical rcParams for every theme and font, palettes, summary, fit line and band, PCA scores/variance/loadings and ellipses, histogram KDE, heatmap row/column order and values for 9 scale/method pairs, volcano counts, series of the three table shapes, stacked spectra, BET and Tauc results equal to the original sciplot.py.
+Validation: tests/test_sciplot_core.py (27 tests): mean/SD/SE/CI95, linear fit against scipy linregress and the analytic band, exact quadratic, PCA against the eigenvectors of the correlation matrix, ellipse axes, KDE area, clustered blocks, volcano counts, CSV/TSV/XLSX reading and the three table shapes, Savitzky-Golay on a parabola, stacking, BET area and C exact on a BET isotherm, Tauc Eg exact (direct, indirect, eV input), themes, palettes, plots. tests/test_sciplot_reference.py (8 tests, needs pandas, skipped otherwise): identical rcParams for every theme and font, palettes, summary, fit line and band, PCA scores/variance/loadings and ellipses, histogram KDE, heatmap row/column order and values for 9 scale/method pairs, volcano counts, series of the three table shapes, stacked spectra, BET and Tauc results equal to the original sciplot.py; review #34 regressions: linear and quadratic fits at x offsets 0..1.7e9 against exact rational least squares (1e-8) and the drawn curve, rank-deficient and zero-dof fits, invalid p-values, degenerate PCA, binwidth histograms over a grid of 480 cases with no value lost, Tauc with a NaN inside and outside the window (Eg exact) and a negative slope, inadmissible BET, duplicate headers in CSV/TSV/XLSX/long tables, cp1252 refusal and encoding=, ragged rows, quoted line breaks, 1e400, Booleans, empty stack window. The reference suite still matches the original for valid inputs.
 
 Example:
     import matplotlib; matplotlib.use('Agg')
@@ -47,7 +47,7 @@ Example:
 License: MIT: ported from SciPlotStudio (c) 2026 Lê Hoài Phong (sciplot/sciplot.py, commit cde89d0); the pandas layer replaced by plain columns. The upstream MIT license text is included at the end of the header and must stay with the copy.
 
 Sources:
-    components/plotting/sciplot_core.py @ git blob 82c2bf7dd469fddd26787ceab0509a685b8c2ae6
+    components/plotting/sciplot_core.py @ git blob b56776ef96b6a761cc7d38cde7e6d00f47a2f4e3
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -78,6 +78,7 @@ the SIL Open Font License 1.1 — see docs/fonts/LICENSE-Liberation.txt.
 from __future__ import annotations
 from pathlib import Path
 import csv
+import io
 import math
 
 import numpy as np
@@ -245,7 +246,10 @@ def group_summary(groups: dict, error="sd") -> dict:
 def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     """Least-squares 'linear' or 'poly2' fit with the 95 % confidence band of the mean (geom_smooth(method='lm')).
     'lowess' uses statsmodels (frac 0.66) when installed and falls back to 'poly2' otherwise, as SciPlotStudio does.
-    -> {kind, beta (highest power first), r2 (linear only), xs, ys, lo, hi} or None with fewer than 3 points."""
+    -> {kind, beta (highest power first), r2 (linear only), xs, ys, lo, hi, warnings} or None with fewer than 3 points.
+    The fit is computed on centred and scaled x (exact also with absolute time stamps; review #34 SP-H1) and beta is
+    mapped back to powers of x. Fewer distinct x values than parameters -> {kind, error, beta None, ...} and no curve;
+    no residual degree of freedom (3 points, poly2) -> no band (lo = hi = None) and a warning (SP-M1)."""
     from scipy import stats
     xv, yv = np.asarray(x, float), np.asarray(y, float)
     m = np.isfinite(xv) & np.isfinite(yv)
@@ -261,21 +265,36 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
         except ImportError:
             kind = "poly2"
     deg = 2 if kind == "poly2" else 1
-    X = np.vander(xv, deg + 1)
-    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)
-    Xs = np.vander(xs, deg + 1)
-    ys = Xs @ beta
+    xm = float(xv.mean())
+    xsc = float(np.abs(xv - xm).max())
+    none = {"kind": kind, "beta": None, "r2": None, "xs": None, "ys": None, "lo": None, "hi": None, "warnings": []}
+    if not (np.isfinite(xsc) and xsc > 0) or len(np.unique(xv)) < deg + 1:
+        return dict(none, error=f"rank-deficient: {len(np.unique(xv))} distinct x value(s) for {deg + 1} parameters")
+    Z = np.vander((xv - xm) / xsc, deg + 1)
+    q, rr = np.linalg.qr(Z)
+    bz = np.linalg.solve(rr, q.T @ yv)
+    Zs = np.vander((xs - xm) / xsc, deg + 1)
+    ys = Zs @ bz
+    T = np.zeros((deg + 1, deg + 1))
+    for j in range(deg + 1):  # ((x - xm)/xsc)**(deg-j) in powers of x, highest first
+        pc = np.polynomial.polynomial.polypow([-xm / xsc, 1 / xsc], deg - j)[::-1]
+        T[deg + 1 - len(pc):, j] = pc
+    beta = T @ bz
+    resid = yv - Z @ bz
+    nn, p = Z.shape
+    warnings = []
     lo = hi = None
-    if ci:
-        nn, p = X.shape
-        resid = yv - X @ beta
-        s2 = resid @ resid / max(nn - p, 1)
-        cov = s2 * np.linalg.pinv(X.T @ X)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Xs, cov, Xs))
-        t = stats.t.ppf(0.975, max(nn - p, 1))
+    if ci and nn - p < 1:
+        warnings.append(f"no residual degree of freedom ({nn} points, {p} parameters): no confidence band")
+    elif ci:
+        s2 = resid @ resid / (nn - p)
+        ri = np.linalg.inv(rr)
+        se = np.sqrt(np.einsum("ij,jk,ik->i", Zs, s2 * ri @ ri.T, Zs))
+        t = stats.t.ppf(0.975, nn - p)
         lo, hi = ys - t * se, ys + t * se
-    r2 = 1 - ((yv - X @ beta) ** 2).sum() / ((yv - yv.mean()) ** 2).sum() if kind == "linear" else None
-    return {"kind": kind, "beta": beta, "r2": r2, "xs": xs, "ys": ys, "lo": lo, "hi": hi}
+    sst = ((yv - yv.mean()) ** 2).sum()
+    r2 = (1 - (resid @ resid) / sst if sst > 0 else np.nan) if kind == "linear" else None
+    return {"kind": kind, "beta": beta, "r2": r2, "xs": xs, "ys": ys, "lo": lo, "hi": hi, "warnings": warnings}
 
 
 def pca(X, scale=True) -> dict:
@@ -284,12 +303,16 @@ def pca(X, scale=True) -> dict:
     A = np.asarray(X, float)
     keep = np.isfinite(A).all(axis=1)
     A = A[keep]
+    if len(A) < 2:  # review #34 SP-M3
+        raise ValueError(f"PCA needs at least 2 complete rows, got {len(A)}")
     A = A - A.mean(axis=0)
     if scale:
         sd = A.std(axis=0, ddof=1)
         A = A / np.where(sd == 0, 1, sd)
     U, S, Vt = np.linalg.svd(A, full_matrices=False)
     var = S ** 2 / (len(A) - 1)
+    if not var.sum() > 0:
+        raise ValueError("PCA: every column is constant, there is no variance to explain")
     return {"scores": U * S, "pve": var / var.sum(), "sdev": np.sqrt(var), "rotation": Vt.T, "keep": keep}
 
 
@@ -310,10 +333,18 @@ def conf_ellipse(x, y, level=0.95) -> dict:
 
 
 def hist_edges(values, bins=30, binwidth=None) -> np.ndarray:
-    """Bin edges: a fixed width from the minimum, or numpy's equal bins."""
+    """Bin edges: a fixed width from the minimum (the last edge is >= the maximum, so no value is lost; review #34
+    QA-M1), or numpy's equal bins."""
     v = _num(values)
     if binwidth:
-        return np.arange(v.min(), v.max() + float(binwidth), float(binwidth))
+        bw = float(binwidth)
+        if not (math.isfinite(bw) and bw > 0):
+            raise ValueError("binwidth must be a positive number")
+        k = max(1, math.ceil((v.max() - v.min()) / bw))
+        edges = v.min() + bw * np.arange(k + 1)
+        if edges[-1] < v.max():
+            edges = np.append(edges, v.min() + bw * (k + 1))
+        return edges
     return np.histogram_bin_edges(v, bins=int(bins))
 
 
@@ -359,9 +390,12 @@ def heatmap_order(M, scale="row", cluster_rows=True, cluster_cols=True, distance
 
 
 def volcano_classes(fc, p, fc_thr=1.0, p_thr=0.05) -> dict:
-    """'Up' (fc >= thr and p < p_thr), 'Down' (fc <= -thr and p < p_thr) or 'NS', with -log10 p (p clipped at the
-    smallest float). Rows with a missing value dropped. -> {fc, nlp, cls, keep, counts}"""
-    f = np.array([_to_float(v) for v in fc]); pv = np.array([_to_float(v) for v in p])
+    """'Up' (fc >= thr and p < p_thr), 'Down' (fc <= -thr and p < p_thr) or 'NS', with -log10 p (p = 0 clipped at the
+    smallest float). Rows with a missing value, or a p outside [0, 1] (negative, -inf, > 1: not a p-value), are
+    dropped and counted (review #34 SP-H3). -> {fc, nlp, cls, keep, counts, invalid_p}"""
+    f = np.array([_to_float(v) for v in fc], float); pv = np.array([_to_float(v) for v in p], float)
+    bad_p = ~np.isnan(pv) & ((pv < 0) | (pv > 1))
+    pv = np.where(bad_p, np.nan, pv)
     pv = np.clip(pv, np.finfo(float).tiny, None)
     nlp = -np.log10(pv)
     keep = np.isfinite(f) & np.isfinite(nlp)
@@ -369,7 +403,8 @@ def volcano_classes(fc, p, fc_thr=1.0, p_thr=0.05) -> dict:
     up = (f >= fc_thr) & (pv < p_thr)
     down = (f <= -fc_thr) & (pv < p_thr)
     cls = np.select([down, up], ["Down", "Up"], "NS")
-    return {"fc": f, "nlp": nlp, "cls": cls, "keep": keep, "counts": {k: int((cls == k).sum()) for k in ("Up", "Down", "NS")}}
+    return {"fc": f, "nlp": nlp, "cls": cls, "keep": keep, "counts": {k: int((cls == k).sum()) for k in ("Up", "Down", "NS")},
+            "invalid_p": int(bad_p.sum())}
 
 
 # ---------------------------------------------------------------- tables and series
@@ -381,9 +416,13 @@ def _to_float(v):
     return f
 
 
-def load_table(path, sheet=0) -> dict:
+def load_table(path, sheet=0, encoding=None) -> dict:
     """Read CSV / TSV / TXT (separator sniffed among , ; tab and space) or XLSX (openpyxl, imported only then) into
-    {column: list}; numbers become floats, empty cells None. sheet: index or name for workbooks."""
+    {column: list}; numbers become floats, empty cells None. sheet: index or name for workbooks.
+    Text files are decoded strictly (UTF-8 with or without BOM, or the given encoding): a file that does not decode
+    raises ValueError instead of replacing characters such as the micro sign (review #34 QA-M3). Quoted cells may
+    span lines. Repeated headers are renamed as pandas does (E, E.1, E.2; SP-H2). A row with more non-empty cells
+    than the header raises ValueError (QA-L1). Rows with no value are dropped from CSV and XLSX alike."""
     path = Path(path)
     suf = path.suffix.lower()
     if suf in (".xlsx", ".xlsm"):
@@ -392,8 +431,13 @@ def load_table(path, sheet=0) -> dict:
         ws = wb.worksheets[sheet] if isinstance(sheet, int) else wb[sheet]
         rows = [list(r) for r in ws.iter_rows(values_only=True)]
         wb.close()
+        rows = [r for r in rows if any(c is not None and str(c).strip() != "" for c in r)]
     else:
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        try:
+            text = path.read_bytes().decode(encoding or "utf-8-sig")
+        except UnicodeDecodeError as e:
+            raise ValueError(f"{path.name}: not {encoding or 'UTF-8'} text ({e.reason} at byte {e.start}); "
+                             "pass encoding=, e.g. 'cp1252' or 'latin-1'") from None
         if suf in (".tsv", ".tab"):
             delim = "\t"
         else:
@@ -401,12 +445,23 @@ def load_table(path, sheet=0) -> dict:
                 delim = csv.Sniffer().sniff(text[:20000], delimiters=",;\t ").delimiter
             except csv.Error:
                 delim = ","
-        rows = [r for r in csv.reader(text.splitlines(), delimiter=delim) if any(c.strip() for c in r)]
+        rows = [r for r in csv.reader(io.StringIO(text), delimiter=delim) if any(c.strip() for c in r)]
     if not rows:
         return {}
-    head = [str(h).strip() if h is not None else f"col{i + 1}" for i, h in enumerate(rows[0])]
+    head, seen = [], set()
+    for i, h in enumerate(rows[0]):
+        h = str(h).strip() if h is not None and str(h).strip() != "" else f"col{i + 1}"
+        base, k = h, 0
+        while h in seen:
+            k += 1
+            h = f"{base}.{k}"
+        seen.add(h)
+        head.append(h)
     out = {h: [] for h in head}
-    for r in rows[1:]:
+    for n, r in enumerate(rows[1:], 2):
+        extra = [c for c in r[len(head):] if c is not None and str(c).strip() != ""]
+        if extra:
+            raise ValueError(f"row {n} has {len(head) + len(extra)} or more cells but the header has {len(head)}: {extra[:3]}")
         for i, h in enumerate(head):
             c = r[i] if i < len(r) else None
             if isinstance(c, str):
@@ -414,8 +469,10 @@ def load_table(path, sheet=0) -> dict:
                 if c == "":
                     c = None
                 else:
-                    f = _to_float(c)
-                    c = f if np.isfinite(f) or c.lower() in ("nan", "inf", "-inf") else c
+                    try:
+                        c = float(c)  # 1e400 -> inf, as pandas reads it (QA-L3)
+                    except ValueError:
+                        pass
             out[h].append(c)
     return out
 
@@ -458,7 +515,8 @@ def series(table: dict, x=None, y=None, sample=None, pairs=False, order=None, so
         if y is not None:
             ys = [c.strip() for c in y.split(",")] if isinstance(y, str) else list(y)
         else:
-            ys = [c for c in cols if c != x and all(v is None or isinstance(v, (int, float)) for v in d[c])]
+            ys = [c for c in cols if c != x and all(v is None or (isinstance(v, (int, float)) and not isinstance(v, bool))
+                                                     for v in d[c])]
         if order:
             order = [o.strip() for o in order.split(",")] if isinstance(order, str) else list(order)
             ys = [c for c in order if c in ys]
@@ -494,6 +552,9 @@ def stack_spectra(ser, normalize=True, offset=None, smooth_window=0, first_on_to
     if xlim is not None:
         lo, hi = xlim
         ser = [(n, xv[(xv >= lo) & (xv <= hi)], yv[(xv >= lo) & (xv <= hi)]) for n, xv, yv in ser]
+        empty = [n for n, xv, _ in ser if len(xv) == 0]
+        if empty:  # review #34 QA-L4
+            raise ValueError(f"no points inside xlim {tuple(xlim)} for {', '.join(map(str, empty))}")
     proc = []
     for n, xv, yv in ser:
         yv = smooth(yv, smooth_window)
@@ -542,15 +603,22 @@ def bet(p, v, branch=None, bet_range=(0.05, 0.30)) -> dict:
         ads[:kmax + 1] = True
     o = np.argsort(pp[ads])
     area, C = bet_area(pp[ads][o], vv[ads][o], *bet_range)
-    return {"S_BET_m2_g": area, "C": C, "ads": ads, "p": pp, "v": vv}
+    warnings = []
+    if np.isfinite(C) and not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
+        warnings.append(f"inadmissible BET fit (C = {C:.4g}, area = {area:.4g}): choose another P/P0 range")
+    return {"S_BET_m2_g": area, "C": C, "ads": ads, "p": pp, "v": vv, "admissible": not warnings, "warnings": warnings}
 
 
 def tauc(x, A, transition="direct", fit_range=None, energy_input=False, normalize=True) -> dict:
     """Tauc band gap: h nu = 1239.84 / wavelength (nm) unless energy_input; y = (A h nu)^2 (direct) or ^(1/2)
     (indirect), optionally scaled to 1; linear fit over fit_range (eV) or around the steepest point between 10 % and
     85 % of the maximum (window of max(3, n/30) points each side); Eg = the x intercept.
-    -> {Eg_eV, slope, intercept, hv, y, window (mask)} (Eg nan with fewer than 3 points in the window)"""
+    -> {Eg_eV, slope, intercept, hv, y, window (mask over hv), keep (mask over the input), admissible, warnings}
+    (Eg nan with fewer than 3 points in the window). Points with a missing value or a non-positive wavelength are
+    dropped and shown in keep (review #34 QA-M2); a window with a slope <= 0 is reported as inadmissible (SP-M2)."""
     xv, av = np.asarray(x, float), np.asarray(A, float)
+    keep = np.isfinite(xv) & np.isfinite(av) & (xv > 0)
+    xv, av = xv[keep], av[keep]
     pw = 2.0 if transition == "direct" else 0.5
     hv = xv if energy_input else 1239.84 / xv
     yv = np.clip(av * hv, 0, None) ** pw
@@ -571,8 +639,11 @@ def tauc(x, A, transition="direct", fit_range=None, energy_input=False, normaliz
         w[max(0, k0 - half):k0 + half + 1] = True
     if w.sum() >= 3:
         k, b0 = np.polyfit(hv[w], yv[w], 1)
-        return {"Eg_eV": -b0 / k, "slope": k, "intercept": b0, "hv": hv, "y": yv, "window": w}
-    return {"Eg_eV": np.nan, "slope": np.nan, "intercept": np.nan, "hv": hv, "y": yv, "window": w}
+        warnings = [] if k > 0 else [f"inadmissible Tauc window: slope {k:.4g} <= 0, Eg has no meaning"]
+        return {"Eg_eV": -b0 / k, "slope": k, "intercept": b0, "hv": hv, "y": yv, "window": w, "keep": keep,
+                "admissible": not warnings, "warnings": warnings}
+    return {"Eg_eV": np.nan, "slope": np.nan, "intercept": np.nan, "hv": hv, "y": yv, "window": w, "keep": keep,
+            "admissible": False, "warnings": ["fewer than 3 points in the fit window"]}
 
 
 # ---------------------------------------------------------------- plots (Matplotlib)
@@ -596,7 +667,7 @@ def plot_scatter_fit(groups: dict, fit="linear", ci=True, palette_name="okabe", 
         if fit:
             f = fit_line(x, y, fit, ci)
             fits[g] = f
-            if f is not None:
+            if f is not None and f["ys"] is not None:
                 ax.plot(f["xs"], f["ys"], color=c, lw=1.5, zorder=4)
                 if f["lo"] is not None:
                     ax.fill_between(f["xs"], f["lo"], f["hi"], color=c, alpha=0.15, lw=0, zorder=1)
