@@ -287,6 +287,49 @@ function mprFile({ ids, rows, setText = '', log = null, date = '12/17/26', start
   ok(o.messages.some(m => m.kind === 'warn' && /incomplete/.test(m.text)), 'IO-H4 the reader shows the note as a warning');
 }
 
+/* ---------- fix round 3: the #43 review (Codex) counterexamples ---------- */
+{
+  // #43 finding 1: a version 3 data module (EC-Lab 11.50 and later: 65-byte module header, u16 codes, records at 406)
+  // cut at its end; the start 100 in the zero padding must not win and read 18 zero rows as points
+  const v3 = lost => {
+    const n = 101, b = new Uint8Array(52 + 65 + 406 + n * 17), dv = new DataView(b.buffer);
+    const put = (o, t) => t.split('').forEach((ch, i) => { b[o + i] = ch.charCodeAt(0); });
+    put(0, 'BIO-LOGIC MODULAR FILE\x1a'); put(52, 'MODULE' + 'VMP data'.padEnd(10) + 'data'.padEnd(25));
+    dv.setUint32(93, 4294967295, true); dv.setUint32(97, 406 + n * 17, true); dv.setUint32(101, 3, true); dv.setUint32(105, 11, true);
+    put(109, '01/01/26'); dv.setUint32(117, n, true); b.set([4, 1, 0, 4, 0, 6, 0, 8, 0], 121);
+    for (let i = 0; i < n; i++) { const q = 523 + i * 17; b[q] = 1; dv.setFloat64(q + 1, 500 + i, true); dv.setFloat32(q + 9, 0.02 * i, true); dv.setFloat32(q + 13, 3, true); }
+    return b.slice(0, b.length - lost);
+  };
+  for (const [lost, n] of [[0, 101], [17, 100], [18, 99], [306, 83], [307, 82], [340, 81]]) {
+    const p = IO.Mpr.parse(v3(lost));
+    ok(p.rows.length === n && p.rows[0][1] === 500 && p.rows.at(-1)[1] === 500 + n - 1 && !p.rows.some(r => r[1] === 0), `#43-1 v3 .mpr cut by ${lost} bytes: ${p.rows.length} real points`);
+    ok(lost ? /incomplete: it holds \d+ of the 101 points/.test(p.meta.note) : !p.meta.note, `#43-1 v3 cut by ${lost}: note`);
+  }
+}
+{
+  // #43 finding 2: runs of incomplete rows, a last incomplete row, the whole unit token, typographic impedance headers
+  const read = async (h, a) => { const d = await IO.readInstrumentFile('series.csv', enc([h, ...a].map(r => r.join(',')).join('\n'))); return { d, tab: d.tables[0] && d.tables[0].tab }; };
+  const base = () => Array.from({ length: 41 }, (_, i) => [i, (20 - Math.abs(20 - i)) * 10000, 3]);
+  const H = ['Time (s)', 'Potential (µV)', 'Current (mA)'];
+  for (const gaps of [[12], [12, 13], [1], [40], [39, 40], [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]]) {
+    const a = base(); for (const i of gaps) { a[i][1] = ''; a[i][2] = ''; }
+    const { d, tab } = await read(H, a);
+    ok(tab && tab.n === 41 - gaps.length && JSON.stringify(tab.dropped) === JSON.stringify(gaps) && d.messages.some(m => m.kind === 'warn' && /left out/.test(m.text)), `#43-2 rows ${gaps} without E and I: ${tab && tab.n} kept, dropped ${tab && tab.dropped}`);
+  }
+  for (const u of ['10^-6 A', 'A2', 'pA DC', 'pA/Hz', 'µA rms', 'a.u.']) {
+    const { d, tab } = await read(['Time (s)', 'Potential (µV)', `Current (${u})`], base());
+    ok(tab && tab.unitError && !d.plain.length && d.messages.some(m => m.kind === 'crit'), `#43-2 unit token refused: ${u}`);
+  }
+  let r = await read(['Time (s)', 'Potential (V)', 'Current pA'], base());
+  near(r.tab.cols.I[0], 3e-12, 1e-24, '#43-2 bare "Current pA" read as pA');
+  r = await read(['Time (s)', 'Potential (V vs Ag/AgCl)', 'Current (mA)'], base());
+  ok(r.tab && r.tab.cols.E[1] === 10000 && !r.tab.unitError, '#43-2 a reference electrode after "vs" is not part of the unit');
+  for (const h of [['Frequency (Hz)', 'Z′ (Ω)', '−Z″ (Ω)'], ['Frequency (Hz)', 'Z’ (Ω)', '–Z” (Ω)']]) {
+    r = await read(h, base());
+    ok(!r.d.plain.length && !r.d.tables.length && r.d.messages.some(m => m.kind === 'crit' && /impedance/.test(m.text)), `#43-2 impedance header refused: ${h.join(' ')}`);
+  }
+}
+
 /* ---------- workbook writer and CSV ---------- */
 {
   const x = await IO.writeXlsx([{ name: 'CV 1', rows: [['E (V)', 'I (mA)'], [0.1, 1.5], [0.2, -2e-7], ['note & <x>', null]] }, { name: 'Info', rows: [['a']] }]);
@@ -304,5 +347,5 @@ function mprFile({ ids, rows, setText = '', log = null, date = '12/17/26', start
 }
 
 // last, so that a test run with one patch removed reaches the behaviour checks first
-ok(JSON.stringify(patchIds(tool)) === JSON.stringify(['IO-H2', 'IO-M2', 'IO-M2b', 'IO-H1', 'IO-H2b', 'IO-M1', 'IO-L1', 'IO-H4', 'IO-H4b', 'IO-H4c', 'IO-H4d', 'IO-L2']), 'recorded patches: ' + patchIds(tool).join(' '));
+ok(JSON.stringify(patchIds(tool)) === JSON.stringify(['IO-H2', 'IO-M2', 'IO-M2b', 'IO-H1', 'IO-H1b', 'IO-H2b', 'IO-M1', 'IO-L1', 'IO-H4f', 'IO-H4', 'IO-H4b', 'IO-H4e', 'IO-H4c', 'IO-H4d', 'IO-L2']), 'recorded patches: ' + patchIds(tool).join(' '));
 console.log(`ok instrument-io: ${n} checks`);
