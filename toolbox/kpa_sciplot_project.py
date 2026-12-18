@@ -14,6 +14,7 @@ Entry points:
     dialogs: fit_values / apply_fit(gid, to_scatter=True, fit=..., s_0=...); sample_label_values / set_sample_label(gid, i, label=..., show=...) / reset_sample_label; plot_details(gid, focus) -> PlotDetails with tabs, edit(**fields), select(i), add(), delete(), up(), down(), apply_to_all(), set_palette(id), switch_tab(name), edit_refline(i, value=, ls=, color=), add_refline(orient), delete_refline(i), apply(), ok(); helpers hit_at(hits, px, py), px_to_data(axes, ...), fmt_num, render_dpi, wheel_zoom, zoom_choices, series_fields(kind), KIND_OPTS, MARKERS, HATCHES, FIT_TYPES
     objects and history: rename(id, name), duplicate(id), delete(id), graphs_using_book(id), undo(), redo(); drawing: render(gid, dpi) -> {png, hits, axes, results}, export(gid, fmt, dpi), export_panel(gids, ncol, tags, fmt, dpi)
     read_xlsx_rows(path_or_bytes, sheet=None) -> (sheet, rows, sheet_names); best_sheet(workbook); KINDS, DEFAULT_OPTS, DEFAULT_SIZE, SAMPLES
+    files to save: export_values(gid), export_file(gid, fmt, dpi, transparent, name) / export_panel_file(gids, ncol, tags, fmt, dpi, name) -> {name (.tif for tiff), mime, data bytes}; panel_values(); copy_image_png(gid) -> PNG bytes at 300 dpi; project_file() -> {name, mime application/json, data}; MIME, export_filename(name, fmt)
 
 Returns: The project as plain JSON-ready dicts (books, graphs, open, active, seq), the same .sciplot.json the web app saves and opens; commands change it in place and return the new object where there is one.
 
@@ -21,7 +22,7 @@ Requires: openpyxl (optional, imported inside a function)  (Python >= 3.11; CI u
 
 Limits: A port of the project state of docs/app.js, not of its screen: tabs are only the open/active lists, the worksheet editor is not ported, and the graph window methods take image pixels and the hit under the pointer (hit_at on view(gid)['hits']) and return what to show; drawing the boxes, rubber band and dialogs is the app's. Dialog fields take typed values as the user gave them (each edit() key is one change event, read at once as the web dialog does); the browser's own form clean-up (lower-case colours, a select value not in its list, invalid numbers) is not modelled. Autosave and user templates in localStorage are left to the app (to_json, user_templates). Where the web app asks the user, the method takes the answer (unstack_long) or a helper lists what would be affected (graphs_using_book, graphs_using_columns). Unstack, formulas and drawing need the engine. Excel: .xlsx/.xlsm through openpyxl, laid out like SheetJS header:1 (used range, empty cells as "", cached formula values, so a formula never computed by Excel reads as empty); .xls, .xlsb and .ods are refused. Kept from upstream: copy format, templates and style_of fail on a graph missing one of theme, font, fontsize, palette, size, frame (the web app throws there too); graph names from plot(name=...) keep letters, digits and spaces and are cut at 24 UTF-16 units. Only four of the fifteen sample CSV files are vendored in sources/ (eis, cv_scanrate, lsv_oer, cdl); open_sample takes the CSV text. Kept from upstream: after Plot Details apply(), the dialog's working series and reference-line lists are the graph's own, so later edits in the same dialog change the graph at once without an undo step, and the context-menu Rescale, Copy image and Export act on the active graph.
 
-Validation: tests/test_sciplot_project.py (24 tests). Parity: the original app.js (read from sources/) runs in Node with its screen stubbed (no DOM; dialogs press OK with given values; confirm and prompt answer as told; the Python engine replaced by a deterministic mock that is the same on both sides); command scripts are played on the original and on the port and the project JSON, the error state and the undo/redo depths are compared after every step: a hand-written session of 50 commands over every dialog and command, file imports and the vendored samples with undo/redo and project reload, a 65-step undo limit script, and six random sessions of 70 commands generated from the project state (420 steps, 305 of them changing the project, none failing). Graph window and dialogs (wave 14): the original graphMouseDown, startDrag, startRubber, graphDblClick, graphContext, fitDialog, sampleLabelDialog and plotDetails run with the hit and pointer position given (mouse moves and release sent as document events, the dialog's form giving back typed values, the real tab bind handlers clicked); a click/drag/zoom/menu session of 124 steps on linear and log axes, a Plot Details session of 66 steps over five graph kinds (series edits, fit field show/hide, add/delete/reorder, apply to all, palette, options with dependent fields, reference lines, apply then more edits, OK, undo), the dialog field lists, KIND_OPTS, MARKERS, HATCHES and FIT_TYPES, and fmtNum/renderDpi on 530 values agree step by step. Deliberately broken ports (undo depth, toFixed rounding, UTF-16 name cut, clean, context-menu order, rubber minimum, drag threshold, dialog apply copy, fit_extend clean-up, empty number fields, added series column, sample-label bold, pH field rule, text-tool clamp, refline digits, dependent options redraw) are caught. Behaviour: defaults, refused plots without an undo step, undo limit and redo clearing, deleting a workbook with its graphs, project round trip and refusal of non-projects, engine sync and long-table unstack, results to workbook, .xlsx import (best sheet, offset range, dates, uncached formula), rendering, export, panel and formulas through SCIPLOT-STUDIO-01, interaction on a real render (hover, legend drag, rubber zoom, zoom and re-render resolution), view helpers, import without numpy, pandas or openpyxl.
+Validation: tests/test_sciplot_project.py (24 tests) and tests/test_sciplot_code_export.py (export files: dialog defaults, file names and MIME types against the original app.js in Node, the engine's arguments, copy-image PNG at 300 dpi, panel order and column fallback, project file). Parity: the original app.js (read from sources/) runs in Node with its screen stubbed (no DOM; dialogs press OK with given values; confirm and prompt answer as told; the Python engine replaced by a deterministic mock that is the same on both sides); command scripts are played on the original and on the port and the project JSON, the error state and the undo/redo depths are compared after every step: a hand-written session of 50 commands over every dialog and command, file imports and the vendored samples with undo/redo and project reload, a 65-step undo limit script, and six random sessions of 70 commands generated from the project state (420 steps, 305 of them changing the project, none failing). Graph window and dialogs (wave 14): the original graphMouseDown, startDrag, startRubber, graphDblClick, graphContext, fitDialog, sampleLabelDialog and plotDetails run with the hit and pointer position given (mouse moves and release sent as document events, the dialog's form giving back typed values, the real tab bind handlers clicked); a click/drag/zoom/menu session of 124 steps on linear and log axes, a Plot Details session of 66 steps over five graph kinds (series edits, fit field show/hide, add/delete/reorder, apply to all, palette, options with dependent fields, reference lines, apply then more edits, OK, undo), the dialog field lists, KIND_OPTS, MARKERS, HATCHES and FIT_TYPES, and fmtNum/renderDpi on 530 values agree step by step. Deliberately broken ports (undo depth, toFixed rounding, UTF-16 name cut, clean, context-menu order, rubber minimum, drag threshold, dialog apply copy, fit_extend clean-up, empty number fields, added series column, sample-label bold, pH field rule, text-tool clamp, refline digits, dependent options redraw) are caught. Behaviour: defaults, refused plots without an undo step, undo limit and redo clearing, deleting a workbook with its graphs, project round trip and refusal of non-projects, engine sync and long-table unstack, results to workbook, .xlsx import (best sheet, offset range, dates, uncached formula), rendering, export, panel and formulas through SCIPLOT-STUDIO-01, interaction on a real render (hover, legend drag, rubber zoom, zoom and re-render resolution), view helpers, import without numpy, pandas or openpyxl.
 
 Example:
     import json
@@ -46,7 +47,7 @@ License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/app.js, commit cde89d
 
 Sources:
     components/plotting/sciplot_sheet.py @ git blob 1ae859f010e9ecad75a228268caa5fd0bf22ec84 (embedded)
-    components/plotting/sciplot_project.py @ git blob 0940102eb44f602839cb288d3af314175ba1a35f
+    components/plotting/sciplot_project.py @ git blob a498ca27fddd3ab7933c332ca8f13aa6a28652f3
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -77,6 +78,7 @@ the SIL Open Font License 1.1 — see docs/fonts/LICENSE-Liberation.txt.
 from __future__ import annotations
 from decimal import Decimal
 from decimal import ROUND_HALF_UP
+import base64
 import copy
 import json
 import math
@@ -798,6 +800,8 @@ sh = _kpa_embed('sciplot_sheet', _KPA_SRC_sciplot_sheet)
 #     copyFormat/pasteFormat -> copy_format / paste_format             applyTemplateDialog -> apply_template
 #     openSample -> open_sample         saveProject/openProjectFile/loadProject -> to_json / load
 #     undo / redo                       renderGraph / exportDialog / panelDialog -> render / export / export_panel
+#     download (files to save)          exportDialog / panelDialog / copyImage / saveProject ->
+#                                       export_file / export_panel_file / copy_image_png / project_file
 #
 # Graph window (the image is drawn by the app; positions are image pixels of the last ``render``):
 #
@@ -2035,6 +2039,52 @@ class Project:
             raise ValueError("no graph selected")
         return self.engine.export_panel(json.dumps({"graphs": gs, "ncol": int(_or(_js_number(ncol), 2)), "tags": tags},
                                                    ensure_ascii=False), fmt, int(dpi), False)
+
+    # ---- files to save (exportDialog / panelDialog / copyImage / saveProject)
+    def export_values(self, gid) -> dict:
+        """The export dialog's starting values: png, 600 dpi, opaque, file name = graph name."""
+        return {"fmt": "png", "dpi": 600, "tr": False, "name": self._graph(gid)["name"]}
+
+    def export_file(self, gid, fmt: str = "png", dpi: int = 600, transparent: bool = False,
+                    name: str | None = None) -> dict:
+        """What the export dialog downloads: {"name", "mime", "data": bytes}. The file name is
+        ``name or graph name`` plus the format's extension (``.tif`` for tiff)."""
+        g = self._graph(gid)
+        b64 = self.export(gid, fmt, dpi, transparent)
+        return {"name": export_filename(name or g["name"], fmt), "mime": MIME[fmt], "data": base64.b64decode(b64)}
+
+    def panel_values(self) -> dict:
+        """The figure (panel) dialog's starting values: every graph ticked, min(2, graphs) columns,
+        tags (a), pdf, 600 dpi, file name Figure."""
+        if not self.P["graphs"]:
+            raise ValueError("Chưa có graph nào")
+        v = {"ncol": min(2, len(self.P["graphs"])), "tags": "(a)", "fmt": "pdf", "dpi": 600, "name": "Figure"}
+        for g in self.P["graphs"]:
+            v["g_" + str(g["id"])] = True
+        return v
+
+    def export_panel_file(self, gids, ncol: int = 2, tags: str = "(a)", fmt: str = "pdf", dpi: int = 600,
+                          name: str = "Figure") -> dict:
+        """What the figure dialog downloads: {"name", "mime", "data": bytes}. The file name is
+        ``name`` as typed (empty stays empty, as upstream) plus the extension."""
+        b64 = self.export_panel(gids, ncol, tags, fmt, dpi)
+        return {"name": export_filename(name, fmt), "mime": MIME[fmt], "data": base64.b64decode(b64)}
+
+    def copy_image_png(self, gid) -> bytes:
+        """The PNG bytes (300 dpi) "Copy image" puts on the clipboard as image/png."""
+        return base64.b64decode(self.copy_image(gid))
+
+    def project_file(self) -> dict:
+        """What "Save project" downloads: {"name", "mime": application/json, "data": bytes}."""
+        return {"name": self.project_filename(), "mime": "application/json", "data": self.to_json().encode("utf-8")}
+
+
+MIME = {"png": "image/png", "pdf": "application/pdf", "svg": "image/svg+xml", "tiff": "image/tiff"}
+
+
+def export_filename(name: str, fmt: str) -> str:
+    """``name.ext`` as the export dialogs write it: tiff is saved as ``.tif``."""
+    return f"{name}.{'tif' if fmt == 'tiff' else fmt}"
 
 
 def _js_truthy(v) -> bool:

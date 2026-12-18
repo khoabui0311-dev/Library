@@ -30,10 +30,10 @@ can take from the Library today. Levels used below:
 |---|---:|---:|---:|---:|---:|
 | Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
 | Thuan UI layer (not catalogued) | 12 areas | 12 areas (11 full, 1 partial) | 0 | 0 | 0 |
-| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 33 (26 full, 7 partial) | 0 | 0 | 4 |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 35 (28 full, 7 partial) | 0 | 0 | 2 |
 | SciPlotStudio features outside the catalogue | 13 | 13 (waves 8, 10, 11) | 0 | 0 | 0 |
 
-Counts updated after wave 15; the paragraph below describes the state before wave 1, kept for the record (see
+Counts updated after wave 16; the paragraph below describes the state before wave 1, kept for the record (see
 **Progress** for what each wave added).
 
 The Library covers the **generic** layer well (text/table import, OLS, peak
@@ -124,7 +124,7 @@ the page lines themselves, marked VERBATIM EA/PZ with their line numbers).
 | SP27 | area fill, XY plot | `kpa_overlay_plot.py`, `kpa_peak_area.py` | TOOL |
 | SP28 | spectra (offset/stacked) | `kpa_overlay_plot.py` | TOOL-partial |
 | SP29, SP30 | multi-panel figure, export | `kpa_pub_figure.py`, `kpa_journal_preflight.py` | TOOL |
-| SP31, SP32 | browser download/copy image, code export | — | NONE (P3) |
+| SP31, SP32 | browser download/copy image, code export | `kpa_sciplot_project.py` (wave 16: the files the export, figure, copy-image and save dialogs produce, with name, MIME type and bytes; putting them on the clipboard or disk is the app's job); `kpa_sciplot_quick.py` (wave 16: the quick-plot page's glue.py unchanged, its `_code` writes the reproducible script) | TOOL |
 | SP33 | line/bar/histogram/box statistics | `kpa_sciplot_plots.py` (wave 10, all plots); `kpa_sciplot.py` (numpy-only computations) | TOOL |
 | SP34 | PCA with confidence ellipse, heatmap | `kpa_sciplot_plots.py` (wave 10: PCA plot, clustered heatmap); `kpa_sciplot.py` (computations) | TOOL |
 | SP35 | lsv (η@10 mA cm⁻²), tafel, cv, cdl, nyquist, RHE conversion | `kpa_sciplot_plots.py` (wave 10, Python plots and numbers); `kpa_echem_basic.mjs` (JS) | TOOL |
@@ -212,6 +212,13 @@ are in the Library.
   `kpa_instrument_io.mjs`. The page's own lines are copied unchanged (18 blocks checked line by line against the HTML);
   only thin setters around them are new. The "transients" row was Trasatti, already ported in wave 3. Not ported: the
   per-analysis sheet layouts of buildWorkbook, and every drawing.
+- **Wave 16 (done):** the last two SciPlot rows. `toolbox/kpa_sciplot_quick.py` (SCIPLOT-QUICK-01, MIT) is the
+  quick-plot page's `docs/glue.py` unchanged but its import: table text with decimal comma to a DataFrame, one plot
+  of any kind with its result rows, export, results CSV, and the reproducible script (SP32); the test runs the script
+  in a separate process and gets the same numbers. `kpa_sciplot_project.py` gained the files the export, figure,
+  copy-image and save-project dialogs produce (SP31), names and MIME types checked against app.js in Node. Upstream
+  quirk kept: with a wide table the script adds x from the melt settings but the drawing does not. Every SciPlot and
+  Thuan row is now TOOL or TOOL-partial except SP37/SP38 (service worker, docs build hash), not needed.
 
 ## Recommended next tools (in order)
 

@@ -25,6 +25,8 @@ Commands (JS function -> method). Each one that changes the project takes one un
     copyFormat/pasteFormat -> copy_format / paste_format             applyTemplateDialog -> apply_template
     openSample -> open_sample         saveProject/openProjectFile/loadProject -> to_json / load
     undo / redo                       renderGraph / exportDialog / panelDialog -> render / export / export_panel
+    download (files to save)          exportDialog / panelDialog / copyImage / saveProject ->
+                                      export_file / export_panel_file / copy_image_png / project_file
 
 Graph window (the image is drawn by the app; positions are image pixels of the last ``render``):
 
@@ -57,6 +59,7 @@ plays the same command scripts on both, and compares the projects after every st
 """
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import math
@@ -1277,6 +1280,52 @@ class Project:
             raise ValueError("no graph selected")
         return self.engine.export_panel(json.dumps({"graphs": gs, "ncol": int(_or(_js_number(ncol), 2)), "tags": tags},
                                                    ensure_ascii=False), fmt, int(dpi), False)
+
+    # ---- files to save (exportDialog / panelDialog / copyImage / saveProject)
+    def export_values(self, gid) -> dict:
+        """The export dialog's starting values: png, 600 dpi, opaque, file name = graph name."""
+        return {"fmt": "png", "dpi": 600, "tr": False, "name": self._graph(gid)["name"]}
+
+    def export_file(self, gid, fmt: str = "png", dpi: int = 600, transparent: bool = False,
+                    name: str | None = None) -> dict:
+        """What the export dialog downloads: {"name", "mime", "data": bytes}. The file name is
+        ``name or graph name`` plus the format's extension (``.tif`` for tiff)."""
+        g = self._graph(gid)
+        b64 = self.export(gid, fmt, dpi, transparent)
+        return {"name": export_filename(name or g["name"], fmt), "mime": MIME[fmt], "data": base64.b64decode(b64)}
+
+    def panel_values(self) -> dict:
+        """The figure (panel) dialog's starting values: every graph ticked, min(2, graphs) columns,
+        tags (a), pdf, 600 dpi, file name Figure."""
+        if not self.P["graphs"]:
+            raise ValueError("Chưa có graph nào")
+        v = {"ncol": min(2, len(self.P["graphs"])), "tags": "(a)", "fmt": "pdf", "dpi": 600, "name": "Figure"}
+        for g in self.P["graphs"]:
+            v["g_" + str(g["id"])] = True
+        return v
+
+    def export_panel_file(self, gids, ncol: int = 2, tags: str = "(a)", fmt: str = "pdf", dpi: int = 600,
+                          name: str = "Figure") -> dict:
+        """What the figure dialog downloads: {"name", "mime", "data": bytes}. The file name is
+        ``name`` as typed (empty stays empty, as upstream) plus the extension."""
+        b64 = self.export_panel(gids, ncol, tags, fmt, dpi)
+        return {"name": export_filename(name, fmt), "mime": MIME[fmt], "data": base64.b64decode(b64)}
+
+    def copy_image_png(self, gid) -> bytes:
+        """The PNG bytes (300 dpi) "Copy image" puts on the clipboard as image/png."""
+        return base64.b64decode(self.copy_image(gid))
+
+    def project_file(self) -> dict:
+        """What "Save project" downloads: {"name", "mime": application/json, "data": bytes}."""
+        return {"name": self.project_filename(), "mime": "application/json", "data": self.to_json().encode("utf-8")}
+
+
+MIME = {"png": "image/png", "pdf": "application/pdf", "svg": "image/svg+xml", "tiff": "image/tiff"}
+
+
+def export_filename(name: str, fmt: str) -> str:
+    """``name.ext`` as the export dialogs write it: tiff is saved as ``.tif``."""
+    return f"{name}.{'tif' if fmt == 'tiff' else fmt}"
 
 
 def _js_truthy(v) -> bool:
