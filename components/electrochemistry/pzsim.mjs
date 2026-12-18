@@ -1412,6 +1412,30 @@ const PzFit = (() => {
 /* ---------- end VERBATIM UI fit parameters ---------- */
 
 const clone = o => JSON.parse(JSON.stringify(o));
+
+/* review #35 M1: the form fields the engine reads as numbers; the app's problems() does not check that they are
+   numbers, and the engine replaces some missing values silently (T || 298.15, an Omega of NaN acting as 0) */
+const NUMERIC = ['R', 'L', 'a', 'ret', 'reb', 'slen', 'swid', 'padl', 'xp', 'ramp', 'hold', 'rest', 'rest0', 'c0', 'phi0', 'cf',
+  'dp', 'dm', 'op', 'om', 'hp', 'hm', 'T', 'E', 'nu', 'kap', 'eta', 'cdl', 'rp', 'sc', 'sp', 'kc', 'u0', 'rin', 'ratio', 'epsr'];
+const MESH = { nr: 1, nz: 2, nx: 2, ny: 2, nzp: 2 };
+/* problems() of the app plus the checks above: every numeric field a finite number, T above absolute zero, the mesh
+   counts integers at least MESH[k] */
+function inputProblems(p) {
+  const e = problems(p);
+  // numbers, not text: the engine adds to them (p.T + 273.15 with '25' would give '25273.15'); JSON turns NaN into null
+  for (const k of NUMERIC) if (k in p && !(typeof p[k] === 'number' && fin(p[k]))) e.push(`${k} is not a number (${p[k] === undefined ? 'missing' : JSON.stringify(p[k])}).`);
+  if (fin(p.T) && !(p.T > -273.15)) e.push(`T = ${p.T} °C is at or below absolute zero.`);
+  for (const [k, m] of Object.entries(MESH)) if (k in p && !(Number.isInteger(p[k]) && p[k] >= m)) e.push(`${k} must be a whole number of cells, at least ${m} (got ${JSON.stringify(p[k])}).`);
+  return e;
+}
+/* the same for engine parameters in SI units (simulate({ engine })) */
+function engineProblems(P) {
+  const e = [], I = P.ions || {}, g = P.geom || {};
+  for (const k of ['c0', 'Dp', 'Dm', 'Op', 'Om', 'hp', 'hm', 'phi0', 'T']) if (!fin(I[k])) e.push(`ions.${k} is not a number.`);
+  if (fin(I.T) && !(I.T > 0)) e.push(`ions.T = ${I.T} K is not above 0 K.`);
+  for (const k of ['nz', 'nr', 'nx', 'ny']) if (k in g && !(Number.isInteger(g[k]) && g[k] >= (k === 'nr' ? 1 : 2))) e.push(`geom.${k} must be a whole number of cells.`);
+  return e;
+}
 /* the form of a case: DEF with the case's values ('neutral', 'charged', 'eutecto', 'plane', 'bench') and yours */
 function caseParams(name = 'neutral', over = {}) {
   if (name && !CASES[name]) throw new Error(`unknown case ${name}: ${Object.keys(CASES).join(', ')}`);
@@ -1427,9 +1451,12 @@ const caseNote = name => (CASES[name] ? CASES[name].note : '');
    -> { ok, failed, ms, t (s), V (V), q (Pa), out (all stored series), sim (for sim.fields(k), sim.scales, sim.prog) } */
 function simulate(p, { maxMs = 600000, num = null } = {}) {
   let P;
-  if (p && p.engine) P = p.engine;
-  else {
-    const err = problems(p);
+  if (p && p.engine) {
+    P = p.engine;
+    const err = engineProblems(P);
+    if (err.length) return { ok: false, failed: err.join(' '), problems: err };
+  } else {
+    const err = inputProblems(p);
     if (err.length) return { ok: false, failed: err.join(' '), problems: err };
     P = engineParams(p);
   }
@@ -1459,7 +1486,12 @@ function unitResponse(p, tmin, tmax) {
    start the search. -> { E (Pa), k (m4 N-1 s-1), kap (m2), HA, c (m2/s), tPoro, sLnE, sLnK, f (PzFit.mechFit result),
    lp (load profile) } or { error } */
 function mechanicsFit(p, meas, { M0 = null } = {}) {
-  if (problems(p).length) return { error: problems(p).join(' ') };
+  if (inputProblems(p).length) return { error: inputProblems(p).join(' ') };
+  // review #35 L1: arrays of one length; rows with a missing value are counted (they were dropped silently)
+  const nt = meas && meas.t ? meas.t.length : 0;
+  if (!nt || !meas.q || !meas.u || meas.q.length !== nt || meas.u.length !== nt) return { error: `t, q and u must have the same length (${nt}, ${meas && meas.q ? meas.q.length : 0}, ${meas && meas.u ? meas.u.length : 0})` };
+  let dropped = 0;
+  for (let i = 0; i < nt; i++) if (!fin(meas.t[i]) || !fin(meas.q[i]) || !fin(meas.u[i])) dropped++;
   if (p.lkind === 'gradient') return { error: 'a prescribed pressure gradient has no mechanics' };
   const P = engineParams(p), sc = PzSim.scales(P), g = P.geom, three = g.mode === '3d';
   const E0 = P.mech.E, k0 = P.mech.k;
@@ -1477,7 +1509,9 @@ function mechanicsFit(p, meas, { M0 = null } = {}) {
   const f = PzFit.mechFit(PzFit.unitTable(M0.t, M0.uzm), segs, ts, um, { sLo: 1e-3 * tp0 / span, sHi: 1e3 * tp0 / tres });
   if (f.error) return { error: f.error };
   const a = Math.abs(f.a), E = E0 / a, k = f.s * k0 * a, nu = P.mech.nu, HA = E * (1 - nu) / ((1 + nu) * (1 - 2 * nu));
-  return { E, k, kap: k * p.eta, eta: p.eta, nu, HA, c: k * HA, tPoro: fin(sc.ell) ? sc.ell * sc.ell / (k * HA) : NaN, sLnE: f.sLnE, sLnK: f.flat ? NaN : f.sLnK, f, lp, M0 };
+  // review #35 L2: no displacement response gives E = Infinity and kap = 0, not a result
+  if (!(fin(E) && E > 0 && fin(k) && k > 0)) return { error: 'no displacement response: E and the permeability cannot be determined', f, lp, dropped };
+  return { dropped, E, k, kap: k * p.eta, eta: p.eta, nu, HA, c: k * HA, tPoro: fin(sc.ell) ? sc.ell * sc.ell / (k * HA) : NaN, sLnE: f.sLnE, sLnK: f.flat ? NaN : f.sLnK, f, lp, M0 };
 }
 
 /* fit up to five form parameters (keys of FIT_PARAMS: dp, dm, op, om, hp, hm, cf, kap, cdl, rp, sc, sp, kc, u0) to a
@@ -1485,8 +1519,14 @@ function mechanicsFit(p, meas, { M0 = null } = {}) {
    too), fast (coarse mesh first), shift (s, added to meas.t to put it on the simulated clock), progress }. -> PzFit.fitVoltage result ({ params: [{key, v, se, ...}],
    runs, ms, ... }) with the fitted form in .p */
 async function voltageFit(p0, meas, { keys, drift = false, fast = false, shift = 0, progress = null } = {}) {
-  const err = problems(p0);
+  const err = inputProblems(p0);
   if (err.length) throw new Error(err.join(' '));
+  // review #35 L3: keys given, each once; L1: t and V of one length
+  if (!Array.isArray(keys) || !keys.length || keys.length > 5) throw new Error('choose one to five parameters');
+  if (new Set(keys).size !== keys.length) throw new Error(`a parameter is listed twice: ${keys.join(', ')}`);
+  if (!meas || !meas.t || !meas.V || meas.t.length !== meas.V.length) throw new Error(`t and V must have the same length (${meas && meas.t ? meas.t.length : 0}, ${meas && meas.V ? meas.V.length : 0})`);
+  let dropped = 0;
+  for (let i = 0; i < meas.t.length; i++) if (!fin(meas.t[i]) || !fin(meas.V[i])) dropped++;
   const list = keys.map(k => { const q = FP.find(x => x.key === k); if (!q) throw new Error(`${k} cannot be fitted`); const why = whyNot(q, p0); if (why) throw new Error(`${k}: ${why}`); return q; });
   if (!list.length || list.length > 5) throw new Error('choose one to five parameters');
   const P0 = engineParams(p0), tEnd = PzSim.programme(P0.load).tEnd;
@@ -1531,7 +1571,7 @@ async function voltageFit(p0, meas, { keys, drift = false, fast = false, shift =
   });
   const p = clone(p0);
   for (const q of res.params) if (!q.noEffect) p[q.key] = +q.v.toPrecision(4);
-  return { ...res, p };
+  return { ...res, p, dropped };
 }
 
 /* why a parameter cannot be fitted with this form ('' when it can): whyNot of the app, on a form instead of the page */
@@ -1557,4 +1597,4 @@ function applyMechanics(p, m, { load = null } = {}) {
 }
 
 const FIT_PARAMS = FP.map(({ key, name, unit, kind, lo, hi, sc }) => ({ key, name, unit, kind, lo, hi, sc }));
-export { PzSim, PzFit, DEF, CASES, MAT, FIT_PARAMS, caseParams, caseNote, engineParams, problems, simulate, scalesOf, unitResponse, mechanicsFit, applyMechanics, voltageFit, fittable };
+export { PzSim, PzFit, DEF, CASES, MAT, FIT_PARAMS, caseParams, caseNote, engineParams, problems, inputProblems, engineProblems, simulate, scalesOf, unitResponse, mechanicsFit, applyMechanics, voltageFit, fittable };
