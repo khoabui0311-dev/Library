@@ -25,6 +25,11 @@ CASES = {
                                                           'from dep import unit as label\n\nX = label()\n'),
     'D: a top-level for target': ('def k():\n    return 1\n', 'from dep import k as dk\nfor k in range(2):\n    pass\n'),
     'E: a with target and an except name': ('def f():\n    return 1\n', 'from dep import f as g\nwith open(__file__) as f:\n    pass\n'),
+    # fix round 3, #43 finding 7 (Codex): bindings made while a def or class statement runs, and nested imports
+    'F: walrus in a default': ('scale = 2\n\ndef measure():\n    return scale * 3\n', 'from dep import measure\n\ndef f(x=(scale := 9)):\n    pass\n'),
+    'G: walrus in an annotation': ('scale = 2\n\ndef measure():\n    return scale * 3\n', 'from dep import measure\n\ndef f(x: (scale := 9) = 1):\n    pass\n'),
+    'H: walrus in a class base': ('scale = 2\n\ndef measure():\n    return scale * 3\n', 'from dep import measure\n\nclass K((scale := object)):\n    pass\n'),
+    'I: an import nested in a module-scope if': ('scale = 2\n\ndef measure():\n    return scale * 3\n', 'from dep import measure\n\nif True:\n    import math as scale\n'),
 }
 
 
@@ -51,3 +56,11 @@ def test_alias_used_at_import_time_is_defined_in_place(tmp_path, monkeypatch):
     exec(compile(out.read_text(), str(out), 'exec'), ns)
     assert ns['DEFAULT'] == 'mA'
 
+
+def test_nested_import_without_clash_still_bundles(tmp_path, monkeypatch):
+    # an optional import in a try block that no other module binds stays allowed
+    B = load_builder(); monkeypatch.setattr(B, 'ROOT', tmp_path)
+    index = make(tmp_path, 'def unit():\n    return "mA"\n', 'from dep import unit\ntry:\n    import json as js\nexcept ImportError:\n    js = None\nX = unit()\n')
+    ns = {}
+    exec(compile(B.bundle(TOOL, index), 'bundle', 'exec'), ns)
+    assert ns['X'] == 'mA' and ns['js'] is not None

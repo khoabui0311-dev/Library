@@ -20,7 +20,7 @@
  *
  * Limits: Needs complete charge-then-discharge cycles; set chargeDir = -1 when the potential falls on charge. Applied current is a constant magnitude unless the measured current Iarr is given (CC-CV, unequal currents). A sample repeated at the vertex adds one sampling interval to the step. Capacitance from the discharge only; 'battery' disables capacitance and uses the first-step IR drop. RFB polarization fit region is automatic unless lo/hi are given. Not compared with instrument software. With Iarr, ESR is dVir divided by the measured current step at the switch (unequal currents, CC-CV, rest). Pairs are checked (lengths, numbers, time never going back, sd = +-1); rows with a missing value are left out and listed in warnings. rfbCycling uses one Qth (given, or n F C V; both given must agree within 1 %). The CC-CV tail is integrated to the last charging sample. ocvFit takes T (K).
  *
- * Validation: tests/gcd.test.mjs (Node, 51 checks): verbatim Dunn, GCD and RFB blocks identical to the extracted modules; C = 1 F and ESR = 0.5 ohm recovered at three currents, Q = I t, E, 1/2 C dV2, retention 92 % after a 2 %/cycle fade; flow-cell Qth = nFCV, CE 100 % without crossover, EE = CE x VE, fade 5 %/day recovered, ASR and peak power of a linear curve, Nernst E0 and n = 1, crossover current within 1 %, pseudo-OCV E0 within 0.2 %. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/gcd.test.mjs now 77 checks: ESR 0.5 ohm with 20/10 mA currents and in two files of unequal currents, CC-CV ESR near R and Qch including the whole hold, a first charge kept complete with 2IR/window = 0.3, Qth precedence and refusal, input checks, Nernst n = 1 at 333.15 K, pseudo-OCV on the measured charge axis. Each recorded patch and new check was confirmed by removing it.
+ * Validation: tests/gcd.test.mjs (Node, 51 checks): verbatim Dunn, GCD and RFB blocks identical to the extracted modules; C = 1 F and ESR = 0.5 ohm recovered at three currents, Q = I t, E, 1/2 C dV2, retention 92 % after a 2 %/cycle fade; flow-cell Qth = nFCV, CE 100 % without crossover, EE = CE x VE, fade 5 %/day recovered, ASR and peak power of a linear curve, Nernst E0 and n = 1, crossover current within 1 %, pseudo-OCV E0 within 0.2 %. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c): tests/gcd.test.mjs now 77 checks: ESR 0.5 ohm with 20/10 mA currents and in two files of unequal currents, CC-CV ESR near R and Qch including the whole hold, a first charge kept complete with 2IR/window = 0.3, Qth precedence and refusal, input checks, Nernst n = 1 at 333.15 K, pseudo-OCV on the measured charge axis. Each recorded patch and new check was confirmed by removing it.
  *
  * Example:
  *     import {gcdSeries, rfbCycling, RFB} from './kpa_gcd.mjs';
@@ -41,7 +41,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules GCD, RFB and Dunn; GCD/RFB UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/gcd.mjs @ git blob 8ecf6b4273bb61586fd1eda14764d6ce3df4f868
+ *     components/electrochemistry/gcd.mjs @ git blob 6fe87443d8be601fbfe05302d04a77ec1b5ec995
  */
 // KPA-GCD-01: galvanostatic charge-discharge (supercapacitors, batteries) and redox-flow-battery cycling - charge and
 // discharge steps with rest and IR-drop detection, per-cycle capacity, capacitance, energy, CE/EE/VE, ESR, retention,
@@ -1023,12 +1023,21 @@ const amax = a => a.reduce((m, x) => (x > m ? x : m), -Infinity);
 /* input checks of one pair (review of GCD-01, M2): t, V and Iarr of the same length, numbers (numeric text read),
    time never going back (a repeated time is the switch), I finite > 0, sd = ±1. Rows with a missing value are left
    out and listed in `warnings`; they are never read as 0. Returns a cleaned copy. */
-function checkPair(d, k, warnings) {
+function checkPair(d, k, warnings, decimal = '.') {
   if (!(Number.isFinite(d.I) && d.I > 0)) throw new TypeError(`pair ${k}: applied current I (A) must be finite and > 0`);
   if (!d.t || !d.V || d.t.length !== d.V.length) throw new TypeError(`pair ${k}: t and V must have the same length`);
   if (d.Iarr && d.Iarr.length !== d.t.length) throw new TypeError(`pair ${k}: Iarr has ${d.Iarr.length} values for ${d.t.length} times`);
   if (d.sd !== undefined && d.sd !== 1 && d.sd !== -1) throw new TypeError(`pair ${k}: sd must be 1 or -1`);
-  const num = v => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : NaN);
+  // numeric text in plain decimal syntax only; a decimal comma needs decimal: ',' (fix round 3, #43 finding 9: '0,3' is
+  // no longer read as 0.3 without it; text in another form is a gap, never a guess)
+  const NUMTXT = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i, dec = decimal;
+  const num = v => {
+    if (typeof v === 'number') return v;
+    if (typeof v !== 'string' || !v.trim()) return NaN;
+    let t = v.trim();
+    if (dec === ',') { if (t.includes('.')) return NaN; t = t.replace(',', '.'); }
+    return NUMTXT.test(t) ? Number(t) : NaN;
+  };
   const t = [], V = [], I = d.Iarr ? [] : null, miss = [];
   for (let i = 0; i < d.t.length; i++) {
     const a = num(d.t[i]), b = num(d.V[i]), c = d.Iarr ? num(d.Iarr[i]) : 0;
@@ -1045,14 +1054,14 @@ function checkPair(d, k, warnings) {
    current, default -1), label?, cycle?: 'last'|'avg'|n}]
    opts: {chargeDir=+1 (potential rises on charge), rest=true, ir=true, battery=false, twoElectrode=true,
           capacitance='slope'|'int', energy='int'|'half', retentionRef='first'|'max', Qth (C, theoretical capacity),
-          cyclingPair (index; default the file with most cycles), cycle='last'}
+          cyclingPair (index; default the file with most cycles), cycle='last', decimal='.' (',' reads 0,3 as 0.3)}
    -> {rows (one per file, sorted by current), cyc (per cycle of the cycling pair, with retention %), esrFit (ohm),
        r2 (linearity of the lowest-current discharge), noCyc, pairs, main} or {error} */
 function gcdSeries(pairs, opts = {}) {
   const o = { chargeDir: 1, rest: true, ir: true, battery: false, twoElectrode: true, capacitance: 'slope', energy: 'int', retentionRef: 'first', ...opts };
   const two = o.twoElectrode, bat = o.battery, noCyc = [], warnings = [];
   const ps = pairs.map((d0, k) => {
-    const d = checkPair(d0, k, warnings);
+    const d = checkPair(d0, k, warnings, o.decimal);
     const label = d.label ?? `pair ${k + 1}`;
     const info = GCD.build(d.t, d.V, o.chargeDir, { rest: o.rest });
     if (d.Iarr) GCD.refineByCurrent(info, d.Iarr, d.sd ?? -1);

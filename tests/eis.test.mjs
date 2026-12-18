@@ -91,7 +91,7 @@ const between = (a, b) => tool.slice(tool.indexOf('\n', tool.indexOf(a)) + 1, to
   ok(T.logFreqs(1e3, 1, 10).length === 31, 'logFreqs count');
   rejects(() => T.spectrum([1], [1, 2], [1]), 'length check');
 }
-// 6. Review findings of PR #28 (docs/REVIEW-BACKLOG.md). Spectra from closed forms written here and an LCG +
+// 6. Review findings of PR #28 (docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c). Spectra from closed forms written here and an LCG +
 // Box-Muller noise (the reviewers' generator), not from T.model.
 {
   const f81 = Array.from({ length: 81 }, (_, i) => 1e6 * 10 ** (-i / 10));

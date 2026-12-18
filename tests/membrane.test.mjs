@@ -74,7 +74,7 @@ const geo = { kind: 'through', thick: 50, area: 1 };
   ok(M.temperatureSeries(drifting, geo).pl[0].failed.startsWith('not stable'), 'drifting plateau rejected');
   ok(M.temperatureSeries([{ x: 0, T: 25, R: 100 }], geo).arr.error, 'one temperature -> error');
 }
-// 5. Review findings of PR #31 (docs/REVIEW-BACKLOG.md), fixed by recorded patches and wrapper checks.
+// 5. Review findings of PR #31 (docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c), fixed by recorded patches and wrapper checks.
 // An independent spectrum generator (complex arithmetic written here, not Memb.synth).
 function rqq({ Rs, Rb, Qb, nb, Qdl, ndl, L = 0, f1 = 1e6 }) {
   const f = [], x = [], y = [];

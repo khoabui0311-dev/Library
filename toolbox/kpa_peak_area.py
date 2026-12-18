@@ -28,7 +28,7 @@ Example:
 License: KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.
 
 Sources:
-    components/electrochemistry/core.py @ git blob c7e6e1f9aa4039b03f14be57efc513ebdc80735b
+    components/electrochemistry/core.py @ git blob 0a2ab6cd0b38340d58358076ab09d47cda159ab7
     components/workbook/peak_measure.py @ git blob 6bd761c70cc91d989d94ec2758e8ba552920335d
 """
 from copy import deepcopy
@@ -76,6 +76,9 @@ def read_table(text, *, delimiter, header_rows=1):
     return {'columns':cols,'rows':rows[header_rows:],'header_rows':header_rows,'source_sha256':hashlib.sha256(text.encode()).hexdigest()}
 
 def _vec(x,name,*,finite=True):
+    # fix round 3 (#43 finding 10): Booleans are refused in vectors too (the validation text says Boolean inputs are refused)
+    if (x.dtype.kind=='b' if isinstance(x,np.ndarray) else any(isinstance(v,(bool,np.bool_)) for v in np.asarray(x,dtype=object).ravel())):
+        raise ValidationError(f'Boolean in vector {name}')
     a=np.asarray(x,dtype=float)
     if a.ndim!=1 or a.size<2 or (finite and not np.isfinite(a).all()): raise ValidationError(f'Invalid vector {name}')
     return a

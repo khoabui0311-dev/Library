@@ -10,7 +10,7 @@ OLD_FILE holds whole lines that occur exactly once in FILE; they are replaced by
 
 (for a .py file: "<indent># KPA PATCH ID {" and "<indent># } KPA PATCH ID was: [...]"), so the original lines
 stay in the file. tests/kpa-patch.mjs (unpatch) restores them, and the verbatim tests compare
-the restored block with sources/ byte for byte; for Python, unpatch_py() and patch_ids_py() below do the same. Used for the defect fixes of the review backlog (docs/REVIEW-BACKLOG.md).
+the restored block with sources/ byte for byte; for Python, unpatch_py() and patch_ids_py() below do the same. Used for the defect fixes of the review backlog (docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c).
 """
 import json
 import re

@@ -210,7 +210,7 @@ function mprFile({ ids, rows, setText = '', log = null, date = '12/17/26', start
   await throwsAsync(() => IO.readInstrumentFile('x.mpr', bad), /not a BioLogic EC-Lab \.mpr/, 'wrong magic refused');
 }
 
-/* ---------- review fixes (docs/REVIEW-BACKLOG.md, PR #32 reviews): each case as the reviewers wrote it ---------- */
+/* ---------- review fixes (docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c, PR #32 reviews): each case as the reviewers wrote it ---------- */
 {
   const rows = Array.from({ length: 41 }, (_, k) => [+(k * 0.1).toFixed(1), +(k <= 20 ? k * 0.01 : (40 - k) * 0.01).toFixed(2), k <= 20 ? 1 : -1]);
   const txt = (h, data, pre = '') => pre + h + '\n' + data.map(r => r.join('\t')).join('\n');

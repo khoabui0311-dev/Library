@@ -607,7 +607,7 @@ function circuit(text) {
   return { tree: r.tree, text: circuitText(r.tree), params: circuitParams(r.tree).map(p => ({ key: p.key, unit: p.unit, element: p.el })) };
 }
 
-/* ---------- KPA checks around fitCustom (review of EIS-01, docs/REVIEW-BACKLOG.md) ---------- */
+/* ---------- KPA checks around fitCustom (review of EIS-01, docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c) ---------- */
 /* a spectrum object given directly: equal lengths, finite values, f > 0 */
 function checkSpectrum(s) {
   if (!s || !Array.isArray(s.x) || !Array.isArray(s.y)) return 'a spectrum needs f, x (Z′) and y (−Z″) arrays';

@@ -20,7 +20,7 @@
  *
  * Limits: Scan rates in mV/s (k1, k2 and charges use that unit). Needs at least 3 curves with both sweeps; 5 or more are recommended. Peaks are found automatically (no manual peak picking). Kinetic models assume a single redox couple and the stated geometry; read the warnings. Checked against an independent finite-difference simulator only for the cases listed under validation. Missing cells (null, empty) are gaps, never 0 A; they are listed in notes. A selection needs 3 different scan rates and no repeated index. Surface/diffusion shares outside 0-100 % (opposite-sign k1 and k2) are flagged and not confirmed. With the default baseline, when the linear baseline moves a peak (vertex close to the forward peak) the zero baseline is used and reported. Method accuracy on exact simulated data (review of PR #29): Klingler-Kochi k0 +6 % (alpha 0.5) to +15 % (alpha 0.3); quasi-reversible k0 up to +64 % per rate and D about 15 % low near n dEp 62-72 mV: do not report quasi-reversible k0 from points with n dEp below about 70 mV. Review #41 UI-01 (fix round 2): with normalized: true the page code ignores the unit and reads the standard density of the sample kind (A g⁻¹, mA cm⁻², A cm⁻³); the wrapper now refuses any other unit with normalized: true (mA g⁻¹ normalized used to give capacitances ×1000). Pass another density as unit with normalized: false.
  *
- * Validation: tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Storage performance: C = 1 F/g of ideal box CVs at every scan rate, 2-electrode Cel = 4 C, E = C dU2/2, P = E/t, one weighed electrode, integrated energy, device units, refused potential unit, leakage lowering the coulombic efficiency. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/cv.test.mjs now 74 checks: the reviewers' analytic series with gaps written as null, undefined, '' and text (fit exact on the remaining rates), v = Infinity, repeated indices and rates, opposite-sign terms; an independent finite-difference CV simulator: an irreversible series with the vertex near the peak gives model irrev and D within 1 % with default options, a reversible series is unchanged.
+ * Validation: tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Storage performance: C = 1 F/g of ideal box CVs at every scan rate, 2-electrode Cel = 4 C, E = C dU2/2, P = E/t, one weighed electrode, integrated energy, device units, refused potential unit, leakage lowering the coulombic efficiency. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c): tests/cv.test.mjs now 74 checks: the reviewers' analytic series with gaps written as null, undefined, '' and text (fit exact on the remaining rates), v = Infinity, repeated indices and rates, opposite-sign terms; an independent finite-difference CV simulator: an irreversible series with the vertex near the peak gives model irrev and D within 1 % with default options, a reversible series is unchanged.
  *
  * Example:
  *     import {prepareCurves, dunn, trasatti} from './kpa_cv.mjs';
@@ -40,7 +40,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Dunn and Kin; Dunn/Trasatti/kinetics UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/cv.mjs @ git blob 394db99ab5152d72bb2aa7b26df0e11c751ec5aa
+ *     components/electrochemistry/cv.mjs @ git blob 12a101ab14503b8ffb4be374c775dd62456aa0e7
  */
 // KPA-CV-01: cyclic voltammetry series - sweep and cycle detection, branch interpolation on a common potential grid,
 // Dunn analysis i = k1 v + k2 v^1/2 with capacitive/diffusive contributions and b-values, automatic choice of the
@@ -1080,13 +1080,23 @@ const CHOICE = c => (c === 'avg' ? { mode: 'avg' } : c === undefined || c === nu
 
 /* Step 1 of the V3 app (rebuild): cycles and sweeps of each CV, both branches interpolated on a common grid.
    curves: [{v (mV/s), E (V), I, label?, cycle?: 'last'|'avg'|n}]
-   opts: {smooth=1 (moving-average points), trim=0 (mV excluded at each vertex), eMin, eMax (V), step (mV), cycle='last'}
+   opts: {smooth=1 (moving-average points), trim=0 (mV excluded at each vertex), eMin, eMax (V), step (mV), cycle='last',
+   decimal='.' (numeric text; ',' reads 0,3 as 0.3)}
    -> {grid, items: [{v, label, pos, neg, pb, cycInfo}] sorted by v, notes} or {error, notes} */
 function prepareCurves(curves, opts = {}) {
   const set = { smooth: 1, trim: 0, eMin: null, eMax: null, step: null, ...opts };
   const notes = [], good = [];
   // a missing cell (null, undefined, '' or text that is not a number) is a gap (NaN), never a measured 0
-  const num = v => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : NaN);
+  // numeric text in plain decimal syntax only; a decimal comma needs decimal: ',' (fix round 3, #43 finding 9: '0,3' is
+  // no longer read as 0.3 without it; text in another form is a gap, never a guess)
+  const NUMTXT = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i, dec = set.decimal ?? '.';
+  const num = v => {
+    if (typeof v === 'number') return v;
+    if (typeof v !== 'string' || !v.trim()) return NaN;
+    let t = v.trim();
+    if (dec === ',') { if (t.includes('.')) return NaN; t = t.replace(',', '.'); }
+    return NUMTXT.test(t) ? Number(t) : NaN;
+  };
   curves.forEach((d, k) => {
     if (!(Number.isFinite(d.v) && d.v > 0)) throw new TypeError(`curve ${k}: scan rate v (mV/s) must be finite and > 0`);
     if (!d.E || !d.I || d.E.length !== d.I.length) throw new TypeError(`curve ${k}: E and I must have the same length`);
@@ -1144,6 +1154,14 @@ function trasatti(prep, opts = {}) {
   const q = Dunn.charges(grid.E, items, mode), vs = items.map(it => it.v);
   const data = { outer: { xs: items.map(it => 1 / Math.sqrt(it.v)), ys: q.slice() }, total: { xs: items.map(it => Math.sqrt(it.v)), ys: q.map(x => 1 / x) } };
   const auto = { outer: Dunn.autoLinear(data.outer.xs, data.outer.ys, vs, thr, minPts, 'high'), total: Dunn.autoLinear(data.total.xs, data.total.ys, vs, thr, minPts, 'low') };
+  // fix round 3 (#43 finding 9): a given outer or total selection is checked as in dunn (indices, no repeat, 3 rates)
+  for (const w of ['outer', 'total']) if (opts[w]) {
+    const s0 = [...opts[w]], bad = s0.filter(k => !(Number.isInteger(k) && k >= 0 && k < items.length));
+    if (bad.length) return { error: `${w}: no curve ${bad.join(', ')} (indices 0 to ${items.length - 1})`, auto };
+    if (new Set(s0).size !== s0.length) return { error: `${w}: a curve is listed more than once`, auto };
+    const r = new Set(s0.map(k => items[k].v)).size;
+    if (r < 3) return { error: `${w}: at least 3 different scan rates are needed (${r} in the selection)`, auto };
+  }
   const idx = w => (opts[w] ? [...opts[w]] : auto[w].selection).slice().sort((a, b) => a - b);
   const fitOf = w => { const ii = idx(w); return Dunn.linfit(ii.map(k => data[w].xs[k]), ii.map(k => data[w].ys[k])); };
   const fo = fitOf('outer'), ft = fitOf('total');
@@ -1194,13 +1212,23 @@ function kinetics(prep, opts = {}) {
   // review of CV-01 (M1): the default linear baseline of a peak is fitted at the start of its sweep. When the
   // vertex is close to the forward peak, the start of the reverse sweep is still the decaying forward current and
   // the extrapolated line moves the reverse peak. When the zero baseline (Nicholson) puts a peak more than
-  // max(20 mV, ΔEp/4) away, the zero baseline is used and the switch is reported.
+  // max(20 mV, ΔEp/4) away, and the forward current at the vertex still carries the peak (fix round 3), the zero
+  // baseline is used and the switch is reported.
   let baseNote = null;
   if (opts.base === undefined) {
     const zero = peaksWith('none');
+    // fix round 3 (#43 finding 6): the switch needs carryover, not only a moved peak: at the vertex the forward peak's
+    // current above its own linear baseline must still be at least 10 % of its height. A sloping background with peaks
+    // far from the vertices (where the zero baseline is the wrong one) keeps the linear baseline.
+    const carry = p => {
+      const fp = p.fwd > 0 ? p.pa : p.pc, Ev = p.fwd > 0 ? p.it.pb.pos.hi : p.it.pb.neg.lo, s0 = p.fwd > 0 ? sg : -sg;
+      const [bm, bc] = fp.base || [0, 0];
+      return (p.isp / af - s0 * (bm * Ev + bc)) / fp.h;
+    };
     const moved = peaks.map((p, k) => {
       const z = zero[k];
       if (!(p.ok && z.ok)) return null;
+      if (!(carry(p) >= 0.1)) return null;
       const tol = Math.max(0.02, Math.abs(z.pa.E - z.pc.E) / 4);
       return Math.abs(p.pc.E - z.pc.E) > tol || Math.abs(p.pa.E - z.pa.E) > tol ? `${p.it.v} mV/s` : null;
     }).filter(Boolean);

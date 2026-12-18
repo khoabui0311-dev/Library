@@ -97,8 +97,10 @@ def order(start, index):
 
 def defined(tree):
     """Every name a module binds at module scope, at any statement depth (if/for/while/try/with/match bodies,
-    for and with targets, except names, walrus), not inside functions, classes or comprehensions. Imports are
-    handled apart (review QA-24-06)."""
+    for and with targets, except names, walrus), not inside functions, classes or comprehensions. Top-level imports
+    are handled apart (review QA-24-06). Fix round 3 (#43 finding 7): the expressions a def or class statement runs
+    at import time (defaults, annotations, decorators, bases) are scanned for walrus targets, and an import nested in
+    a module-scope block (if, try, with, ...) binds its name like an assignment."""
     names = set()
 
     def targets(t):
@@ -109,14 +111,23 @@ def defined(tree):
             if isinstance(x, ast.NamedExpr):
                 targets(x.target)
 
-    def stmts(body):
+    def stmts(body, top=False):
         for n in body:
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 names.add(n.name)
-                for d in n.decorator_list:
+                run = list(n.decorator_list)
+                if isinstance(n, ast.ClassDef):
+                    run += n.bases + [k.value for k in n.keywords]
+                else:
+                    a = n.args
+                    run += a.defaults + [d for d in a.kw_defaults if d is not None] + ([n.returns] if n.returns else [])
+                    run += [x.annotation for x in a.posonlyargs + a.args + a.kwonlyargs + [a.vararg, a.kwarg] if x is not None and x.annotation]
+                for d in run:
                     expr(d)
                 continue
             if isinstance(n, (ast.Import, ast.ImportFrom)):
+                if not top:
+                    names.update(a.asname or a.name.split('.')[0] for a in n.names if a.name != '*')
                 continue
             if isinstance(n, ast.Assign):
                 for t in n.targets:
@@ -149,7 +160,7 @@ def defined(tree):
             for field in ('body', 'orelse', 'finalbody'):
                 stmts(getattr(n, field, []) or [])
 
-    stmts(tree.body)
+    stmts(tree.body, top=True)
     return names - {'__all__'}
 
 

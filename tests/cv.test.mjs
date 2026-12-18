@@ -99,7 +99,7 @@ const cvSeries = (sign = 1) => RATES.map(v => {
   rejects(() => C.prepareCurves([{ v: 1, E: [0, 1], I: [0] }]), 'length');
   ok(C.dunn({ error: 'x' }).error === 'x', 'errors pass through');
 }
-// Review findings of PR #29 (docs/REVIEW-BACKLOG.md).
+// Review findings of PR #29 (docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c).
 {
   // the reviewers' analytic series: i(E, v) = ±(0.02 v + k2 √v)
   const curves = (rates = [2, 5, 10, 20, 50, 100], gap = undefined, k2 = 0.5) => rates.map(v => {

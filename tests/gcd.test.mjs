@@ -99,7 +99,7 @@ const cap = (C, R, I, cycles = 3) => {
   const fit = G.ocvFit(po.soc, po.V);
   rel(fit.E0, 1.2, 0.002, 'pseudo-OCV E0 of the generator');
 }
-// Review findings of PR #30 (docs/REVIEW-BACKLOG.md).
+// Review findings of PR #30 (docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c).
 {
   // the reviewers' cell: 1 F + 0.5 Ω, 20 mA charge 50 s, 10 mA discharge 100 s, switch recorded on both sides
   const t = [], V = [], Iarr = [];

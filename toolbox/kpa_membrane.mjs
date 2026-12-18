@@ -18,7 +18,7 @@
  *
  * Limits: Geometry must be given (thickness in µm, area in cm²; in-plane gap and width in cm). Plateaus are runs within tolT of their mean temperature; transients are rejected only if they fail the scatter and drift limits. A free VTF fit needs at least 4 temperatures and is often ill-conditioned (check boundary and corrBT0); fix T0 from Tg when available. Not compared with instrument software. SI prefixes are read for ohm (M mega vs m milli), S/m and S/cm (m, micro) and Hz (k, M, m). A mostly negative -Z'' (inductive data) is kept as read and reported, not flipped. hh:mm:ss times are not scaled by the header unit. Arrhenius and VTF AICc use the same weighted residuals; T <= 0 K and sigma <= 0 are refused. membraneResistance checks the spectrum and flags (flagged, warning) an arc/fit value beyond Z' at the -Z'' minimum, an intercept extrapolated along a falling arc tail and an intercept that disagrees with the low-frequency line; with method auto and take total it then uses the low-frequency line and keeps the rejected estimate. conductivity and temperatureSeries count and list rejected values; R and sigma are put on one scale (needs the geometry) before the plateau test. The Instr namespace exported here is the reader copy Memb uses (num, hms); read instrument files with INSTRUMENT-IO-01. Graphical estimators keep their method bias (review L4): with 0.5 % noise the Kasa arc on a partial high-frequency arc gave R_b -11 %; spike on R + CPE + L can be far off (18.1 vs 12.5 ohm); hf can clamp R_s to 0 when the fitted circle crosses the axis.
  *
- * Validation: tests/membrane.test.mjs (Node, 28 checks at wave 5): verbatim Instr and Memb blocks identical to the extracted modules; through-plane and in-plane sigma, combined uncertainty; R_s + R_b, arc diameter and HF intercept from a synthetic spectrum; plateau detection with transients rejected, heating/cooling branches, drifting step rejected; exact Arrhenius Ea and sigma0, exact VTF A, B, T0 (free and Tg-fixed), AICc preferring VTF. Conductivity agrees with KPA-NUMERIC-01 conductivity(). tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Oven program: setpoints up and back, delay and ramp times, log before/after/inside, typed setpoints with repeated holds, missing step or cooling rate, natural cooling read from the resistance (with 0.8% scatter inside the 1% limit, refused at 0.5%). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/membrane.test.mjs now 91 checks: unit prefixes (MOhm, Mohm, mS/m, uS/m, kHz, MHz, mHz), inductive spectrum kept, clock times, invalid replicates, absolute zero, mixed R and sigma, the reviewers' weighted AICc case (oracle values; Arrhenius preferred), Arrays for exclude/manual; resistance cases from an independent spectrum generator (R_s 1.31/R_b 106: auto within 2 %, arc and fit flagged; falling-tail case), a seeded sweep of 400 spectra with no unflagged result more than 5 % off, spectrum integrity. Each recorded patch and new check was confirmed by removing it.
+ * Validation: tests/membrane.test.mjs (Node, 28 checks at wave 5): verbatim Instr and Memb blocks identical to the extracted modules; through-plane and in-plane sigma, combined uncertainty; R_s + R_b, arc diameter and HF intercept from a synthetic spectrum; plateau detection with transients rejected, heating/cooling branches, drifting step rejected; exact Arrhenius Ea and sigma0, exact VTF A, B, T0 (free and Tg-fixed), AICc preferring VTF. Conductivity agrees with KPA-NUMERIC-01 conductivity(). tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Oven program: setpoints up and back, delay and ramp times, log before/after/inside, typed setpoints with repeated holds, missing step or cooling rate, natural cooling read from the resistance (with 0.8% scatter inside the 1% limit, refused at 0.5%). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c): tests/membrane.test.mjs now 91 checks: unit prefixes (MOhm, Mohm, mS/m, uS/m, kHz, MHz, mHz), inductive spectrum kept, clock times, invalid replicates, absolute zero, mixed R and sigma, the reviewers' weighted AICc case (oracle values; Arrhenius preferred), Arrays for exclude/manual; resistance cases from an independent spectrum generator (R_s 1.31/R_b 106: auto within 2 %, arc and fit flagged; falling-tail case), a seeded sweep of 400 spectra with no unflagged result more than 5 % off, spectrum integrity. Each recorded patch and new check was confirmed by removing it.
  *
  * Example:
  *     import {temperatureSeries, conductivity, Memb} from './kpa_membrane.mjs';
@@ -35,7 +35,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Memb and Instr; membrane UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/membrane.mjs @ git blob 86d49757491354ab3d4da1faf3be4b6fb9387ddc
+ *     components/electrochemistry/membrane.mjs @ git blob a8297dc48c27f0bf58324e53d292c33526510fc2
  */
 // KPA-MEMBRANE-01: membrane ionic conductivity - resistance from impedance spectra (HF intercept, arc, spike, circuit
 // fit), sigma from through-plane or in-plane geometry with its uncertainty, stable plateaus of a temperature program,
@@ -1166,16 +1166,18 @@ const Memb = (() => {
     return null;
   }
   /* KPA PATCH MB-H1 { */
-  // SI prefix before Ω / ohm: M (mega) and m (milli) told apart by case; k, G either case; µ/μ/u micro
-  const zFactor = h => { const m = String(h).match(/(?:^|[^A-Za-zµμ])([GMkKmµμu]?)\s*(?:Ω|ω|ohm)/i); const p = m ? m[1] : ''; return p === 'G' || p === 'g' ? 1e9 : p === 'M' ? 1e6 : p === 'k' || p === 'K' ? 1e3 : p === 'm' ? 1e-3 : /[µμu]/.test(p) ? 1e-6 : 1; };
-  // frequency unit: kHz, MHz (mega) and mHz (milli)
-  const fFactor = h => { const m = String(h).match(/(?:^|[^A-Za-z])([kKMm]?)\s*hz/i); const p = m ? m[1] : ''; return p === 'M' ? 1e6 : p === 'k' || p === 'K' ? 1e3 : p === 'm' ? 1e-3 : 1; };
+  // SI prefix before Ω / ohm and Hz, case kept (fix round 3, #43 finding 5): M mega, m milli, G giga, n nano, p pico,
+  // µ/μ/u micro, k (or K) kilo; any other letter before the unit is not a scale this reader knows: NaN (refused)
+  const SIP = { '': 1, G: 1e9, M: 1e6, k: 1e3, K: 1e3, m: 1e-3, 'µ': 1e-6, 'μ': 1e-6, u: 1e-6, n: 1e-9, p: 1e-12 };
+  const siOf = p => (Object.prototype.hasOwnProperty.call(SIP, p) ? SIP[p] : NaN);
+  const zFactor = h => { const m = String(h).match(/(?:^|[^A-Za-zµμ])([A-Za-zµμ]?)\s*(?:Ω|ω|ohm)/i); return siOf(m ? m[1] : ''); };
+  const fFactor = h => { const m = String(h).match(/(?:^|[^A-Za-zµμ])([A-Za-zµμ]?)\s*hz/i); return siOf(m ? m[1] : ''); };
   /* } KPA PATCH MB-H1 was: ["  const zFactor = h => (/m\\s*(ω|ohm)/i.test(h) ? 1e-3 : /k\\s*(ω|ohm)/i.test(h) ? 1e3 : /\\bM\\s*(Ω|ohm)/.test(h) ? 1e6 : 1);"] */
   const tFactor = h => (/(\/|\(|\[)\s*(min|minutes?)\b/i.test(h) ? 60 : /(\/|\(|\[)\s*(h|hr|hours?)\s*[)\]]?/i.test(h) ? 3600 : /(\/|\(|\[)\s*ms\b/i.test(h) ? 1e-3 : 1);
   const isK = h => /(\/|\(|\[)\s*k\s*[)\]]?\s*$|\bkelvin\b/i.test(h) && !/°/.test(h);
   /* KPA PATCH MB-H1b { */
-  // σ unit → S/cm: the prefix of S (m, µ/μ/u) times the length (cm → 1, m → 1e-2)
-  const sigFactor = h => { const m = String(h).match(/(?:^|[^A-Za-z])([mµμu]?)s\s*(?:\/|·|\s)?\s*(c?m)(?![A-Za-z])/i); if (!m) return 1; const p = m[1].toLowerCase(); return (p === 'm' ? 1e-3 : p ? 1e-6 : 1) * (m[2].toLowerCase() === 'm' ? 1e-2 : 1); };
+  // σ unit → S/cm: the SI prefix of S, case kept (MS/m is mega, mS/m milli), times the length (cm → 1, m → 1e-2)
+  const sigFactor = h => { const m = String(h).match(/(?:^|[^A-Za-zµμ])([A-Za-zµμ]?)[Ss]\s*(?:\/|·|\s)?\s*(c?m)(?![A-Za-z])/); if (!m) return 1; return siOf(m[1]) * (m[2] === 'm' ? 1e-2 : 1); };
   /* } KPA PATCH MB-H1b was: ["  const sigFactor = h => (/ms\\s*\\/?\\s*cm|ms\\s*cm/i.test(h) ? 1e-3 : /s\\s*\\/\\s*m\\b|s\\s*m\\s*[-−⁻]/i.test(h) && !/cm/i.test(h) ? 1e-2 : /µs|μs|us\\s*\\/?\\s*cm/i.test(h) ? 1e-6 : 1);"] */
   /* number cells (decimal comma, minus variants); time cells may be hh:mm:ss */
   const numOf = v => (typeof Instr !== 'undefined' ? Instr.num(v) : +v);
@@ -1219,6 +1221,8 @@ const Memb = (() => {
     if (iX >= 0 && iY >= 0) {
       /* KPA PATCH MB-H1c { */
       const zxf = zFactor(header[iX]), zyf = zFactor(header[iY]), ff = iF >= 0 ? fFactor(header[iF]) : 1;
+      const badU = [[iX, zxf], [iY, zyf], [iF, ff]].filter(([i, f]) => i >= 0 && !fin(f)).map(([i]) => header[i]);
+      if (badU.length) return { kind: 'error', error: `unit prefix not recognised in ${badU.join(', ')}: no value was converted` };
       /* } KPA PATCH MB-H1c was: ["      const zxf = zFactor(header[iX]), zyf = zFactor(header[iY]);"] */
       const neg = /^\s*[-−]/.test(header[iY]);             // a "−Z″" column already holds −Z″
       const P = [];
@@ -1259,7 +1263,11 @@ const Memb = (() => {
       return { kind: 'spectra', spectra: out, names: { f: header[iF], x: header[iX], y: header[iY], t: iT >= 0 ? header[iT] : null, T: iTe >= 0 ? header[iTe] : null }, start: meta.start ?? null };
     }
     if (iR >= 0 || iS >= 0) {
+      /* KPA PATCH MB-H1e { */
       const rf = iR >= 0 ? zFactor(header[iR]) : 1, sf = iS >= 0 ? sigFactor(header[iS]) : 1;
+      const badU = [[iR, rf], [iS, sf]].filter(([i, f]) => i >= 0 && !fin(f)).map(([i]) => header[i]);
+      if (badU.length) return { kind: 'error', error: `unit prefix not recognised in ${badU.join(', ')}: no value was converted` };
+      /* } KPA PATCH MB-H1e was: ["      const rf = iR >= 0 ? zFactor(header[iR]) : 1, sf = iS >= 0 ? sigFactor(header[iS]) : 1;"] */
       const pts = [];
       for (const row of rows) {
         const R = get(row, iR, numOf) * rf, sg = get(row, iS, numOf) * sf;
@@ -1324,7 +1332,7 @@ function checkSpectrum(sp) {
   if (sp.y.length !== n) return { error: `x has ${n} points but y has ${sp.y.length}` };
   if (sp.f != null && (!Array.isArray(sp.f) || sp.f.length !== n)) return { error: `f must have one value per point (${n})` };
   const bad = [];
-  for (let i = 0; i < n; i++) if (!fin(sp.x[i]) || !fin(sp.y[i]) || (sp.f && !(sp.f[i] > 0))) bad.push(i);
+  for (let i = 0; i < n; i++) if (!fin(sp.x[i]) || !fin(sp.y[i]) || (sp.f && !(fin(sp.f[i]) && sp.f[i] > 0))) bad.push(i);   // fix round 3 (#43-8): finite numbers only
   if (bad.length) return { error: `point(s) ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''} not finite (or f ≤ 0)` };
   const warn = [];
   if (Memb.median(sp.y) < 0) warn.push('−Z″ is mostly negative: y must hold −Z″ (positive for a capacitive arc), not Z″');
@@ -1356,15 +1364,19 @@ function membraneResistance(spectrum, opts = {}) {
     const spikeAfter = c >= 0 && s.y.slice(c + 1).some(v => v > 1.2 * s.y[c] + 1e-12);
     if (spikeAfter && tot.R > s.x[c] * (1 + TOL_CUSP))
       flag = `the ${tot.used} estimate ${tot.R.toPrecision(4)} Ω lies beyond Z′ at the −Z″ minimum (${s.x[c].toPrecision(4)} Ω): the arc is not resolved (its apex may lie above the highest frequency)`;
-    if (!flag && tot.used === 'hf' && /extrapolated/.test(tot.note || '')) {
-      const h = Memb.hfIntercept(s), i = h.i0;
-      if (i + 1 < n && s.y[i + 1] < s.y[i]) flag = `the high-frequency intercept ${tot.R.toPrecision(4)} Ω was extrapolated along a falling arc tail (−Z″ decreases over the first points)`;
+    // fix round 3 (#43 finding 4): the same cross-check guards the high-frequency R + CPE fit (used 'fit'), which the
+    // source also falls back to when no arc is resolved
+    const hfx = tot.used === 'hf' && /extrapolated/.test(tot.note || '');
+    if (!flag && (hfx || tot.used === 'fit')) {
+      const h = hfx ? Memb.hfIntercept(s) : null, i = h ? h.i0 : -1;
+      if (hfx && i + 1 < n && s.y[i + 1] < s.y[i]) flag = `the high-frequency intercept ${tot.R.toPrecision(4)} Ω was extrapolated along a falling arc tail (−Z″ decreases over the first points)`;
       else {
         // without an arc, the intercept and the low-frequency line meet the axis at the same R (R + CPE); when they do
         // not, the first points still curve (the end of an arc above the highest frequency)
         const sp = Memb.resistance(spectrum, { ...o, method: 'spike', blank: 0 });
+        const what = hfx ? 'high-frequency intercept' : 'high-frequency R + CPE fit';
         if (sp.used === 'spike' && fin(sp.R) && Math.abs(sp.R - tot.R) > TOL_CUSP * Math.abs(sp.R))
-          flag = `the high-frequency intercept ${tot.R.toPrecision(4)} Ω and the low-frequency line ${sp.R.toPrecision(4)} Ω disagree: the first points still curve (an arc above the highest frequency?)`;
+          flag = `the ${what} ${tot.R.toPrecision(4)} Ω and the low-frequency line ${sp.R.toPrecision(4)} Ω disagree: the first points still curve (an arc above the highest frequency?)`;
       }
     }
   }

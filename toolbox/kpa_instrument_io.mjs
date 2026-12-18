@@ -20,7 +20,7 @@
  *
  * Limits: .mpr: only checked against synthetic files built to the layout the reader decodes (old module header, records at offset 100); no real EC-Lab .mpr file is in the Library, so test a real file before relying on it, and use the .mpt text export when the layout is not recognised. Text formats checked with synthetic files in each layout, not with files from the instruments. Reading .xlsx needs DOMParser and DecompressionStream (browsers; in Node pass opts.DOMParser); old .xls is refused. Impedance files are refused for CV/GCD (use EIS-01 or MEMBRANE-01). Columns are found by header name: unusual headers fall back to column pairs by position (result.plain). exportSheets writes the sheets it is given: the page's own sheet builders (buildWorkbook: one layout per analysis) are not ported; each tool returns its numbers for the app to lay out. Quoted CSV fields are split correctly; a unit the reader does not know gives an error instead of a guess; hh:mm:ss times are not scaled by the header unit; rows without a number are listed; impedance files are refused with a message naming EIS-01/MEMBRANE-01. NaN values are written as empty cells (IO-L3).
  *
- * Validation: tests/instrument-io.test.mjs (Node, 57 checks): verbatim Dunn, Instr, Mpr and XLSXIO blocks identical to the extracted modules; synthetic EC-Lab .mpt (roles, mA, measured and header scan rate, two scan rates split), Gamry .DTA (units line, SCANRATE), CH Instruments (V/s), Windows-1252 file with µA and decimal commas, Arbin and Neware rate tests split by discharge current (hh:mm:ss times), impedance refused, column pairs by position, .xls refused; a synthetic .mpr (flags, f8 time, f4 values to single precision, technique from the control sweep or the settings text, start from the log OLE date) read through the instrument table. tests/test_instrument_io_xlsx.py: workbook written by the tool read by openpyxl; openpyxl workbook read by the tool in Chromium (summary sheet skipped, CV found); tool write then tool read in Chromium. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Export: one workbook, one file per sheet zipped, French CSV (semicolon, decimal comma), several CSVs zipped, file stem (unsafe characters, 40 characters, example). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/instrument-io.test.mjs now 110 checks: the reviewers' quoted-CSV, incomplete-row, unknown-unit, clock-time and .mpr end-alignment cases (zero padding before a known start), unique sheet names; each recorded patch was confirmed by removing it.
+ * Validation: tests/instrument-io.test.mjs (Node, 57 checks): verbatim Dunn, Instr, Mpr and XLSXIO blocks identical to the extracted modules; synthetic EC-Lab .mpt (roles, mA, measured and header scan rate, two scan rates split), Gamry .DTA (units line, SCANRATE), CH Instruments (V/s), Windows-1252 file with µA and decimal commas, Arbin and Neware rate tests split by discharge current (hh:mm:ss times), impedance refused, column pairs by position, .xls refused; a synthetic .mpr (flags, f8 time, f4 values to single precision, technique from the control sweep or the settings text, start from the log OLE date) read through the instrument table. tests/test_instrument_io_xlsx.py: workbook written by the tool read by openpyxl; openpyxl workbook read by the tool in Chromium (summary sheet skipped, CV found); tool write then tool read in Chromium. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Export: one workbook, one file per sheet zipped, French CSV (semicolon, decimal comma), several CSVs zipped, file stem (unsafe characters, 40 characters, example). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md on branch work/lib-review-backlog @ 1038bb4c): tests/instrument-io.test.mjs now 110 checks: the reviewers' quoted-CSV, incomplete-row, unknown-unit, clock-time and .mpr end-alignment cases (zero padding before a known start), unique sheet names; each recorded patch was confirmed by removing it.
  *
  * Example:
  *     import {readInstrumentFile, writeXlsx, Mpr} from './kpa_instrument_io.mjs';
@@ -38,7 +38,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Instr, Mpr, XLSXIO and Dunn; file-reading UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/data-io/instrument-io.mjs @ git blob fd05cee5509ce13c0a4b63a55caf888795d9168e
+ *     components/data-io/instrument-io.mjs @ git blob b10e8f082957bd50b55f3a1e0cda2f66fe807f76
  */
 // KPA-INSTRUMENT-IO-01: reading electrochemistry instrument files and writing workbooks - BioLogic EC-Lab binary
 // .mpr, text exports (EC-Lab .mpt, Gamry .DTA, CH Instruments, Arbin, Neware, Autolab NOVA, any labelled table),
@@ -686,8 +686,13 @@ const Instr = (() => {
   }
   function unitFactor(role, h, unitRow) {
     if (UNITS[role]) {
-      const tok = unitToken(h, unitRow);
-      if (tok && /^[A-Za-zµμ]+$/.test(tok)) return Object.prototype.hasOwnProperty.call(UNITS[role], tok) ? UNITS[role][tok] : NaN;
+      // fix round 3 (#43 finding 2): the whole unit token is checked ("10^-6 A", "a.u.", "µA rms" are refused, not read as
+      // A); a reference electrode after "vs" is not part of the unit; a bare trailing unit ("Current pA") is read
+      let tok = unitToken(h, unitRow).replace(/\s+vs\.?(\s.*)?$/i, '').trim();
+      const has = t => Object.prototype.hasOwnProperty.call(UNITS[role], t);
+      if (tok) return has(tok) ? UNITS[role][tok] : NaN;
+      const bare = String(h || '').trim().match(/\s([A-Za-zµμ]+)$/);
+      if (bare && /^[fpnµμumkMG]?(A|V|s|Hz|Ω|Ohm)$/.test(bare[1])) return has(bare[1]) ? UNITS[role][bare[1]] : NaN;
     }
     const s = String(h || '') + ' ' + String(unitRow || '');
   /* } KPA PATCH IO-H2 was: ["  function unitFactor(role, h, unitRow) {", "    const s = String(h || '') + ' ' + String(unitRow || '');"] */
@@ -746,12 +751,23 @@ const Instr = (() => {
       const p = splitLine(l, sep);
       /* KPA PATCH IO-H1 { */
       if (p.filter(x => Number.isFinite(num(x))).length < 2) {
-        if (rows.length <= 5) continue;
-        // a row with missing cells inside the block: kept when the next non-empty line is a data row of the same width
-        let k2 = k + 1;
-        while (k2 < lines.length && !lines[k2].trim()) k2++;
+        if (!rows.length) continue;
+        // a run of rows with missing cells inside the block (fix round 3: one or several rows, or the last rows of the
+        // file): kept, so that build() reports each one, when the run has the width of the data rows and is followed by a
+        // data row of that width or by the end of the file; a footer (other width, or no number at all) ends the table
+        const W = rows[rows.length - 1].length, run = [];
+        let k2 = k;
+        for (; k2 < lines.length; k2++) {
+          if (!lines[k2].trim()) continue;
+          const q = splitLine(lines[k2], sep), nq = q.filter(x => Number.isFinite(num(x))).length;
+          if (nq >= 2) break;
+          if (q.length !== W || !(nq >= 1 || q.every(x => !x.trim()))) { run.length = 0; break; }
+          run.push(q);
+        }
         const nx = k2 < lines.length ? splitLine(lines[k2], sep) : null;
-        if (nx && nx.filter(x => Number.isFinite(num(x))).length >= 2 && nx.length === rows[rows.length - 1].length) { rows.push(p); continue; }
+        const atEnd = k2 >= lines.length && run.length && run.every(q => q.some(x => Number.isFinite(num(x))));
+        if (run.length && run.some(q => q.some(x => Number.isFinite(num(x)))) && (atEnd || (nx && nx.filter(x => Number.isFinite(num(x))).length >= 2 && nx.length === W))) { rows.push(...run); k = k2 - 1; continue; }
+        if (rows.length <= 5) continue;
         break;
       }
       /* } KPA PATCH IO-H1 was: ["      if (p.filter(x => Number.isFinite(num(x))).length < 2) { if (rows.length > 5) break; else continue; }"] */
@@ -829,7 +845,11 @@ const Instr = (() => {
     }
     if (first < 1) return null;
     let hIdx = first - 1;
+    /* KPA PATCH IO-H1b { */
     while (hIdx > 0 && !lines[hIdx].trim()) hIdx--;
+    // fix round 3 (#43 finding 2): an incomplete row among the first data rows is not the header; walk back over data rows
+    while (hIdx > 0 && splitLine(lines[hIdx], sep).some(x => Number.isFinite(num(x)))) { hIdx--; while (hIdx > 0 && !lines[hIdx].trim()) hIdx--; }
+    /* } KPA PATCH IO-H1b was: ["    while (hIdx > 0 && !lines[hIdx].trim()) hIdx--;"] */
     const t = tableFrom(lines, hIdx, sep);
     return { format: null, header: t.header, rows: t.rows, units: null, meta: { sr: scanRateMeta(head), technique: '', start: null } };
   }
@@ -1177,7 +1197,10 @@ const Mpr = (() => {
       const items = itemsOf(ids), unk = items.filter(x => x.kind === 'col' && !x.type), known = items.reduce((s, x) => s + sizeOf(x), 0);
       if (unk.length && (!unknownIds || unk.length < unknownIds.length)) unknownIds = unk.map(x => x.id);
       if (!unk.length) allKnown = true;
+      /* KPA PATCH IO-H4f { */
       const cands = [];
+      let okStart = () => true;
+      /* } KPA PATCH IO-H4f was: ["      const cands = [];"] */
       const KNOWN = [1007, 406, 405, 100];
       if (!unk.length && known > 0) {
         const R = known;
@@ -1185,6 +1208,10 @@ const Mpr = (() => {
         // aligned on the end of the module, unless that start lies in the zero padding before a known start (a cut file)
         const se = L - n0 * R, pad = k => { for (let q = se; q < k; q++) if (u8[m.a + q] !== 0) return false; return true; };
         if (se >= h && (KNOWN.includes(se) || !KNOWN.some(k => k >= h && k > se && k < L && pad(k)))) cands.push({ s: se, n: n0, R });
+        // fix round 3 (#43 finding 1): a start whose first whole record lies in the zero padding before a later known
+        // start reads padding as points; a version 3 module (EC-Lab 11.50 and later) starts its records at 406
+        const zeroTo = (a, b) => { for (let q = a; q < b; q++) if (u8[m.a + q] !== 0) return false; return true; };
+        okStart = c => !(m.ver === 3 && L > 406 && c.s !== 406) && !KNOWN.some(k => k > c.s && k - c.s >= c.R && k < L && zeroTo(c.s, k));
         /* } KPA PATCH IO-H4 was: ["        if (L - n0 * R >= h) cands.push({ s: L - n0 * R, n: n0, R });"] */
         for (const s of KNOWN) if (s >= h && s < L) {
           if (s + n0 * R <= L) cands.push({ s, n: n0, R });
@@ -1200,7 +1227,9 @@ const Mpr = (() => {
           if ([1, 2, 4, 8].includes(x)) cands.push({ s, n: n0, R, unkType: { 1: 'u1', 2: 'u2', 4: 'f4', 8: 'f8' }[x] });
         }
       }
-      for (const c of cands) {
+      /* KPA PATCH IO-H4e { */
+      for (const c of cands.filter(okStart)) {
+      /* } KPA PATCH IO-H4e was: ["      for (const c of cands) {"] */
         const its = items.map(x => (x.kind === 'col' && !x.type ? { ...x, type: c.unkType } : x));
         if (its.some(x => x.kind === 'col' && !x.type)) continue;
         let zero = true;
@@ -1611,10 +1640,12 @@ async function readInstrumentFile(name, bytes, opts = {}) {
     return { tables, plain, messages };
   }
   // an impedance table (EC-Lab impedance technique, or frequency with Re/Im/|Z|/phase columns) is never read as E/I pairs
+  // fix round 3 (#43 finding 2): typographic primes and minus signs are normalised first ("Z′", "−Z″")
+  const plainMarks = x => x.replace(/[\u2032\u2019\u2018\u00b4]/g, "'").replace(/[\u2033\u201d]/g, "''").replace(/[\u2212\u2010-\u2014]/g, '-');
   const eisOf = sh => {
     if (sh.text !== undefined && /EC-Lab ASCII FILE/i.test(sh.text.slice(0, 40)) && /impedance/i.test(sh.text.split(/\r?\n/).slice(1, 8).join('\n'))) return true;
     return (sh.rows || []).slice(0, 300).some(r => {
-      const c = (r || []).map(x => String(x === null || x === undefined ? '' : x).trim().toLowerCase());
+      const c = (r || []).map(x => plainMarks(String(x === null || x === undefined ? '' : x).trim().toLowerCase()));
       return c.some(x => /^(freq(uency)?\b|freq\/hz|f\s*[(/[]\s*hz)/.test(x)) && c.some(x => /^(-?re\s*\(?\s*z|-?im\s*\(?\s*z|z'|-?z''|zre|zim|z_?real|z_?imag|\|z\||phase)/.test(x));
     });
   };
