@@ -8,6 +8,8 @@ Entry points:
     Project(engine=None, locale_dec='.', data=None): engine is the SCIPLOT-STUDIO-01 module (kept in step with every workbook change); P is the project dict
     files: to_json(), load(text), project_filename(), import_file(fname, data, sheet, skip, nhdr, sep, dec, transpose, plot), preview_import(...), paste_dialog(text, dec, transpose), paste_new_book(text), paste(book_id, text, row, col), repaste_flipped(), open_sample(file, csv_text)
     workbooks: new_book(name, cols), set_desig(book_id, cols, desig), add_column(book_id, left_of), delete_columns(book_id, cols), graphs_using_columns(...), transpose_book(book_id), set_formula(book_id, col, formula, lname, units), unstack(book_id, x, y, group), results_to_book(results, graph_id)
+    worksheet: edit_cell(book_id, row, col, text) (rows -1..-3 = Long Name, Units, Comments; no change when the text is what the cell shows), clear_cell(book_id, row, col), clear_columns(book_id, cols), copy_text(book_id, cols=None, row, col) -> tab-separated text; cell_text(v); META_ROWS
+    tabs and session: open_win(id), close_win(id); autosave_text() -> JSON or None from 4.5 M UTF-16 units; restore_autosave(text); new_project_cmd(confirm)
     graphs: plot(kind, book_id, selected, extra, name, unstack_long=False) -> graph | None (status says why), change_kind, rescale, set_axes(gid, x_label=..., y_min=..., y2_scale=...), set_legend(gid, show, fontsize, frame, ncol, title, pos), set_title, add_text/edit_text/delete_text, set_page(gid, w, h, theme, font, fontsize, palette, fw, box, title), delete_selected(gid, hit), nudge(gid, hit, dx, dy, hits, axes); *_values(gid) give the dialog's starting values
     format: style_of(graph), apply_style(gid, style), copy_format(gid), paste_format(gid), apply_template(gid, name, user_templates); BUILTIN_TEMPLATES
     graph window: Project(..., dpr=1.0); view(gid) (sel, zoom, dpi, css, hits, axes after render); set_zoom(gid, z) / zoom_fit(...) -> re-render needed; px_to_data(gid, px, py), hover_text; tool = 'pointer'|'text'|'hline'|'vline'|'zoom'; mouse_down(gid, px, py, hit) -> {action: select|drag|rubber|refline|text_dialog}; drag_moved / drag_end(gid, target, x0, y0, x, y); rubber_end(gid, x0, y0, x, y); double_click(hit) and context_menu(gid, hit) / context_action(gid, key, hit, px, py) -> dialog to open or change done; add_refline(gid, orient, value)
@@ -20,9 +22,9 @@ Returns: The project as plain JSON-ready dicts (books, graphs, open, active, seq
 
 Requires: openpyxl (optional, imported inside a function)  (Python >= 3.11; CI uses 3.13)
 
-Limits: A port of the project state of docs/app.js, not of its screen: tabs are only the open/active lists, the worksheet editor is not ported, and the graph window methods take image pixels and the hit under the pointer (hit_at on view(gid)['hits']) and return what to show; drawing the boxes, rubber band and dialogs is the app's. Dialog fields take typed values as the user gave them (each edit() key is one change event, read at once as the web dialog does); the browser's own form clean-up (lower-case colours, a select value not in its list, invalid numbers) is not modelled. Autosave and user templates in localStorage are left to the app (to_json, user_templates). Where the web app asks the user, the method takes the answer (unstack_long) or a helper lists what would be affected (graphs_using_book, graphs_using_columns). Unstack, formulas and drawing need the engine. Excel: .xlsx/.xlsm through openpyxl, laid out like SheetJS header:1 (used range, empty cells as "", cached formula values, so a formula never computed by Excel reads as empty); .xls, .xlsb and .ods are refused. Kept from upstream: copy format, templates and style_of fail on a graph missing one of theme, font, fontsize, palette, size, frame (the web app throws there too); graph names from plot(name=...) keep letters, digits and spaces and are cut at 24 UTF-16 units. Only four of the fifteen sample CSV files are vendored in sources/ (eis, cv_scanrate, lsv_oer, cdl); open_sample takes the CSV text. Kept from upstream: after Plot Details apply(), the dialog's working series and reference-line lists are the graph's own, so later edits in the same dialog change the graph at once without an undo step, and the context-menu Rescale, Copy image and Export act on the active graph.
+Limits: A port of the project state of docs/app.js, not of its screen: tabs are the open/active lists (open_win, close_win), the worksheet is edited cell by cell (edit_cell, clear_cell, copy_text) while drawing the grid, selection and keyboard navigation are the app's, and the graph window methods take image pixels and the hit under the pointer (hit_at on view(gid)['hits']) and return what to show; drawing the boxes, rubber band and dialogs is the app's. Dialog fields take typed values as the user gave them (each edit() key is one change event, read at once as the web dialog does); the browser's own form clean-up (lower-case colours, a select value not in its list, invalid numbers) is not modelled. The autosave timer and where its text is kept are the app's (autosave_text, restore_autosave); user templates are passed by the app (user_templates). Kept from upstream: typing one character over a cell and pressing Enter at once saves nothing in the web app (the typed character becomes the text compared); edit_cell models the double-click/F2 edit, compared with what the cell showed. Where the web app asks the user, the method takes the answer (unstack_long) or a helper lists what would be affected (graphs_using_book, graphs_using_columns). Unstack, formulas and drawing need the engine. Excel: .xlsx/.xlsm through openpyxl, laid out like SheetJS header:1 (used range, empty cells as "", cached formula values, so a formula never computed by Excel reads as empty); .xls, .xlsb and .ods are refused. Kept from upstream: copy format, templates and style_of fail on a graph missing one of theme, font, fontsize, palette, size, frame (the web app throws there too); graph names from plot(name=...) keep letters, digits and spaces and are cut at 24 UTF-16 units. Only four of the fifteen sample CSV files are vendored in sources/ (eis, cv_scanrate, lsv_oer, cdl); open_sample takes the CSV text. Kept from upstream: after Plot Details apply(), the dialog's working series and reference-line lists are the graph's own, so later edits in the same dialog change the graph at once without an undo step, and the context-menu Rescale, Copy image and Export act on the active graph.
 
-Validation: tests/test_sciplot_project.py (24 tests) and tests/test_sciplot_code_export.py (export files: dialog defaults, file names and MIME types against the original app.js in Node, the engine's arguments, copy-image PNG at 300 dpi, panel order and column fallback, project file). Parity: the original app.js (read from sources/) runs in Node with its screen stubbed (no DOM; dialogs press OK with given values; confirm and prompt answer as told; the Python engine replaced by a deterministic mock that is the same on both sides); command scripts are played on the original and on the port and the project JSON, the error state and the undo/redo depths are compared after every step: a hand-written session of 50 commands over every dialog and command, file imports and the vendored samples with undo/redo and project reload, a 65-step undo limit script, and six random sessions of 70 commands generated from the project state (420 steps, 305 of them changing the project, none failing). Graph window and dialogs (wave 14): the original graphMouseDown, startDrag, startRubber, graphDblClick, graphContext, fitDialog, sampleLabelDialog and plotDetails run with the hit and pointer position given (mouse moves and release sent as document events, the dialog's form giving back typed values, the real tab bind handlers clicked); a click/drag/zoom/menu session of 124 steps on linear and log axes, a Plot Details session of 66 steps over five graph kinds (series edits, fit field show/hide, add/delete/reorder, apply to all, palette, options with dependent fields, reference lines, apply then more edits, OK, undo), the dialog field lists, KIND_OPTS, MARKERS, HATCHES and FIT_TYPES, and fmtNum/renderDpi on 530 values agree step by step. Deliberately broken ports (undo depth, toFixed rounding, UTF-16 name cut, clean, context-menu order, rubber minimum, drag threshold, dialog apply copy, fit_extend clean-up, empty number fields, added series column, sample-label bold, pH field rule, text-tool clamp, refline digits, dependent options redraw) are caught. Behaviour: defaults, refused plots without an undo step, undo limit and redo clearing, deleting a workbook with its graphs, project round trip and refusal of non-projects, engine sync and long-table unstack, results to workbook, .xlsx import (best sheet, offset range, dates, uncached formula), rendering, export, panel and formulas through SCIPLOT-STUDIO-01, interaction on a real render (hover, legend drag, rubber zoom, zoom and re-render resolution), view helpers, import without numpy, pandas or openpyxl.
+Validation: tests/test_sciplot_project.py (26 tests; wave 16 adds a 38-step session of cell edits, Delete on cells and columns, copy, tabs and new project compared with app.js, cellText on 19 values, autosave and restore) and tests/test_sciplot_code_export.py (export files: dialog defaults, file names and MIME types against the original app.js in Node, the engine's arguments, copy-image PNG at 300 dpi, panel order and column fallback, project file). Parity: the original app.js (read from sources/) runs in Node with its screen stubbed (no DOM; dialogs press OK with given values; confirm and prompt answer as told; the Python engine replaced by a deterministic mock that is the same on both sides); command scripts are played on the original and on the port and the project JSON, the error state and the undo/redo depths are compared after every step: a hand-written session of 50 commands over every dialog and command, file imports and the vendored samples with undo/redo and project reload, a 65-step undo limit script, and six random sessions of 70 commands generated from the project state (420 steps, 305 of them changing the project, none failing). Graph window and dialogs (wave 14): the original graphMouseDown, startDrag, startRubber, graphDblClick, graphContext, fitDialog, sampleLabelDialog and plotDetails run with the hit and pointer position given (mouse moves and release sent as document events, the dialog's form giving back typed values, the real tab bind handlers clicked); a click/drag/zoom/menu session of 124 steps on linear and log axes, a Plot Details session of 66 steps over five graph kinds (series edits, fit field show/hide, add/delete/reorder, apply to all, palette, options with dependent fields, reference lines, apply then more edits, OK, undo), the dialog field lists, KIND_OPTS, MARKERS, HATCHES and FIT_TYPES, and fmtNum/renderDpi on 530 values agree step by step. Deliberately broken ports (undo depth, toFixed rounding, UTF-16 name cut, clean, context-menu order, rubber minimum, drag threshold, dialog apply copy, fit_extend clean-up, empty number fields, added series column, sample-label bold, pH field rule, text-tool clamp, refline digits, dependent options redraw) are caught. Behaviour: defaults, refused plots without an undo step, undo limit and redo clearing, deleting a workbook with its graphs, project round trip and refusal of non-projects, engine sync and long-table unstack, results to workbook, .xlsx import (best sheet, offset range, dates, uncached formula), rendering, export, panel and formulas through SCIPLOT-STUDIO-01, interaction on a real render (hover, legend drag, rubber zoom, zoom and re-render resolution), view helpers, import without numpy, pandas or openpyxl.
 
 Example:
     import json
@@ -47,7 +49,7 @@ License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/app.js, commit cde89d
 
 Sources:
     components/plotting/sciplot_sheet.py @ git blob 1ae859f010e9ecad75a228268caa5fd0bf22ec84 (embedded)
-    components/plotting/sciplot_project.py @ git blob a498ca27fddd3ab7933c332ca8f13aa6a28652f3
+    components/plotting/sciplot_project.py @ git blob fd8ffddbcfb093fcbe770d9480589065d844b1ff
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -799,6 +801,9 @@ sh = _kpa_embed('sciplot_sheet', _KPA_SRC_sciplot_sheet)
 #     nudge -> nudge                    styleOf/applyStyle -> style_of / apply_style
 #     copyFormat/pasteFormat -> copy_format / paste_format             applyTemplateDialog -> apply_template
 #     openSample -> open_sample         saveProject/openProjectFile/loadProject -> to_json / load
+#     commitEdit/sheetKey/sheetCopy -> edit_cell / clear_cell / clear_columns / copy_text
+#     openWin/closeWin -> open_win / close_win        autosave/restoreAutosave -> autosave_text / restore_autosave
+#     confirmNewProject -> new_project_cmd
 #     undo / redo                       renderGraph / exportDialog / panelDialog -> render / export / export_panel
 #     download (files to save)          exportDialog / panelDialog / copyImage / saveProject ->
 #                                       export_file / export_panel_file / copy_image_png / project_file
@@ -825,9 +830,8 @@ sh = _kpa_embed('sciplot_sheet', _KPA_SRC_sciplot_sheet)
 # not in its list) is not modelled. Kept from upstream: after ``PlotDetails.apply()`` the session's
 # series and reference-line lists are the graph's own, so later edits change the graph at once.
 #
-# Not ported: the window manager (open tabs are kept in ``open``/``active`` only), the worksheet
-# editor, autosave to localStorage
-# (save ``to_json()`` yourself) and templates in localStorage (pass ``user_templates``).
+# Left to the app: drawing the explorer, tabs and worksheet grid, keyboard navigation, the autosave
+# timer and where its text is kept, and templates in localStorage (pass ``user_templates``).
 #
 # ``tests/test_sciplot_project.py`` runs the original ``app.js`` in Node with its screen stubbed out,
 # plays the same command scripts on both, and compares the projects after every step.
@@ -1105,10 +1109,51 @@ class Project:
         p = json.loads(text_or_dict) if isinstance(text_or_dict, (str, bytes)) else _clone(text_or_dict)
         if not isinstance(p, dict) or not _js_truthy(p.get("books")) or not _js_truthy(p.get("graphs")):
             raise ValueError("không phải file project SciPlot")
+        self._load_project(p)
+
+    def _load_project(self, p):
+        # loadProject: one undo step, not trimmed to 60 and the redo stack kept, as upstream
         self.undo_stack.append(self.snapshot())
         self.P = {**new_project(), **p}
         for b in self.P["books"]:
             self._sync(b)
+
+    def autosave_text(self):
+        """What ``autosave`` keeps (localStorage "sciplot.autosave"): the project JSON, or None when it
+        has 4.5 million characters or more (the web app then skips the save). Call it after changes,
+        e.g. on a timer, and keep the text where the app likes."""
+        s = json.dumps(self.P, ensure_ascii=False, separators=(",", ":"))
+        return s if _utf16_len(s) < 4.5e6 else None
+
+    def restore_autosave(self, text) -> bool:
+        """``restoreAutosave``: reopen the kept session (one undo step); False when there is none."""
+        if not text:
+            self.status = "Không có phiên làm việc nào được lưu tạm trên trình duyệt này"
+            return False
+        self._load_project(json.loads(text))
+        self.status = "Đã khôi phục phiên làm việc trước"
+        return True
+
+    def new_project_cmd(self, confirm: bool = True) -> bool:
+        """``confirmNewProject``: close the project and start an empty one (undoable). ``confirm`` is
+        the answer to "Đóng project hiện tại và bắt đầu project mới?"."""
+        if confirm:
+            self._load_project(new_project())
+        return bool(confirm)
+
+    # ---- windows (openWin / closeWin; the explorer and tab widgets are the app's)
+    def open_win(self, oid):
+        """Open a workbook or graph in a tab and make it active (no undo step)."""
+        if oid not in self.P["open"]:
+            self.P["open"].append(oid)
+        self.P["active"] = oid
+
+    def close_win(self, oid):
+        """Close a tab; if it was active, the last open tab becomes active (or none)."""
+        P = self.P
+        P["open"] = [x for x in P["open"] if x != oid]
+        if P["active"] == oid:
+            P["active"] = P["open"][-1] if P["open"] else None
 
     # ---- books
     def _new_book(self, name=None, cols=None) -> dict:
@@ -1232,6 +1277,67 @@ class Project:
             return None
         self.P["active"] = lp["book"]
         return self.paste(lp["book"], lp["text"], lp["r"], lp["c"], not lp["transposed"])
+
+    # ---- worksheet editing (commitEdit / sheetKey / clearColumns / sheetCopy)
+    def edit_cell(self, book_id, row: int, col: int, text: str) -> bool:
+        """Type ``text`` into a cell and press Enter (``startEdit`` + ``commitEdit``). ``row`` counts
+        from 0; -1, -2, -3 are the Long Name, Units and Comments rows. Nothing changes (no undo step)
+        when the text equals what the cell showed; a data cell gets ``parse_cell(text)`` (number,
+        text or None), a header cell the trimmed text. The column must exist."""
+        book = self._book(book_id)
+        c = book["cols"][col]
+        if row < 0:
+            key = META_ROWS[-1 - row]
+            orig = c.get(key) or ""
+        else:
+            orig = cell_text(c["data"][row] if row < len(c["data"]) else None)
+        if text == orig:
+            return False
+        self._begin()
+        if row < 0:
+            c[key] = sh._trim(text)
+        else:
+            while len(c["data"]) <= row:
+                c["data"].append(None)
+            c["data"][row] = sh.parse_cell(text, locale_dec=self.locale_dec)
+        self._sync(book)
+        return True
+
+    def clear_cell(self, book_id, row: int, col: int):
+        """Delete/Backspace on one cell (always one undo step, as upstream)."""
+        book = self._book(book_id)
+        self._begin()
+        c = book["cols"][col]
+        if row < 0:
+            c[META_ROWS[-1 - row]] = ""
+        elif row < len(c["data"]):
+            c["data"][row] = None
+        self._sync(book)
+
+    def clear_columns(self, book_id, cols):
+        """Delete/Backspace with whole columns selected: their data is emptied (headers kept)."""
+        book = self._book(book_id)
+        self._begin()
+        for j in cols:
+            book["cols"][j]["data"] = []
+        self._sync(book)
+
+    def copy_text(self, book_id, cols=None, row: int = 0, col: int = 0) -> str:
+        """Ctrl+C in a worksheet (``sheetCopy``): the selected columns as tab-separated text with the
+        display names as first line, or the one selected cell's text."""
+        book = self._book(book_id)
+        if cols:
+            idx = sorted(cols)
+            n = max(len(book["cols"][j]["data"]) for j in idx)
+            lines = ["\t".join(sh.disp_name(book["cols"][j]) for j in idx)]
+            for r in range(n):
+                lines.append("\t".join(cell_text(book["cols"][j]["data"][r] if r < len(book["cols"][j]["data"]) else None)
+                                       for j in idx))
+            return "\n".join(lines)
+        c = book["cols"][col]
+        if row < 0:
+            return c.get(META_ROWS[-1 - row]) or ""
+        return cell_text(c["data"][row] if row < len(c["data"]) else None)
 
     def set_desig(self, book_id, cols, desig: str):
         book = self._book(book_id)
@@ -2077,6 +2183,25 @@ class Project:
     def project_file(self) -> dict:
         """What "Save project" downloads: {"name", "mime": application/json, "data": bytes}."""
         return {"name": self.project_filename(), "mime": "application/json", "data": self.to_json().encode("utf-8")}
+
+
+META_ROWS = ("lname", "units", "comment")     # rows -1, -2, -3 of a worksheet
+
+
+def _utf16_len(s: str) -> int:
+    return len(s.encode("utf-16-le")) // 2
+
+
+def cell_text(v) -> str:
+    """A cell as the worksheet shows it (``cellText``): numbers with 10 significant digits, or
+    exponential with 5 decimals from 1e6 up and below 1e-4; empty for None."""
+    if v is None:
+        return ""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if abs(v) >= 1e6 or (abs(v) < 1e-4 and v != 0):
+            return _to_exponential(v, 5)
+        return sh.js_str(_to_precision(v, 10))
+    return sh.js_str(v)
 
 
 MIME = {"png": "image/png", "pdf": "application/pdf", "svg": "image/svg+xml", "tiff": "image/tiff"}

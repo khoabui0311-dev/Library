@@ -24,6 +24,9 @@ Commands (JS function -> method). Each one that changes the project takes one un
     nudge -> nudge                    styleOf/applyStyle -> style_of / apply_style
     copyFormat/pasteFormat -> copy_format / paste_format             applyTemplateDialog -> apply_template
     openSample -> open_sample         saveProject/openProjectFile/loadProject -> to_json / load
+    commitEdit/sheetKey/sheetCopy -> edit_cell / clear_cell / clear_columns / copy_text
+    openWin/closeWin -> open_win / close_win        autosave/restoreAutosave -> autosave_text / restore_autosave
+    confirmNewProject -> new_project_cmd
     undo / redo                       renderGraph / exportDialog / panelDialog -> render / export / export_panel
     download (files to save)          exportDialog / panelDialog / copyImage / saveProject ->
                                       export_file / export_panel_file / copy_image_png / project_file
@@ -50,9 +53,8 @@ Dialog sessions take typed values: the browser's form clean-up (lower-case colou
 not in its list) is not modelled. Kept from upstream: after ``PlotDetails.apply()`` the session's
 series and reference-line lists are the graph's own, so later edits change the graph at once.
 
-Not ported: the window manager (open tabs are kept in ``open``/``active`` only), the worksheet
-editor, autosave to localStorage
-(save ``to_json()`` yourself) and templates in localStorage (pass ``user_templates``).
+Left to the app: drawing the explorer, tabs and worksheet grid, keyboard navigation, the autosave
+timer and where its text is kept, and templates in localStorage (pass ``user_templates``).
 
 ``tests/test_sciplot_project.py`` runs the original ``app.js`` in Node with its screen stubbed out,
 plays the same command scripts on both, and compares the projects after every step.
@@ -346,10 +348,51 @@ class Project:
         p = json.loads(text_or_dict) if isinstance(text_or_dict, (str, bytes)) else _clone(text_or_dict)
         if not isinstance(p, dict) or not _js_truthy(p.get("books")) or not _js_truthy(p.get("graphs")):
             raise ValueError("không phải file project SciPlot")
+        self._load_project(p)
+
+    def _load_project(self, p):
+        # loadProject: one undo step, not trimmed to 60 and the redo stack kept, as upstream
         self.undo_stack.append(self.snapshot())
         self.P = {**new_project(), **p}
         for b in self.P["books"]:
             self._sync(b)
+
+    def autosave_text(self):
+        """What ``autosave`` keeps (localStorage "sciplot.autosave"): the project JSON, or None when it
+        has 4.5 million characters or more (the web app then skips the save). Call it after changes,
+        e.g. on a timer, and keep the text where the app likes."""
+        s = json.dumps(self.P, ensure_ascii=False, separators=(",", ":"))
+        return s if _utf16_len(s) < 4.5e6 else None
+
+    def restore_autosave(self, text) -> bool:
+        """``restoreAutosave``: reopen the kept session (one undo step); False when there is none."""
+        if not text:
+            self.status = "Không có phiên làm việc nào được lưu tạm trên trình duyệt này"
+            return False
+        self._load_project(json.loads(text))
+        self.status = "Đã khôi phục phiên làm việc trước"
+        return True
+
+    def new_project_cmd(self, confirm: bool = True) -> bool:
+        """``confirmNewProject``: close the project and start an empty one (undoable). ``confirm`` is
+        the answer to "Đóng project hiện tại và bắt đầu project mới?"."""
+        if confirm:
+            self._load_project(new_project())
+        return bool(confirm)
+
+    # ---- windows (openWin / closeWin; the explorer and tab widgets are the app's)
+    def open_win(self, oid):
+        """Open a workbook or graph in a tab and make it active (no undo step)."""
+        if oid not in self.P["open"]:
+            self.P["open"].append(oid)
+        self.P["active"] = oid
+
+    def close_win(self, oid):
+        """Close a tab; if it was active, the last open tab becomes active (or none)."""
+        P = self.P
+        P["open"] = [x for x in P["open"] if x != oid]
+        if P["active"] == oid:
+            P["active"] = P["open"][-1] if P["open"] else None
 
     # ---- books
     def _new_book(self, name=None, cols=None) -> dict:
@@ -473,6 +516,67 @@ class Project:
             return None
         self.P["active"] = lp["book"]
         return self.paste(lp["book"], lp["text"], lp["r"], lp["c"], not lp["transposed"])
+
+    # ---- worksheet editing (commitEdit / sheetKey / clearColumns / sheetCopy)
+    def edit_cell(self, book_id, row: int, col: int, text: str) -> bool:
+        """Type ``text`` into a cell and press Enter (``startEdit`` + ``commitEdit``). ``row`` counts
+        from 0; -1, -2, -3 are the Long Name, Units and Comments rows. Nothing changes (no undo step)
+        when the text equals what the cell showed; a data cell gets ``parse_cell(text)`` (number,
+        text or None), a header cell the trimmed text. The column must exist."""
+        book = self._book(book_id)
+        c = book["cols"][col]
+        if row < 0:
+            key = META_ROWS[-1 - row]
+            orig = c.get(key) or ""
+        else:
+            orig = cell_text(c["data"][row] if row < len(c["data"]) else None)
+        if text == orig:
+            return False
+        self._begin()
+        if row < 0:
+            c[key] = sh._trim(text)
+        else:
+            while len(c["data"]) <= row:
+                c["data"].append(None)
+            c["data"][row] = sh.parse_cell(text, locale_dec=self.locale_dec)
+        self._sync(book)
+        return True
+
+    def clear_cell(self, book_id, row: int, col: int):
+        """Delete/Backspace on one cell (always one undo step, as upstream)."""
+        book = self._book(book_id)
+        self._begin()
+        c = book["cols"][col]
+        if row < 0:
+            c[META_ROWS[-1 - row]] = ""
+        elif row < len(c["data"]):
+            c["data"][row] = None
+        self._sync(book)
+
+    def clear_columns(self, book_id, cols):
+        """Delete/Backspace with whole columns selected: their data is emptied (headers kept)."""
+        book = self._book(book_id)
+        self._begin()
+        for j in cols:
+            book["cols"][j]["data"] = []
+        self._sync(book)
+
+    def copy_text(self, book_id, cols=None, row: int = 0, col: int = 0) -> str:
+        """Ctrl+C in a worksheet (``sheetCopy``): the selected columns as tab-separated text with the
+        display names as first line, or the one selected cell's text."""
+        book = self._book(book_id)
+        if cols:
+            idx = sorted(cols)
+            n = max(len(book["cols"][j]["data"]) for j in idx)
+            lines = ["\t".join(sh.disp_name(book["cols"][j]) for j in idx)]
+            for r in range(n):
+                lines.append("\t".join(cell_text(book["cols"][j]["data"][r] if r < len(book["cols"][j]["data"]) else None)
+                                       for j in idx))
+            return "\n".join(lines)
+        c = book["cols"][col]
+        if row < 0:
+            return c.get(META_ROWS[-1 - row]) or ""
+        return cell_text(c["data"][row] if row < len(c["data"]) else None)
 
     def set_desig(self, book_id, cols, desig: str):
         book = self._book(book_id)
@@ -1318,6 +1422,25 @@ class Project:
     def project_file(self) -> dict:
         """What "Save project" downloads: {"name", "mime": application/json, "data": bytes}."""
         return {"name": self.project_filename(), "mime": "application/json", "data": self.to_json().encode("utf-8")}
+
+
+META_ROWS = ("lname", "units", "comment")     # rows -1, -2, -3 of a worksheet
+
+
+def _utf16_len(s: str) -> int:
+    return len(s.encode("utf-16-le")) // 2
+
+
+def cell_text(v) -> str:
+    """A cell as the worksheet shows it (``cellText``): numbers with 10 significant digits, or
+    exponential with 5 decimals from 1e6 up and below 1e-4; empty for None."""
+    if v is None:
+        return ""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if abs(v) >= 1e6 or (abs(v) < 1e-4 and v != 0):
+            return _to_exponential(v, 5)
+        return sh.js_str(_to_precision(v, 10))
+    return sh.js_str(v)
 
 
 MIME = {"png": "image/png", "pdf": "application/pdf", "svg": "image/svg+xml", "tiff": "image/tiff"}

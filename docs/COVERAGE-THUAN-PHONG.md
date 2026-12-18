@@ -30,7 +30,7 @@ can take from the Library today. Levels used below:
 |---|---:|---:|---:|---:|---:|
 | Thuan V3 catalogue (IMP…SIM, PLOT-TH) | 26 | 26 (after waves 1–9) | 0 | 0 | 0 |
 | Thuan UI layer (not catalogued) | 12 areas | 12 areas (11 full, 1 partial) | 0 | 0 | 0 |
-| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 35 (28 full, 7 partial) | 0 | 0 | 2 |
+| SciPlotStudio catalogue SP01–SP38 (no SP22) | 37 | 35 (35 full) | 0 | 0 | 2 |
 | SciPlotStudio features outside the catalogue | 13 | 13 (waves 8, 10, 11) | 0 | 0 | 0 |
 
 Counts updated after wave 16; the paragraph below describes the state before wave 1, kept for the record (see
@@ -110,19 +110,19 @@ the page lines themselves, marked VERBATIM EA/PZ with their line numbers).
 |---|---|---|---|
 | SP01, SP02 | number/decimal detection, text split/decode | `kpa_numeric.py`, `kpa_table_import.py`; `kpa_sciplot_sheet.py` (wave 12: the SciPlot rules themselves, checked against the JS) | TOOL |
 | SP03 | orientation detection, paste reading | `kpa_sciplot_sheet.py` (wave 12: readPasted, looksHorizontal, detectDec, sheetPaste and pasteNewBook without the UI) | TOOL |
-| SP04, SP05 | XY auto-pairing, sheet editing | `kpa_sciplot_sheet.py` (wave 12: aoaToCols, autoXY, setXYPairs, xGroups, seriesFromSelection); WB components; the sheet editing UI is not ported | TOOL-partial |
+| SP04, SP05 | XY auto-pairing, sheet editing | `kpa_sciplot_sheet.py` (wave 12: aoaToCols, autoXY, setXYPairs, xGroups, seriesFromSelection); WB components; `kpa_sciplot_project.py` (wave 16: commitEdit, Delete on a cell or columns, sheetCopy, cellText; drawing the grid and keyboard navigation are the app's) | TOOL |
 | SP06 | column designations, add/delete | `kpa_sciplot_project.py` (wave 13: setDesig, addColumn, deleteColumns, transposeBook); WB-SNAPSHOT-01, WB-GRAPH-01 | TOOL |
-| SP07, SP08 | explorer/tabs, new book/graph | `kpa_sciplot_project.py` (wave 13: new book/graph, rename, duplicate, delete, open/active lists; the explorer and tab widgets are the app's) | TOOL-partial |
+| SP07, SP08 | explorer/tabs, new book/graph | `kpa_sciplot_project.py` (wave 13: new book/graph, rename, duplicate, delete, open/active lists; wave 16: openWin, closeWin; the explorer and tab widgets are the app's) | TOOL |
 | SP09–SP12, SP21 | hit-testing, px↔data, drag, legend/text | `kpa_sciplot_studio.py` (wave 11: click boxes, legend, text and reference lines); `kpa_sciplot_project.py` (wave 14: hitAt, pxToData, hover coordinates, mouse down with each tool, drag of legend/text/fit equation/sample label); `kpa_plot_geometry.mjs`, `kpa_curve_picking.mjs` | TOOL |
 | SP13–SP17 | rubber-band zoom, viewport, dialogs | `kpa_sciplot_project.py` (wave 13: axis, legend, title, text and page dialogs; wave 14: rubber-band zoom, rescale, zoom levels and render resolution, double click and context menu, sample-label dialog); the dialog widgets themselves are the app's | TOOL |
 | SP18 | plot details | `kpa_sciplot_project.py` (wave 14: Plot Details session with the series, options and reference-line tabs, and the fit dialog); `kpa_overlay_plot.py` | TOOL |
 | SP19 | style copy/templates | `kpa_sciplot_project.py` (wave 13: styleOf/applyStyle, copy/paste format, built-in templates; user templates passed by the app) | TOOL |
-| SP20 | undo/redo/autosave | `kpa_sciplot_project.py` (wave 13: 60-step undo/redo and .sciplot.json save/load; autosave left to the app); GI-TRANSACTION-01 | TOOL-partial |
+| SP20 | undo/redo/autosave | `kpa_sciplot_project.py` (wave 13: 60-step undo/redo and .sciplot.json save/load; wave 16: autosave text with the 4.5 M limit, restore, new project; the timer and storage are the app's); GI-TRANSACTION-01 | TOOL |
 | SP23 | `_fit_series` (fits on series) | `kpa_sciplot_studio.py` (wave 11: linear, through origin, poly2, poly3 with SE and adjusted R²) | TOOL |
-| SP24 | results to workbook | ANA components; `kpa_sciplot_studio.py` returns the results table as JSON (wave 11) | TOOL-partial |
+| SP24 | results to workbook | `kpa_sciplot_studio.py` returns the results table (wave 11); `kpa_sciplot_project.py` results_to_book (wave 13, the res2book button, checked against app.js) | TOOL |
 | SP25, SP26 | unstack, formula columns | `kpa_sciplot_studio.py` (wave 11, Python side; the JS sheet UI is not ported) | TOOL |
 | SP27 | area fill, XY plot | `kpa_overlay_plot.py`, `kpa_peak_area.py` | TOOL |
-| SP28 | spectra (offset/stacked) | `kpa_overlay_plot.py` | TOOL-partial |
+| SP28 | spectra (offset/stacked) | `kpa_sciplot_plots.py` (wave 10: sciplot.py spectra unchanged: normalise, offset, smoothing, labels, reference cards, phases, XRD/Raman/FTIR/XPS/UV-Vis/PL); `kpa_overlay_plot.py` | TOOL |
 | SP29, SP30 | multi-panel figure, export | `kpa_pub_figure.py`, `kpa_journal_preflight.py` | TOOL |
 | SP31, SP32 | browser download/copy image, code export | `kpa_sciplot_project.py` (wave 16: the files the export, figure, copy-image and save dialogs produce, with name, MIME type and bytes; putting them on the clipboard or disk is the app's job); `kpa_sciplot_quick.py` (wave 16: the quick-plot page's glue.py unchanged, its `_code` writes the reproducible script) | TOOL |
 | SP33 | line/bar/histogram/box statistics | `kpa_sciplot_plots.py` (wave 10, all plots); `kpa_sciplot.py` (numpy-only computations) | TOOL |
@@ -218,7 +218,11 @@ are in the Library.
   in a separate process and gets the same numbers. `kpa_sciplot_project.py` gained the files the export, figure,
   copy-image and save-project dialogs produce (SP31), names and MIME types checked against app.js in Node. Upstream
   quirk kept: with a wide table the script adds x from the melt settings but the drawing does not. Every SciPlot and
-  Thuan row is now TOOL or TOOL-partial except SP37/SP38 (service worker, docs build hash), not needed.
+  Thuan row is now TOOL or TOOL-partial except SP37/SP38 (service worker, docs build hash), not needed. The
+  SciPlot rows left partial are completed in the same wave: worksheet cell editing, Delete and copy (commitEdit,
+  sheetKey, sheetCopy, cellText), tabs (openWin, closeWin), autosave text and restore, new project, all checked step
+  by step against app.js in Node; SP24 (results_to_book, wave 13) and SP28 (spectra unchanged in wave 10) were
+  already complete. Every SciPlot catalogue row is now TOOL (full).
 
 ## Recommended next tools (in order)
 

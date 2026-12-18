@@ -262,6 +262,18 @@ for (const op of input.ops) {
       case "pd_ok": pdRead(); PD.o.onOk(PD.vals); PD = null; break;
       case "pd_apply": pdRead(); PD.o.onApply(PD.vals); break;
       case "js": x = M.get(a.expr); x = typeof x === "function" ? x(...a.args) : x; break;
+      case "edit_cell": {
+        const book = byId(a.sel_book), col = book.cols[a.c], m = a.r < 0 ? ["lname", "units", "comment"][-1 - a.r] : null;
+        const orig = m ? (col[m] || "") : M.get("cellText")(col.data[a.r]);
+        const td = { dataset: m ? { m, c: String(a.c) } : { r: String(a.r), c: String(a.c) }, textContent: a.text, classList: stub, contentEditable: "" };
+        M.set("renderSheet", () => {}); M.set("editing", { book, w: null, td, orig }); call("commitEdit"); break;
+      }
+      case "clear_cell": case "clear_columns": x = call("sheetKey", { key: a.key || "Delete", ctrlKey: false, preventDefault() {} }); break;
+      case "sheet_copy": x = call("sheetCopy"); break;
+      case "open_win": call("openWin", a.id); break;
+      case "close_win": call("closeWin", a.id); break;
+      case "new_project": call("confirmNewProject"); break;
+      case "cell_text": x = a.vals.map(v => M.get("cellText")(v)); break;
       case "load": { const p = JSON.parse(a.text); if (!p.books || !p.graphs) throw new Error("not a project"); call("loadProject", p); break; }
       default: throw new Error("unknown op " + name);
     }
@@ -513,6 +525,24 @@ class Runner:
             p.redo()
         elif name == "load":
             p.load(a["text"])
+        elif name == "edit_cell":
+            p.edit_cell(a["sel_book"], a["r"], a["c"], a["text"])
+        elif name == "clear_cell":
+            p.clear_cell(a["sel_book"], a.get("r", 0), a.get("c", 0))
+            self.x = True
+        elif name == "clear_columns":
+            p.clear_columns(a["sel_book"], a["cols"])
+            self.x = True
+        elif name == "sheet_copy":
+            self.x = p.copy_text(a["sel_book"], a.get("cols"), a.get("r", 0), a.get("c", 0))
+        elif name == "open_win":
+            p.open_win(a["id"])
+        elif name == "close_win":
+            p.close_win(a["id"])
+        elif name == "new_project":
+            p.new_project_cmd(a.get("confirm", True))
+        elif name == "cell_text":
+            self.x = [spj.cell_text(v) for v in a["vals"]]
         else:
             raise AssertionError(name)
 
@@ -883,6 +913,51 @@ def test_random_sessions_match_original(seed):
     run_both(_random_ops(seed))
 
 
+def test_sheet_editing_windows_and_new_project_match_original():
+    B = {"sel_book": "b1", "active": "b1"}
+    ops = [
+        ["paste_new_book", {"text": TABLE}],
+        ["edit_cell", {**B, "r": 0, "c": 1, "text": "1.5"}],              # same text as shown: no change
+        ["edit_cell", {**B, "r": 0, "c": 1, "text": "7,25"}],
+        ["edit_cell", {**B, "r": 9, "c": 0, "text": " 12 "}],             # beyond the data: padded
+        ["edit_cell", {**B, "r": 2, "c": 2, "text": "n/a"}],
+        ["edit_cell", {**B, "r": 1, "c": 3, "text": "1.234,5"}],
+        ["edit_cell", {**B, "r": 3, "c": 3, "text": ""}],
+        ["edit_cell", {**B, "r": -1, "c": 1, "text": "  Current  "}],
+        ["edit_cell", {**B, "r": -2, "c": 1, "text": "mA"}],              # unchanged units
+        ["edit_cell", {**B, "r": -3, "c": 0, "text": "run 1"}],
+        ["edit_cell", {**B, "r": 4, "c": 1, "text": "1e7"}],
+        ["sheet_copy", {**B, "r": 4, "c": 1}],
+        ["sheet_copy", {**B, "r": -1, "c": 1}],
+        ["sheet_copy", {**B, "r": 50, "c": 1}],
+        ["sheet_copy", {**B, "cols": [3, 0, 1]}],
+        ["clear_cell", {**B, "r": 1, "c": 0}],
+        ["clear_cell", {**B, "r": 40, "c": 0}],                         # past the data: still an undo step
+        ["clear_cell", {**B, "r": 9, "c": 0}],                          # the last row
+        ["clear_cell", {**B, "r": -2, "c": 1}],
+        ["clear_columns", {**B, "cols": [2, 3]}],
+        ["undo", {}],
+        ["sheet_copy", {**B, "cols": [2]}],
+        ["plot", {"kind": "line", "book": "b1"}],
+        ["new_book", {}],
+        ["close_win", {"id": "b2"}],
+        ["close_win", {"id": "b1"}],
+        ["open_win", {"id": "b2"}],
+        ["open_win", {"id": "b1"}],
+        ["open_win", {"id": "b2"}],
+        ["close_win", {"id": "g1"}],
+        ["close_win", {"id": "zz"}],
+        ["new_project", {"confirm": False}],
+        ["new_project", {"confirm": True}],
+        ["undo", {}],
+        ["redo", {}],
+        ["undo", {}],
+        ["cell_text", {"vals": [None, 0, 1, -1.5, 0.1 + 0.2, 1 / 3, 123456.789012345, 999999.99999, 1e6, 1234567.5,
+                                1e-4, 9.99999e-5, -3.14159265358979e-7, 2 ** 53, 1e21, "x", "", 12.5e-5, 0.000123456789]}],
+    ]
+    run_both(ops)
+
+
 # ------------------------------------------------------------------ behaviour
 def test_new_project_and_book_defaults():
     p = spj.Project()
@@ -1095,3 +1170,22 @@ def test_module_needs_only_the_standard_library():
             % str(ROOT / "components" / "plotting"))
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert out.stdout.strip() == "[]", out.stderr
+
+
+def test_autosave_and_restore():
+    p = spj.Project()
+    p.paste_new_book(TABLE)
+    p.edit_cell("b1", 0, 1, "9")
+    text = p.autosave_text()
+    assert json.loads(text) == json.loads(p.to_json()) and ", " not in text[:40]
+    q = spj.Project()
+    assert q.restore_autosave(None) is False and q.status.startswith("Không có phiên")
+    assert q.restore_autosave(text) is True and q.P["books"][0]["cols"][1]["data"][0] == 9
+    assert len(q.undo_stack) == 1
+    q.undo()
+    assert q.P["books"] == []
+    big = spj.Project()
+    big.new_book(cols=[{"name": "A", "lname": "\U0001d465" * 2_250_000, "units": "", "comment": "", "desig": "X", "data": []}])
+    assert big.autosave_text() is None                    # 4.5 million UTF-16 units (2.25 million astral characters): not kept
+    big.P["books"][0]["cols"][0]["lname"] = "ư" * 2_250_000
+    assert big.autosave_text() is not None
