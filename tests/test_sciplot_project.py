@@ -1357,3 +1357,41 @@ def test_review40_refused_context_action_changes_nothing():
 def test_review40_fmt_num_non_finite():
     """WIN-05."""
     assert (spj.fmt_num(float("inf")), spj.fmt_num(float("-inf")), spj.fmt_num(float("nan"))) == ("Infinity", "-Infinity", "NaN")
+
+
+@pytest.mark.parametrize("typed", ["Infinity", "1e400", "-Infinity", "+1.5", "0x10", "1."])
+def test_r44_15_number_field_needs_html_finite_syntax(typed):
+    """Fix round 3, R44-15: lw = 'Infinity' was stored as an infinite width (unary + accepts it, <input
+    type=number> does not); the field is left empty."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    g = p.plot("linesymbol", b["id"])
+    d = p.plot_details(g["id"])
+    d.edit(lw=typed)
+    d.ok()
+    G = next(x for x in p.P["graphs"] if x["id"] == g["id"])
+    assert G["series"][0].get("lw") is None, G["series"][0].get("lw")
+
+
+def test_r44_15_refline_at_infinity_refused_and_both_saves_strict():
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    g = p.plot("linesymbol", b["id"])
+    d = p.plot_details(g["id"])
+    d.edit(lw="2.5")
+    d.switch_tab("reflines")
+    d.add_refline("h")
+    for bad in ("1e400", "Infinity", "-Infinity"):
+        with pytest.raises(ValueError, match="not finite"):
+            d.edit_refline(0, value=bad)
+    d.edit_refline(0, value="")                    # empty is 0, as upstream (+'' === 0)
+    d.ok()
+
+    def no_const(c):
+        raise ValueError(c)
+    p.P["books"][0]["name"] = "lone \ud800 surrogate"
+    p.P["graphs"][0]["junk"] = [float("inf"), float("nan")]
+    for text in (p.to_json(), p.autosave_text()):
+        P = json.loads(text, parse_constant=no_const)          # strict JSON, no Infinity or NaN
+        text.encode("utf-8")                                    # no lone surrogate left
+        assert P["graphs"][0]["junk"] == [None, None] and P["books"][0]["name"] == "lone \ud800 surrogate"
