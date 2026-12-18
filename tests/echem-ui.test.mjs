@@ -219,4 +219,23 @@ const near = (a, b, tol, m) => ok(Number.isFinite(a) && Math.abs(a - b) <= tol, 
   let threw = false; try { await IO.exportSheets([]); } catch { threw = true; } ok(threw, 'nothing to export');
 }
 
+/* fix round 3, #44 R44-18 (reviewer counterexamples) */
+{
+  const throws = (f, re) => { try { f(); return false; } catch (e) { return re.test(e.message); } };
+  for (const bad of ['abc', Infinity, -Infinity, NaN, -0.1, '1e400']) {
+    ok(throws(() => new B.Electrolyzer().addCurve({ x: [1, 2], y: [1, 2], hfr: bad }), /curve HFR/), `R44-18: HFR ${String(bad)} refused`);
+  }
+  const e0 = new B.Electrolyzer(); e0.addCurve({ x: [1, 2], y: [1, 2], hfr: 0 });
+  ok(e0.cell.ds[0].hfr === null, 'R44-18: HFR 0 accepted (no correction)');
+  const e1 = new B.Electrolyzer(); e1.addCurve({ x: [1, 2], y: [1, 2], hfr: '0.2' });
+  ok(e1.cell.ds[0].hfr === 0.2, 'R44-18: HFR as text parsed');
+  const t = [0, 1, 2, 3, 4, 5, 6, 7], E = t.map(v => 1.5 + 0.01 * v);
+  ok(throws(() => B.stability([{ x: t, y: E }], { kind: 'E', uy: 'kV' }), /potential unit/), 'R44-18: E trace with uy kV refused');
+  ok(throws(() => B.stability([{ x: t, y: E }], { kind: 'X' }), /trace kind/), 'R44-18: unknown kind refused');
+  ok(throws(() => B.stability([{ x: t, y: E }], { from: -1 }), /from/), 'R44-18: negative start refused');
+  const mv = B.stability([{ x: t, y: E.map(v => v * 1e3) }], { kind: 'E', uy: 'mV' });
+  const v = B.stability([{ x: t, y: E }], {});            // defaults again, not the mV of the previous call
+  ok(Math.abs(mv.res[0].r.rate - v.res[0].r.rate) < 1e-12 * Math.abs(v.res[0].r.rate) && v.res[0].r.rate > 0, 'R44-18: units reset between calls');
+}
+
 console.log(`echem-ui: ${count} checks passed`);
