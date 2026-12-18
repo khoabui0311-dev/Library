@@ -74,18 +74,42 @@ def set_book(book_json: str) -> str:
     """Nhận workbook từ JS: {id, name, cols:[{name, lname, units, comment, desig, data:[…]}]}"""
     b = json.loads(book_json)
     df = pd.DataFrame()
+    # KPA PATCH ST-M1 {
     nrow = max([len(c.get("data", [])) for c in b["cols"]] + [0])
+    report = {}  # review #37 M1: what the numeric typing changed, per column
+    # } KPA PATCH ST-M1 was: ["    nrow = max([len(c.get(\"data\", [])) for c in b[\"cols\"]] + [0])"]
     for c in b["cols"]:
         d = list(c.get("data", [])) + [None] * (nrow - len(c.get("data", [])))
         num = np.array([_to_num(v) for v in d], float)
         filled = sum(1 for v in d if v not in (None, ""))
         if filled and np.isfinite(num).sum() >= 0.8 * filled:
+            # KPA PATCH ST-M1b {
             df[c["name"]] = num
+            txt = [k for k, v in enumerate(d) if v not in (None, "") and not np.isfinite(num[k])]
+            strs = [(k, str(v).strip()) for k, v in enumerate(d) if isinstance(v, str)]
+            comma = [k for k, v in strs if re.fullmatch(r"[-+]?\d+,\d+([eE][-+]?\d+)?", v)]
+            thousands = [k for k, v in strs if re.fullmatch(r"[-+]?\d{1,3},\d{3}", v)]
+            point = [k for k, v in strs if re.fullmatch(r"[-+]?\d*\.\d+([eE][-+]?\d+)?", v)]
+            r = {}
+            if txt:
+                r["not_numeric"] = {"count": len(txt), "rows": txt[:50], "values": [str(d[k]) for k in txt[:50]]}
+            if comma:
+                r["decimal_comma"] = {"count": len(comma), "rows": comma[:50]}
+            if thousands:
+                r["ambiguous_thousands"] = {"count": len(thousands), "rows": thousands[:50],
+                                            "note": "d,ddd was read as a decimal comma; it may be a thousands separator"}
+            if comma and point:
+                r["mixed_decimal_separators"] = True
+            if r:
+                report[c["name"]] = r
+            # } KPA PATCH ST-M1b was: ["            df[c[\"name\"]] = num"]
         else:
             df[c["name"]] = pd.Series([None if v in (None, "") else str(v) for v in d], dtype=object)
     b["df"] = df
     BOOKS[b["id"]] = b
-    return json.dumps({"ok": True, "numeric": [c for c in df.columns if df[c].dtype != object]})
+    # KPA PATCH ST-M1c {
+    return json.dumps({"ok": True, "numeric": [c for c in df.columns if df[c].dtype != object], "coerced": report})
+    # } KPA PATCH ST-M1c was: ["    return json.dumps({\"ok\": True, \"numeric\": [c for c in df.columns if df[c].dtype != object]})"]
 
 
 def _col(bid, name):
@@ -105,7 +129,60 @@ def _axis_label(meta):
     return f"{_disp(meta)} ({u})" if u else _disp(meta)
 
 
+# KPA PATCH ST-H1 {
+def _safe_eval(expr, ns):
+    """Evaluate a column formula without eval() (review #37 H1).
+
+    Allowed: numbers, the names of ns, + - * / // % ** & | ~, comparisons, and calls of the functions in ns
+    with positional arguments; col() takes one quoted column name. Everything else (attributes, subscripts,
+    strings, keywords, comprehensions, lambdas ...) is refused before anything runs. Identifiers are read
+    after Python's NFKC normalisation, so look-alike characters cannot spell a refused construct.
+    """
+    import ast
+    import operator as op
+    binop = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.FloorDiv: op.floordiv,
+             ast.Mod: op.mod, ast.Pow: op.pow, ast.BitAnd: op.and_, ast.BitOr: op.or_}
+    unop = {ast.UAdd: op.pos, ast.USub: op.neg, ast.Invert: op.invert}
+    cmp = {ast.Lt: op.lt, ast.LtE: op.le, ast.Gt: op.gt, ast.GtE: op.ge, ast.Eq: op.eq, ast.NotEq: op.ne}
+    bad = _t("Công thức có từ khoá không cho phép")
+    try:
+        tree = ast.parse(expr.strip(), mode="eval")
+    except SyntaxError as e:
+        raise ValueError(f"{bad}: {e.msg}") from None
+
+    def ev(n):
+        if isinstance(n, ast.Constant) and type(n.value) in (int, float):
+            return float(n.value)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in ns and not callable(ns[n.id]):
+            return ns[n.id]
+        if isinstance(n, ast.BinOp) and type(n.op) in binop:
+            return binop[type(n.op)](ev(n.left), ev(n.right))
+        if isinstance(n, ast.UnaryOp) and type(n.op) in unop:
+            return unop[type(n.op)](ev(n.operand))
+        if isinstance(n, ast.Compare) and all(type(o) in cmp for o in n.ops):
+            left, out = ev(n.left), True
+            for o, c in zip(n.ops, n.comparators):
+                right = ev(c)
+                out = np.logical_and(out, cmp[type(o)](left, right))
+                left = right
+            return out
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ns
+                and callable(ns[n.func.id]) and not n.keywords):
+            if n.func.id == "col":
+                if len(n.args) != 1 or not (isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
+                    raise ValueError(f"{bad}: col()")
+                return ns["col"](n.args[0].value)
+            return ns[n.func.id](*[ev(a) for a in n.args])
+        raise ValueError(f"{bad}: {type(n).__name__}")
+
+    try:
+        return ev(tree.body)
+    except (OverflowError, ZeroDivisionError) as e:
+        raise ValueError(str(e)) from None
+
+
 def set_column_values(bid: str, target: str, formula: str) -> str:
+# } KPA PATCH ST-H1 was: ["def set_column_values(bid: str, target: str, formula: str) -> str:"]
     """Tính cột bằng công thức: col(A)*1000, log10(abs(col(B))), col(B)/col(C), i …"""
     b = BOOKS[bid]
     df = b["df"]
@@ -129,7 +206,9 @@ def set_column_values(bid: str, target: str, formula: str) -> str:
     expr = re.sub(r"col\(\s*([A-Za-z][A-Za-z0-9_]*)\s*\)", r'col("\1")', formula)
     if re.search(r"__|import|lambda|open|exec|eval", expr):
         raise ValueError(_t("Công thức có từ khoá không cho phép"))
-    val = eval(expr, {"__builtins__": {}}, ns)  # noqa: S307 – chỉ chạy trong trình duyệt của chính người dùng
+    # KPA PATCH ST-H1b {
+    val = _safe_eval(expr, ns)
+    # } KPA PATCH ST-H1b was: ["    val = eval(expr, {\"__builtins__\": {}}, ns)  # noqa: S307 – chỉ chạy trong trình duyệt của chính người dùng"]
     arr = np.broadcast_to(np.asarray(val, float), (n,)).astype(float)
     return json.dumps([None if not np.isfinite(v) else float(v) for v in arr])
 
@@ -141,9 +220,13 @@ def unstack(bid: str, xcol: str, ycol: str, gcol: str) -> str:
     _, mx = _col(bid, xcol)
     _, my = _col(bid, ycol)
     cols = []
-    groups = [g for g in pd.unique(df[gcol].dropna())]
-    for k, g in enumerate(groups):
-        sub = df[df[gcol] == g]
+    # KPA PATCH ST-L2 {
+    blank = df[gcol].isna() | (df[gcol].astype(str).str.strip() == "")
+    groups = [(g, df[~blank & (df[gcol] == g)]) for g in pd.unique(df.loc[~blank, gcol])]
+    if blank.any():  # review #37 L2: rows without a group label are kept as an explicit group
+        groups.append(("(blank)", df[blank]))
+    for k, (g, sub) in enumerate(groups):
+    # } KPA PATCH ST-L2 was: ["    groups = [g for g in pd.unique(df[gcol].dropna())]", "    for k, g in enumerate(groups):", "        sub = df[df[gcol] == g]"]
         xs = pd.to_numeric(sub[xcol], errors="coerce").tolist()
         ys = pd.to_numeric(sub[ycol], errors="coerce").tolist()
         clean = lambda arr: [None if (v is None or (isinstance(v, float) and math.isnan(v))) else v for v in arr]
@@ -366,23 +449,51 @@ def _fit_series(ax, target, x, y, s, st, label, k):
     n = len(xf)
     if n < (2 if kind == "linear0" else deg + 2):
         return
+    # KPA PATCH ST-H2 {
+    kname = {"linear": "y = ax + b", "linear0": "y = ax", "poly2": _t("bậc 2"), "poly3": _t("bậc 3")}[kind]
+
+    def refuse(why):  # reviews #37 H2/L1: no curve is drawn, the reason is in the results
+        res = getattr(ax, "_sciplot_results", {})
+        res[label] = {_t("Kiểu fit"): kname, "n": int(n), "fit_error": why}
+        ax._sciplot_results = res
+
     if kind == "linear0":  # y = a·x (qua gốc toạ độ)
-        a = float((xf @ yf) / (xf @ xf))
+        sxx = float(xf @ xf)
+        if not sxx > 0:
+            return refuse("all x values are 0: y = ax is undefined")
+        a = float((xf @ yf) / sxx)
         coef = np.array([a, 0.0])
         yhat = a * xf
         dof = max(n - 1, 1)
         s2 = float(((yf - yhat) ** 2).sum() / dof)
-        se = np.array([math.sqrt(s2 / float(xf @ xf)), np.nan])
+        se = np.array([math.sqrt(s2 / sxx), np.nan])
+        curve = lambda v: a * v
     else:
-        X = np.vander(xf, deg + 1)
-        coef, *_ = np.linalg.lstsq(X, yf, rcond=None)
-        yhat = X @ coef
+        # Fit on centred and scaled x, so a large offset (Unix time, long elapsed time) does not destroy the
+        # small singular values (review #37 H2); coefficients and covariance are mapped back to powers of x.
+        xm = float(xf.mean())
+        xsc = float(np.abs(xf - xm).max())
+        if not (np.isfinite(xsc) and xsc > 0):
+            return refuse("x has a single value")
+        Z = np.vander((xf - xm) / xsc, deg + 1)
+        sv = np.linalg.svd(Z, compute_uv=False)
+        if sv[-1] <= sv[0] * max(Z.shape) * np.finfo(float).eps:
+            return refuse(f"rank-deficient: too few distinct x values for order {deg}")
+        q, rr = np.linalg.qr(Z)
+        cz = np.linalg.solve(rr, q.T @ yf)
+        yhat = Z @ cz
         dof = max(n - deg - 1, 1)
         s2 = float(((yf - yhat) ** 2).sum() / dof)
-        try:
-            se = np.sqrt(np.diag(s2 * np.linalg.inv(X.T @ X)))
-        except np.linalg.LinAlgError:
-            se = np.full(deg + 1, np.nan)
+        ri = np.linalg.inv(rr)
+        T = np.zeros((deg + 1, deg + 1))
+        for j in range(deg + 1):  # z**(deg-j) as a polynomial in x, highest power first
+            pc = np.polynomial.polynomial.polypow([-xm / xsc, 1 / xsc], deg - j)[::-1]
+            T[deg + 1 - len(pc):, j] = pc
+        coef = T @ cz
+        cov = T @ (s2 * ri @ ri.T) @ T.T
+        se = np.sqrt(np.clip(np.diag(cov), 0, None))
+        curve = lambda v: np.polyval(cz, (v - xm) / xsc)
+    # } KPA PATCH ST-H2 was: ["    if kind == \"linear0\":  # y = a·x (qua gốc toạ độ)", "        a = float((xf @ yf) / (xf @ xf))", "        coef = np.array([a, 0.0])", "        yhat = a * xf", "        dof = max(n - 1, 1)", "        s2 = float(((yf - yhat) ** 2).sum() / dof)", "        se = np.array([math.sqrt(s2 / float(xf @ xf)), np.nan])", "    else:", "        X = np.vander(xf, deg + 1)", "        coef, *_ = np.linalg.lstsq(X, yf, rcond=None)", "        yhat = X @ coef", "        dof = max(n - deg - 1, 1)", "        s2 = float(((yf - yhat) ** 2).sum() / dof)", "        try:", "            se = np.sqrt(np.diag(s2 * np.linalg.inv(X.T @ X)))", "        except np.linalg.LinAlgError:", "            se = np.full(deg + 1, np.nan)"]
     ss_res = float(((yf - yhat) ** 2).sum())
     ss_tot = float(((yf - yf.mean()) ** 2).sum())
     r2 = 1 - ss_res / ss_tot if ss_tot > 0 else np.nan
@@ -390,7 +501,9 @@ def _fit_series(ax, target, x, y, s, st, label, k):
     # đường fit
     x0, x1 = (xf.min(), xf.max()) if not s.get("fit_extend") else (min(ax.get_xlim()), max(ax.get_xlim()))
     xs = np.linspace(x0, x1, 200)
-    ys = np.polyval(coef, xs)
+    # KPA PATCH ST-H2b {
+    ys = curve(xs)
+    # } KPA PATCH ST-H2b was: ["    ys = np.polyval(coef, xs)"]
     color = s.get("fit_color") or st["color"]
     target.plot(xs, ys, color=color, lw=float(s.get("fit_lw") or 1.4), ls={"dash": "--", "dot": ":", "solid": "-"}.get(s.get("fit_ls") or "solid", "-"),
                 zorder=4, label="_fit")
