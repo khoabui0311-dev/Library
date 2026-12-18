@@ -1,0 +1,9 @@
+# Test-only environment for the existing suite. Pins the packages the tests already import;
+# no new runtime dependency is approved by this file.
+matplotlib==3.11.2
+numpy==2.5.5
+openpyxl==3.1.5
+pillow==13.0.0
+playwright==1.66.0
+pytest==9.2.0
+scipy==1.18.1
