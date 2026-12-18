@@ -1,4 +1,4 @@
-# Review backlog of the toolbox port (waves 1–9)
+# Review backlog of the toolbox port (waves 1–16)
 
 This list was written on 2026-12-17 from the reviews posted on PRs #24–#32: Claude Scientific QA and a
 supplementary ChatGPT review. It is kept here while the SciPlot work goes first. Every finding has a reproduction
@@ -101,14 +101,52 @@ script in the PR comment that is cited.
 
 The original app is affected by the same defects.
 
+## Notes from waves 10–16 (SciPlot and Thuan UI layer), to handle in the fix round
+These were found while porting. The tools keep the upstream behaviour (the parity tests pin it); each needs an owner
+decision: report it upstream only, or also patch the Library copy (as a `KPA PATCH`, like option A above).
+
+### Upstream SciPlotStudio defects and quirks (report to Lê Hoài Phong)
+- SCIPLOT-STUDIO-01 (wave 11):
+  - the xlabel and ylabel click boxes are off across their axis by the crop margin, about 9 px left and 7 px up at
+    100 dpi, and more with a second axis;
+  - `w`, `h` are rounded from the box while the PNG is truncated, so they can exceed the image by 1 px.
+- SCIPLOT-SHEET-01 (wave 12):
+  - a text cell in a numeric column stays text, but the column still counts as numeric at 80 % numbers;
+  - a single cell such as `1,2e-3` is not read by the per-cell guess.
+- SCIPLOT-PROJECT-01 (wave 13):
+  - copy format, templates and `style_of` throw on a graph missing one of theme, font, fontsize, palette, size or
+    frame.
+- SCIPLOT-PROJECT-01 (wave 14):
+  - after Apply in Plot Details, the dialog keeps editing the graph's own series and reference-line lists, so later
+    edits change the graph with no undo step;
+  - the context-menu Rescale, Copy image and Export act on the active graph, not on the graph that was clicked.
+- SCIPLOT-PROJECT-01 (wave 16):
+  - typing one character over a worksheet cell and pressing Enter at once saves nothing, because the typed character
+    becomes the text compared in `startEdit`/`commitEdit`;
+  - the autosave stops silently above 4.5 M characters, with no message to the user.
+- SCIPLOT-QUICK-01 (wave 16, `docs/glue.py`):
+  - with a wide table (`_melt`) the generated script adds `x` from the melt settings but the drawing does not, so a
+    request without `x` fails with a TypeError;
+  - the script imports `sciplot`, which is not the name of the toolbox file.
+
+### Library-side items
+- Two browser tests fail on the stacked branches (`test_studio_canonical::test_browser_dom_http`,
+  `test_workspace_views::test_two_overlays_drag_and_previews`). They are fixed by #22 and must pass again after the
+  merge.
+- The stacked branches #24–#42 carry no CI workflow. Run the full suite once on `main` after the merges.
+- The SP31 export helpers and the SCIPLOT-QUICK-01 glue have behaviour tests only, with no mutation check yet.
+- The validation texts in TOOLS.json quote test counts by hand. They drift: a check could count them.
+
+### Gap left open (not a defect)
+- Thuan workbook export: the per-analysis sheet layouts of `buildWorkbook` (`gcdSheets`, `rfbSheets`, `ecSheets`,
+  `mbSheets`, the CV-energy, Trasatti, Performance and Kinetics sheets and the Summary) are not ported. The file
+  writer and the formats are (`exportSheets`, wave 15). A port needs the page's full GCD, RFB, EC, membrane and
+  kinetics state (gcdCompute, GU/gu, cRef, gcdEquations, knSummary, knEquations…).
+
 ## Next steps after the fixes
 1. Self-audit PIEZO-01, SCIPLOT-01 and PZSIM-01 against the same classes of defect: units, null values, signs,
    array lengths and a silent "ok".
 2. Validate against real files. This needs the owner's anonymised EC-Lab .mpr/.mpt files, a piezoionic recording and
    a membrane EIS spectrum.
-3. Port the remaining P2/P3 parts of Thuan's UI:
-   - performance summaries;
-   - transient fits;
-   - Faradaic efficiency and cell breakdown;
-   - programmes and plateaus;
-   - workbook export.
+3. Thuan's UI layer was ported in wave 15 (performance, stability, Faradaic efficiency, electrolyzer, programmes,
+   export formats); only the `buildWorkbook` sheet layouts remain (see above).
