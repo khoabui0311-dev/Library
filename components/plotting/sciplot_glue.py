@@ -39,7 +39,12 @@ def _clean(v):
     return v
 
 
+# KPA PATCH QK-D1 {
+COERCED = {}  # review #42 D1: {table: {column: [[row label, original text], ...]}} cells read as missing
+
+
 def load_csv(name, text, decimal=".", sep="auto"):
+# } KPA PATCH QK-D1 was: ["def load_csv(name, text, decimal=\".\", sep=\"auto\"):"]
     """Đọc văn bản CSV/TSV (từ file .csv/.txt, hoặc do SheetJS chuyển từ Excel)."""
     kw = dict(decimal=decimal)
     if sep == "auto":
@@ -48,17 +53,27 @@ def load_csv(name, text, decimal=".", sep="auto"):
         kw.update(sep={"tab": "\t", "comma": ",", "semicolon": ";", "space": r"\s+"}[sep])
         if sep == "space":
             kw["engine"] = "python"
-    df = pd.read_csv(io.StringIO(text), **kw)
+    # KPA PATCH QK-D4 {
+    COERCED.pop(name, None)
+    df = pd.read_csv(io.StringIO(text[1:] if text.startswith("\ufeff") else text), **kw)  # BOM as the browser (D4)
+    # } KPA PATCH QK-D4 was: ["    df = pd.read_csv(io.StringIO(text), **kw)"]
     df = df.dropna(axis=1, how="all").dropna(axis=0, how="all")
     df.columns = [str(c).strip() for c in df.columns]
     # chuỗi số có dấu phẩy thập phân hoặc khoảng trắng → số (khi pandas chưa tự nhận)
     for c in df.columns:
-        if df[c].dtype == object:
+        # KPA PATCH QK-D1b {
+        if df[c].dtype == object or pd.api.types.is_string_dtype(df[c]):  # pandas 3 reads text as str (D1)
+        # } KPA PATCH QK-D1b was: ["        if df[c].dtype == object:"]
             conv = pd.to_numeric(df[c].astype(str).str.strip().str.replace(",", ".", regex=False)
                                  if decimal == "," else df[c], errors="coerce")
+            # KPA PATCH QK-D1c {
             if conv.notna().sum() >= max(1, 0.9 * df[c].notna().sum()):
+                lost = df[c].notna() & conv.isna()
+                if lost.any():
+                    COERCED.setdefault(name, {})[str(c)] = [[_clean(i), str(v)] for i, v in df[c][lost].items()]
                 df[c] = conv
     DATA[name] = df
+            # } KPA PATCH QK-D1c was: ["            if conv.notna().sum() >= max(1, 0.9 * df[c].notna().sum()):", "                df[c] = conv", "    DATA[name] = df"]
     return info(name)
 
 
@@ -68,7 +83,9 @@ def info(name):
     head = df.head(30)
     return json.dumps({
         "name": name, "nrows": int(len(df)), "ncols": int(df.shape[1]),
-        "cols": [str(c) for c in df.columns], "num": num,
+        # KPA PATCH QK-D1d {
+        "cols": [str(c) for c in df.columns], "num": num, "coerced": COERCED.get(name, {}),
+        # } KPA PATCH QK-D1d was: ["        \"cols\": [str(c) for c in df.columns], \"num\": num,"]
         "preview": [[_clean(v) for v in row] for row in head.itertuples(index=False)],
     })
 
