@@ -65,6 +65,14 @@ upstream reverted that other step (PROJ-02); ``add_text`` ids stay unique when t
 millisecond (PROJ-03); ``to_json`` writes NaN and infinities as null and a lone surrogate as its \\u
 escape, as JSON.stringify does (PROJ-05/06); ``_js_number`` follows JavaScript's unary + (no ``1_000``,
 ``inf`` or ``nan``; ``Infinity`` and 0x/0o/0b literals are numbers) (PROJ-07).
+
+After review #40: ``px_to_data(..., "y2")`` uses the right axis's own scale (the engine reports
+``y2scale``; WIN-01); a number field given text that is not a number stays empty, as an
+``<input type=number>`` does, and a reference-line value that is not a number is refused (WIN-02); a
+refused context-menu entry changes neither the undo nor the redo stack (WIN-03); ``fmt_num`` writes
+Infinity, -Infinity and NaN (WIN-05). Kept from upstream (WIN-04): rubber-band zoom limits are rounded to 5
+significant digits (with a large offset such as 86400.28-86400.56 s the stored range is 86400-86401), and
+only the left axes are zoomed, the right axis keeps its range.
 """
 from __future__ import annotations
 
@@ -1294,6 +1302,14 @@ class Project:
             return {"dialog": "plot_details", "index": _js_index(hid[4:])}
         if key == "edit_text":
             return {"dialog": "text", "id": hit.get("id")}
+        # check the entry and the series it names before the undo step, so a refused call changes nothing
+        # (neither the undo nor the redo stack; review #40 WIN-03)
+        if key not in ("hide_label", "reset_label_pos", "reset_all_label_pos", "hide_fit_eq", "clear_fit", "delete_text"):
+            raise KeyError(key)
+        if key in ("hide_label", "reset_label_pos", "hide_fit_eq", "clear_fit"):
+            k = _js_index(hid[5:] if key in ("hide_label", "reset_label_pos") else hid[4:])
+            if k is None or not 0 <= k < len(g["series"]):  # JS: series[k] undefined -> TypeError
+                raise TypeError(f"{key}: no series {hid!r}")
         self._begin()
         if key == "hide_label":
             g["series"][_js_index(hid[5:])]["label_hide"] = True
@@ -1308,9 +1324,6 @@ class Project:
             clear_fit(g["series"][_js_index(hid[4:])])
         elif key == "delete_text":
             g["texts"] = [t for t in g["texts"] if t["id"] != hit.get("id")]
-        else:
-            self.undo_stack.pop()
-            raise KeyError(key)
         return None
 
     # ---- fit, sample label and plot details dialogs
@@ -1581,8 +1594,10 @@ def px_to_data(axes, px: float, py: float, axis_key: str = "y"):
         if scale == "log":
             return 10 ** (math.log10(lim[0]) + f * (math.log10(lim[1]) - math.log10(lim[0])))
         return lim[0] + f * (lim[1] - lim[0])
-    ylim = A["y2lim"] if axis_key == "y2" and A.get("y2lim") else A["ylim"]
-    return {"fx": fx, "fy": fy, "x": conv(fx, A["xlim"], A.get("xscale")), "y": conv(fy, ylim, A.get("yscale")),
+    right = axis_key == "y2" and A.get("y2lim")
+    ylim = A["y2lim"] if right else A["ylim"]
+    yscale = A.get("y2scale", A.get("yscale")) if right else A.get("yscale")  # review #40 WIN-01
+    return {"fx": fx, "fy": fy, "x": conv(fx, A["xlim"], A.get("xscale")), "y": conv(fy, ylim, yscale),
             "inside": 0 <= fx <= 1 and 0 <= fy <= 1}
 
 
@@ -1610,6 +1625,8 @@ def _to_exponential(x: float, digits: int) -> str:
 
 def fmt_num(v: float) -> str:
     """Number as the status bar shows it: 5 significant digits, exponent outside 1e-3…1e4."""
+    if not math.isfinite(v):  # as JavaScript: Infinity, -Infinity, NaN (review #40 WIN-05)
+        return "NaN" if v != v else ("Infinity" if v > 0 else "-Infinity")
     if abs(v) >= 1e4 or (abs(v) < 1e-3 and v != 0):
         return _to_exponential(v, 3)
     return sh.js_str(_to_precision(v, 5))
@@ -1705,7 +1722,9 @@ def _form_value(t: str, raw):
     if t == "number":
         if raw == "":
             return None
-        return raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else _js_number(raw)
+        v = raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else _js_number(raw)
+        # text that is not a number ("1,5") leaves the field empty, as <input type=number> does (review #40 WIN-02)
+        return None if v != v else v
     if t in ("color", "gradient"):
         return sh.js_str(raw) if _js_truthy(raw) else None
     if t == "pair":
@@ -1829,6 +1848,9 @@ class PlotDetails:
 
     def edit_refline(self, i: int, **changes):
         self._need("reflines")
+        if "value" in changes and _js_number(changes["value"]) != _js_number(changes["value"]):
+            # review #40 WIN-02: a reference line at NaN is never drawn and broke the saved JSON
+            raise ValueError(f"reference line value is not a number: {changes['value']!r} (write 0.5, not 0,5)")
         if i in self.rendered:
             self.edits.setdefault(i, {}).update(changes)
             self._read()

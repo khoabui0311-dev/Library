@@ -1273,3 +1273,87 @@ def test_review39_js_number_grammar(s, v):
 @pytest.mark.parametrize("s", ["1_000", "inf", "nan", "infinity", "-0x10", "1,5", "12px"])
 def test_review39_js_number_refuses_python_only_spellings(s):
     assert spj._js_number(s) != spj._js_number(s)                   # NaN
+
+
+# ------------------------------------------------------------------ review #40 (fix round 2)
+
+def test_review40_right_axis_log_scale_through_a_real_render():
+    """WIN-01: px_to_data(..., "y2") uses the right axis's own scale; the engine reports y2scale."""
+    pytest.importorskip("pandas")
+    import math as m
+    import matplotlib
+    with matplotlib.rc_context():
+        import sciplot_studio as st
+    p = spj.Project(st)
+    b = p.paste_new_book("x\ty\tz\n1\t1\t0.01\n2\t2\t1\n3\t3\t10\n4\t4\t1000\n")
+    g = p.plot("scatter", b["id"])
+    gid = g["id"]
+    G = p.by_id(gid)
+    G["series"] = [{"x": "A", "y": "B"}, {"x": "A", "y": "C", "y2": True}]
+    G["y2axis"] = {"scale": "log"}
+    p.render(gid)
+    A = p.view(gid)["axes"][0]
+    assert A["y2scale"] == "log" and A["yscale"] == "linear"
+    # the right axis drawn by Matplotlib (an independent transform) -> image pixel -> px_to_data
+    ax2 = [a for a in st.LAST["fig"].axes if a is not st.LAST["ax"]][0]
+    x0, y0, x1, y1 = A["box"]
+    for z in (0.01, 1, 10, 1000):
+        f = ax2.transAxes.inverted().transform(ax2.transData.transform((2.0, z)))[1]   # axes fraction of z
+        py = y1 - f * (y1 - y0)
+        got = p.px_to_data(gid, (x0 + x1) / 2, py, "y2")["y"]
+        assert abs(m.log10(got) - m.log10(z)) < 1e-9, (z, got)
+    lin = [{"box": [0, 0, 100, 100], "xlim": [0, 1], "ylim": [0, 10], "y2lim": [100, 200], "yscale": "linear",
+            "y2scale": "linear"}]
+    assert spj.px_to_data(lin, 50, 25, "y2")["y"] == 175
+
+
+def test_review40_number_fields_do_not_store_nan():
+    """WIN-02: '1,5' typed in a number field leaves it empty (as <input type=number>); the JSON stays strict."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    g = p.plot("linesymbol", b["id"])
+    d = p.plot_details(g["id"])
+    d.edit(lw="1,5")
+    d.switch_tab("reflines")
+    d.add_refline("h")
+    with pytest.raises(ValueError, match="not a number"):
+        d.edit_refline(0, value="0,5")
+    d.edit_refline(0, value="0.5")
+    d.ok()
+    def no_const(c):
+        raise ValueError(c)
+    P = json.loads(p.to_json(), parse_constant=no_const)
+    G = next(x for x in P["graphs"] if x["id"] == g["id"])
+    assert "lw" not in G["series"][0] or G["series"][0]["lw"] is not None
+    def nan_in(o):
+        if isinstance(o, float):
+            return o != o
+        if isinstance(o, dict):
+            return any(nan_in(v) for v in o.values())
+        return isinstance(o, list) and any(nan_in(v) for v in o)
+    assert not nan_in(p.P)                                         # nothing NaN in the project itself
+    assert G["reflines"][0]["value"] == 0.5
+    assert spj._form_value("number", "1,5") is None and spj._form_value("number", "2.5") == 2.5
+
+
+def test_review40_refused_context_action_changes_nothing():
+    """WIN-03: unknown entries and bad series ids leave undo and redo as they were."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    gid = p.plot("linesymbol", b["id"])["id"]
+    p.add_text(gid, "a")
+    p.undo()
+    depth = (len(p.undo_stack), len(p.redo_stack))
+    with pytest.raises(KeyError):
+        p.context_action(gid, "no_such_entry")
+    for hid in ("slab:x", "slab:7", "slab:-1", "fit:9"):
+        with pytest.raises(TypeError):
+            p.context_action(gid, "hide_label" if hid.startswith("slab") else "clear_fit", hit={"kind": "text", "id": hid})
+    assert (len(p.undo_stack), len(p.redo_stack)) == depth
+    p.context_action(gid, "hide_label", hit={"kind": "text", "id": "slab:0"})
+    assert p.by_id(gid)["series"][0]["label_hide"] is True and len(p.redo_stack) == 0
+
+
+def test_review40_fmt_num_non_finite():
+    """WIN-05."""
+    assert (spj.fmt_num(float("inf")), spj.fmt_num(float("-inf")), spj.fmt_num(float("nan"))) == ("Infinity", "-Infinity", "NaN")

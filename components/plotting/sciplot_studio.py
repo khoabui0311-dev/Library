@@ -1074,7 +1074,10 @@ def render_graph(graph_json: str, dpi: float = 110) -> str:
         info = {"box": [round(v, 1) for v in _bbox_img(ab, tb, dpi)], "xlim": list(ax.get_xlim()),
                 "ylim": list(ax.get_ylim()), "xscale": ax.get_xscale(), "yscale": ax.get_yscale()}
         if ax2 is not None:
+            # KPA PATCH ST-W1 {
             info["y2lim"] = list(ax2.get_ylim())
+            info["y2scale"] = ax2.get_yscale()  # review #40 WIN-01: the right axis has its own scale
+            # } KPA PATCH ST-W1 was: ["            info[\"y2lim\"] = list(ax2.get_ylim())"]
         axes_info.append(info)
     res = []
     try:

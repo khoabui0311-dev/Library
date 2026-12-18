@@ -53,7 +53,7 @@ def render(G, dpi=100):
     return r
 
 
-STUDIO_PATCHES = ["ST-M1", "ST-M1b", "ST-M1c", "ST-H1", "ST-H1b", "ST-L2", "ST-H2", "ST-H2b"]
+STUDIO_PATCHES = ["ST-M1", "ST-M1b", "ST-M1c", "ST-H1", "ST-H1b", "ST-L2", "ST-H2", "ST-H2b", "ST-W1"]
 
 
 def _kpa_patch():
