@@ -36,7 +36,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis / piezoionic-analysis-simulation V3 (module Memb, EIS part; impedance roles). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/eis.mjs @ git blob 0040556e1d6b0bf825ce168180737e79d4b76ecd
+ *     components/electrochemistry/eis.mjs @ git blob a7c335b53492eb77b9a72142755bd773700a76b9
  */
 // KPA-EIS-01: impedance spectroscopy - equivalent circuits from a string (R, C, L, CPE/Q, W, Wo, Ws; series "-",
 // parallel p(a,b)), complex non-linear least-squares fit with multi-start Levenberg-Marquardt and standard errors,
@@ -630,11 +630,15 @@ function guessRoles(tree) {
 }
 /* ---------- end VERBATIM 2 ---------- */
 
-/* a spectrum in the source convention from Z' and Z'' (ohm); points with a non-finite value are dropped */
+/* a spectrum in the source convention from Z' and Z'' (ohm). Numbers or numeric text; rows with a non-finite value or
+   f ≤ 0 are dropped and listed: {f, x, y, kept (source indices), dropped (source indices)} */
 function spectrum(f, zRe, zIm) {
   if (f.length !== zRe.length || f.length !== zIm.length) throw new TypeError('f, zRe and zIm must have the same length');
-  const keep = [...f.keys()].filter(i => fin(f[i]) && f[i] > 0 && fin(zRe[i]) && fin(zIm[i]));
-  return { f: keep.map(i => f[i]), x: keep.map(i => zRe[i]), y: keep.map(i => -zIm[i]) };
+  const num = v => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+  const F = [...f].map(num), X = [...zRe].map(num), Y = [...zIm].map(num);
+  const keep = [...F.keys()].filter(i => fin(F[i]) && F[i] > 0 && fin(X[i]) && fin(Y[i]));
+  const dropped = [...F.keys()].filter(i => !keep.includes(i));
+  return { f: keep.map(i => F[i]), x: keep.map(i => X[i]), y: keep.map(i => -Y[i]), kept: keep, dropped };
 }
 /* parse a circuit string or throw with the parser's message */
 function circuit(text) {
@@ -642,18 +646,167 @@ function circuit(text) {
   if (r.error) throw new SyntaxError(`circuit "${text}": ${r.error}`);
   return { tree: r.tree, text: circuitText(r.tree), params: circuitParams(r.tree).map(p => ({ key: p.key, unit: p.unit, element: p.el })) };
 }
-/* fit a circuit (string or parsed tree) to a spectrum. opt as fitCustom: {fixed, init, use, starts}.
-   Returns {P, se, chi (rms residual / |Z|), R (sum of the chosen resistances), Rse, free, circuit, roles} or {error}. */
+
+/* ---------- KPA checks around fitCustom (review of EIS-01, docs/REVIEW-BACKLOG.md) ---------- */
+/* a spectrum object given directly: equal lengths, finite values, f > 0 */
+function checkSpectrum(s) {
+  if (!s || !Array.isArray(s.x) || !Array.isArray(s.y)) return 'a spectrum needs f, x (Z′) and y (−Z″) arrays';
+  const n = s.x.length;
+  if (s.y.length !== n || (s.f && s.f.length !== n)) return `f, x and y must have the same length (${s.f ? s.f.length : '-'}, ${n}, ${s.y.length})`;
+  const bad = [];
+  for (let i = 0; i < n; i++) if (!fin(s.x[i]) || !fin(s.y[i]) || (s.f && !(fin(s.f[i]) && s.f[i] > 0))) bad.push(i);
+  return bad.length ? `point(s) ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''} not finite (or f ≤ 0)` : null;
+}
+/* the noise of a spectrum relative to |Z|, from second differences along frequency (robust: median, Z′ and −Z″
+   separately, combined as the rms the fit residual chi is) */
+function noiseFloor(s) {
+  const n = s.x.length, dx = [], dy = [];
+  for (let i = 1; i < n - 1; i++) {
+    const m = Math.hypot(s.x[i], s.y[i]) || 1;
+    dx.push(((s.x[i - 1] - 2 * s.x[i] + s.x[i + 1]) / m) ** 2); dy.push(((s.y[i - 1] - 2 * s.y[i] + s.y[i + 1]) / m) ** 2);
+  }
+  return dx.length ? Math.sqrt((median(dx) + median(dy)) / 2 / 6 / 0.4549) : NaN;
+}
+/* eigen-decomposition of a symmetric matrix (Jacobi rotations): {val, vec (columns)} */
+function symEig(A0) {
+  const n = A0.length, A = A0.map(r => r.slice()), V = A.map((_, i) => A.map((_, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += A[p][q] ** 2;
+    if (off < 1e-30 * (1 + A.reduce((t, r, i) => t + r[i] ** 2, 0))) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      if (A[p][q] === 0) continue;
+      const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+      const c = 1 / Math.sqrt(t * t + 1), sn = t * c;
+      for (let k = 0; k < n; k++) { const a = A[k][p], b = A[k][q]; A[k][p] = c * a - sn * b; A[k][q] = sn * a + c * b; }
+      for (let k = 0; k < n; k++) { const a = A[p][k], b = A[q][k]; A[p][k] = c * a - sn * b; A[q][k] = sn * a + c * b; }
+      for (let k = 0; k < n; k++) { const a = V[k][p], b = V[k][q]; V[k][p] = c * a - sn * b; V[k][q] = sn * a + c * b; }
+    }
+  }
+  return { val: A.map((r, i) => r[i]), vec: V };
+}
+/* standard error of the sum of the chosen resistances that does not need every parameter to be determined: the
+   Jacobian of the residuals in log-parameters, its pseudo-inverse (eigenvalues below 1e-10 of the largest are the
+   directions the data do not fix), the sum estimable only if it has no component along those directions.
+   -> {Rse, rank, estimable} */
+function rankAwareRse(s, tree, prm, P, freeKeys, rkKeys) {
+  const so = orient(s), n = so.x.length, mod = so.x.map((x, i) => Math.hypot(x, so.y[i]) || 1);
+  const res = Q => { const r = []; for (let i = 0; i < n; i++) { const z = zCircuit(tree, Q, so.f[i], prm); r.push((z[0] - so.x[i]) / mod[i], (-z[1] - so.y[i]) / mod[i]); } return r; };
+  const isN = k => prm.find(p => p.key === k).n;
+  const r0 = res(P), ssr = sum(r0.map(v => v * v));
+  // columns: d r / d ln p (d r / d n for exponents), central differences
+  const J = freeKeys.map(k => {
+    const h = 1e-6, up = { ...P }, dn = { ...P };
+    if (isN(k)) { up[k] = P[k] + h; dn[k] = P[k] - h; } else { up[k] = P[k] * Math.exp(h); dn[k] = P[k] * Math.exp(-h); }
+    const a = res(up), b = res(dn);
+    return a.map((v, i) => (v - b[i]) / (2 * h));
+  });
+  const A = J.map(a => J.map(b => sum(a.map((v, i) => v * b[i]))));
+  const g = freeKeys.map(k => (rkKeys.includes(k) ? P[k] : 0));       // d R / d ln p
+  const { val, vec } = symEig(A), top = Math.max(...val.map(Math.abs));
+  const live = val.map(v => v > top * 1e-10);
+  const rank = live.filter(Boolean).length, gn = Math.hypot(...g) || 1;
+  let v = 0, estimable = true;
+  val.forEach((lam, k) => {
+    const c = sum(g.map((gi, i) => gi * vec[i][k]));
+    if (live[k]) v += c * c / lam; else if (Math.abs(c) > 1e-6 * gn) estimable = false;
+  });
+  const dof = 2 * n - rank;
+  return { Rse: estimable && dof > 0 ? Math.sqrt(ssr / dof * v) : NaN, rank, estimable };
+}
+
+/* fit a circuit (string or parsed tree) to a spectrum. opt as fitCustom: {fixed: {key: value}, init: {key: value},
+   use: [element names such as 'R2', 'Wo1' whose resistances make R], starts}.
+   Returns {P, se, chi (rms residual / |Z|), R (sum of the chosen resistances), Rse, free, circuit, roles, converged,
+   flagged, warnings, noise, restarts} or {error}.
+   Checks added to the source fit (review of EIS-01):
+   - the spectrum, the circuit string, `fixed` and `use` are validated ({error}, never a TypeError);
+   - a fit is not converged when its residual is more than 3× the noise of the data (at least 0.002 of |Z|), a
+     resistance collapsed to 0 or a CPE exponent sits at its lower bound 0.3. It is then restarted from the source's
+     own starting values taken on the spectrum without its small high-frequency −Z″ peaks (below 5 % and 20 % of the
+     largest), and the best fit is kept; if it still fails, converged is false and flagged is true;
+   - when the source covariance leaves a chosen resistance without an error (parameters the data do not determine
+     one by one, e.g. R1-R2 in series), Rse comes from a rank-aware covariance: finite when the sum is determined,
+     NaN (flagged) otherwise. It is never reported as 0;
+   - with every parameter fixed, the model is evaluated: P = fixed, se = {}, Rse = 0, chi of the data. */
 function fitEIS(s, circ, opt = {}) {
-  const c = typeof circ === 'string' ? circuit(circ) : { tree: circ, text: circuitText(circ) };
-  const F = fitCustom(s, c.tree, opt);
+  let c;
+  if (typeof circ === 'string') { const r = parseCircuit(circ); if (r.error) return { error: `circuit "${circ}": ${r.error}` }; c = { tree: r.tree, text: circuitText(r.tree) }; }
+  else c = { tree: circ, text: circuitText(circ) };
+  const bad = checkSpectrum(s);
+  if (bad) return { error: bad };
+  if (!s.f) return { error: 'no frequencies: a circuit cannot be fitted' };
+  const prm = circuitParams(c.tree), keys = prm.map(p => p.key);
+  const fixed = opt.fixed || {};
+  for (const [k, v] of Object.entries(fixed)) {
+    const p = prm.find(q => q.key === k);
+    if (!p) return { error: `fixed: unknown parameter ${k} (parameters: ${keys.join(', ')})` };
+    if (!(fin(v) && v > 0 && (!p.n || v <= 1))) return { error: `fixed: ${k} = ${v} is not allowed (${p.n ? '0 < n ≤ 1' : 'a positive value'})` };
+  }
+  let useIds;
+  if (opt.use != null) {
+    const names = new Map(prm.map(p => [p.name, p.u]));
+    useIds = [];
+    for (const u of opt.use) {
+      if (typeof u === 'number' && prm.some(p => p.u === u)) useIds.push(u);
+      else if (names.has(String(u).replace(/\.R$/, ''))) useIds.push(names.get(String(u).replace(/\.R$/, '')));
+      else return { error: `use: unknown element ${u} (elements: ${[...names.keys()].join(', ')})` };
+    }
+  }
+  const o = { ...opt, ...(useIds ? { use: useIds } : {}) };
+  const so = orient(s), floor = noiseFloor(so), zmax = Math.max(...so.x.map((x, i) => Math.hypot(x, so.y[i])));
+  const roles = PRESET_ROLES[c.text] || guessRoles(c.tree);
+  const freeKeys = prm.filter(p => !(p.key in fixed)).map(p => p.key);
+  const useSet = new Set(useIds || prm.filter(p => p.el === 'R').map(p => p.u));
+  const rkKeys = prm.filter(p => useSet.has(p.u) && (p.el === 'R' || ((p.el === 'Wo' || p.el === 'Ws') && p.j === 0))).map(p => p.key);
+  if (!freeKeys.length) {
+    const P = { ...fixed }, mod = so.x.map((x, i) => Math.hypot(x, so.y[i]) || 1), r = [];
+    so.f.forEach((f, i) => { const z = zCircuit(c.tree, P, f, prm); r.push((z[0] - so.x[i]) / mod[i], (-z[1] - so.y[i]) / mod[i]); });
+    return { R: sum(rkKeys.map(k => P[k])), Rse: 0, P, se: {}, chi: Math.sqrt(sum(r.map(v => v * v)) / r.length), prm, rk: rkKeys, free: [], q: P,
+      circuit: c.text, tree: c.tree, roles, converged: true, flagged: false, warnings: ['every parameter fixed: the model is evaluated, not fitted'], noise: floor, restarts: 0 };
+  }
+  const limit = 3 * Math.max(fin(floor) ? floor : 0, 0.002);
+  const problems = F => {
+    const w = [];
+    if (!(F.chi <= limit)) w.push(`residual ${(F.chi * 100).toPrecision(3)} % of |Z|, above 3× the noise of the data (${(limit / 3 * 100).toPrecision(2)} %)`);
+    for (const k of F.free) {
+      const p = prm.find(q => q.key === k);
+      if (p.n && F.P[k] <= 0.3 + 1e-9) w.push(`${k} at its lower bound 0.3`);
+      if (p.el === 'R' && !(F.P[k] > 1e-9 * zmax)) w.push(`${k} collapsed to 0`);
+    }
+    return w;
+  };
+  let F = fitCustom(s, c.tree, o);
   if (F.error) return F;
-  return { ...F, circuit: c.text, tree: c.tree, roles: PRESET_ROLES[c.text] || guessRoles(c.tree) };
+  let pr = problems(F), restarts = 0;
+  if (pr.length) {
+    const ym = Math.max(...so.y);
+    for (const frac of [0.05, 0.2]) {
+      const g = circuitGuess({ ...so, y: so.y.map(v => (v >= frac * ym ? v : 0)) }, c.tree, prm);
+      const G = fitCustom(s, c.tree, { ...o, init: g });
+      restarts++;
+      if (!G.error && G.chi < F.chi) F = G;
+      pr = problems(F);
+      if (!pr.length) break;
+    }
+  }
+  const warnings = [...pr];
+  const undetermined = F.free.filter(k => !fin(F.se[k]));
+  if (undetermined.length) warnings.push(`not determined by the data one by one: ${undetermined.join(', ')}`);
+  let Rse = F.Rse, RseFrom = 'covariance';
+  if (rkKeys.some(k => F.free.includes(k) && !fin(F.se[k]))) {
+    const ra = rankAwareRse(s, c.tree, prm, F.P, F.free, rkKeys);
+    Rse = ra.Rse; RseFrom = 'rank-aware covariance';
+    if (!ra.estimable) warnings.push('the chosen resistance sum is not determined by the data: Rse unavailable');
+  }
+  const converged = !pr.length;
+  return { ...F, Rse, RseFrom, circuit: c.text, tree: c.tree, roles, converged, flagged: !converged || !fin(Rse), warnings, noise: floor, restarts };
 }
 /* model impedance on a frequency list: {f, re, im (Z''), mod, phase (deg, of Z; negative for capacitive)} */
 function model(circ, P, freqs) {
   const tree = typeof circ === 'string' ? circuit(circ).tree : circ, prm = circuitParams(tree);
   for (const p of prm) if (!(fin(P[p.key]))) throw new TypeError(`missing parameter ${p.key}`);
+  for (const f of freqs) if (!(fin(f) && f > 0)) throw new TypeError(`frequencies must be finite and > 0 (got ${f})`);
   const re = [], im = [];
   for (const f of freqs) { const z = zCircuit(tree, P, f, prm); re.push(z[0]); im.push(z[1]); }
   return { f: [...freqs], re, im, mod: re.map((r, i) => Math.hypot(r, im[i])), phase: re.map((r, i) => Math.atan2(im[i], r) * 180 / Math.PI) };
@@ -672,5 +825,5 @@ function logFreqs(fHi, fLo, ppd = 10) {
 export {
   EL, leaf, normCircuit, circuitLeaves, circuitText, parseCircuit, circuitParams, zElem, zCircuit, circuitGuess, fitCustom,
   zOf, synth, linfit, circle, lm, solve, invert, orient, windowed, inductance, hfIntercept, findArc, resistance, fitCircuit,
-  PRESET_ROLES, guessRoles, spectrum, circuit, fitEIS, model, bode, logFreqs, mean, sd, median,
+  PRESET_ROLES, guessRoles, spectrum, circuit, fitEIS, model, bode, logFreqs, mean, sd, median, noiseFloor, rankAwareRse,
 };

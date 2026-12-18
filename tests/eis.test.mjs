@@ -86,9 +86,70 @@ const between = (a, b) => tool.slice(tool.indexOf('\n', tool.indexOf(a)) + 1, to
 // 5. Spectrum helpers.
 {
   const s = T.spectrum([100, 10, NaN], [1, 2, 3], [-1, -2, -3]);
-  same(s, { f: [100, 10], x: [1, 2], y: [1, 2] }, 'spectrum drops bad points and flips Z\'\'');
+  same(s, { f: [100, 10], x: [1, 2], y: [1, 2], kept: [0, 1], dropped: [2] }, 'spectrum drops bad points (listed) and flips Z\'\'');
   const b = T.bode(s); rel(b.phase[0], -45, 1e-12, 'bode phase'); rel(b.mod[1], Math.SQRT2 * 2, 1e-12, 'bode modulus');
   ok(T.logFreqs(1e3, 1, 10).length === 31, 'logFreqs count');
   rejects(() => T.spectrum([1], [1, 2], [1]), 'length check');
+}
+// 6. Review findings of PR #28 (docs/REVIEW-BACKLOG.md). Spectra from closed forms written here and an LCG +
+// Box-Muller noise (the reviewers' generator), not from T.model.
+{
+  const f81 = Array.from({ length: 81 }, (_, i) => 1e6 * 10 ** (-i / 10));
+  const rq = (f, R1, R2, Q, n) => { const x = [], im = []; for (const h of f) { const z = Q * (2 * Math.PI * h) ** n, A = 1 / R2 + z * Math.cos(n * Math.PI / 2), B = z * Math.sin(n * Math.PI / 2), d = A * A + B * B; x.push(R1 + A / d); im.push(-B / d); } return { x, im }; };
+  const gauss = seed => { const r = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; }; return () => Math.sqrt(-2 * Math.log(r())) * Math.cos(2 * Math.PI * r()); };
+  const noisy = (z, lvl, seed) => { const g = gauss(seed), x = [], im = []; z.x.forEach((v, i) => { const m = Math.hypot(v, z.im[i]); x.push(v + lvl * m * g()); im.push(z.im[i] + lvl * m * g()); }); return { x, im }; };
+  // H1: degenerate local minima (R1 -> 0, n -> 0.3) are restarted; none is left unflagged and wrong
+  const z1 = rq(f81, 12, 340, 2e-6, 0.88);
+  let restarted = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const d = noisy(z1, 0.01, seed), F = T.fitEIS(T.spectrum(f81, d.x, d.im), 'R1-p(R2,CPE1)');
+    if (F.restarts) restarted++;
+    ok(F.converged && !F.flagged && Math.abs(F.R - 352) <= 5 * F.Rse && F.chi < 0.02, `one arc, 1 % noise, seed ${seed}: R ${F.R} ± ${F.Rse}, chi ${F.chi}`);
+  }
+  ok(restarted >= 4, `the reviewers' degenerate seeds were restarted (${restarted})`);
+  const z2a = rq(f81, 15, 120, 1e-8, 0.93), z2b = rq(f81, 0, 900, 1e-4, 0.8), z2 = { x: z2a.x.map((v, i) => v + z2b.x[i]), im: z2a.im.map((v, i) => v + z2b.im[i]) };
+  for (const seed of [3, 9, 17, 18, 23]) {
+    const d = noisy(z2, 0.01, seed), F = T.fitEIS(T.spectrum(f81, d.x, d.im), 'R1-p(R2,CPE1)-p(R3,CPE2)');
+    ok(F.restarts > 0 && !F.flagged && Math.abs(F.R - 1035) <= 5 * F.Rse, `two arcs, 1 % noise, seed ${seed}: R ${F.R} ± ${F.Rse}`);
+  }
+  // a circuit that cannot describe the data is flagged, not returned as an ordinary fit
+  const wrong = T.fitEIS(T.spectrum(f81, z1.x, z1.im), 'R1-C1');
+  ok(!wrong.converged && wrong.flagged && /residual/.test(wrong.warnings.join()), 'wrong circuit flagged');
+  // H2: R1-R2 in series: the sum is determined, its error is not 0 (analytic one-parameter oracle 0.1833761536 Ω)
+  const f30 = Array.from({ length: 30 }, (_, i) => 1000 * 10 ** (-i / 5));
+  const sr = T.spectrum(f30, f30.map((_, i) => 100 + 2 * Math.sin(i)), f30.map((_, i) => 0.3 * Math.cos(i)));
+  for (const o of [{ init: { R1: 50, R2: 50 }, starts: 0 }, {}]) {
+    const a = T.fitEIS(sr, 'R1-R2', o);
+    rel(a.R, 100.0458219993, 1e-9, 'R1 + R2'); rel(a.Rse, 0.1833761536, 1e-6, 'rank-aware Rse'); ok(a.RseFrom === 'rank-aware covariance' && /R1, R2/.test(a.warnings.join()), 'undetermined parameters named');
+  }
+  rel(T.fitEIS(sr, 'R1').Rse, 0.1833761536, 1e-4, 'equivalent one-resistor fit');
+  const r1 = T.fitEIS(sr, 'R1-R2', { use: ['R1'] });
+  ok(Number.isNaN(r1.Rse) && r1.flagged && /not determined/.test(r1.warnings.join()), 'R1 alone of R1-R2: no error, flagged');
+  // a series resistance absent from the data collapses to 0; a CPE exponent below 0.3 sits at the bound
+  const fz = Array.from({ length: 61 }, (_, i) => 1e5 * 10 ** (-i / 10)), zr = rq(fz, 0, 100, 1e-5, 0.9);
+  const cz = T.fitEIS(T.spectrum(fz, zr.x, zr.im), 'R1-p(R2,CPE1)');
+  ok(cz.flagged && /R1 collapsed to 0/.test(cz.warnings.join()), 'collapsed resistance flagged');
+  const zb = rq(fz, 10, 100, 1e-3, 0.2), cb = T.fitEIS(T.spectrum(fz, zb.x, zb.im), 'R1-p(R2,CPE1)');
+  ok(cb.flagged && /CPE1.n at its lower bound/.test(cb.warnings.join()), 'exponent at the bound flagged');
+  // M1: use takes element names
+  const f61 = Array.from({ length: 61 }, (_, i) => 1e5 * 10 ** (-i / 10));
+  const s61 = T.spectrum(f61, f61.map(h => 5 + 100 / (1 + (2 * Math.PI * h * 0.01) ** 2)), f61.map(h => -100 * 2 * Math.PI * h * 0.01 / (1 + (2 * Math.PI * h * 0.01) ** 2)));
+  const u = T.fitEIS(s61, 'R1-p(R2,C1)', { use: ['R2'] });
+  rel(u.R, 100, 1e-6, 'use: [R2]'); same(u.rk, ['R2'], 'use: rk'); rel(u.Rse, u.se.R2, 1e-9, 'use: Rse = se(R2)');
+  ok(/unknown element X9/.test(T.fitEIS(s61, 'R1-p(R2,C1)', { use: ['X9'] }).error), 'use: unknown name -> error');
+  // M2: every parameter fixed: evaluated, no TypeError
+  const af = T.fitEIS(s61, 'R1-p(R2,C1)', { fixed: { R1: 5, R2: 100, C1: 1e-4 } });
+  ok(af.R === 105 && af.Rse === 0 && af.chi < 1e-12 && af.free.length === 0, 'all fixed');
+  // M3: a malformed spectrum object, frequencies ≤ 0 in model()
+  ok(/same length/.test(T.fitEIS({ f: [100, 10, 1, 0.1, 0.01, 0.001], x: [10, 20, 30, 40, 50, 60], y: [-1, -2, -3] }, 'R1').error), 'length mismatch -> error');
+  ok(/not finite/.test(T.fitEIS({ f: [100, -10, 1, 0.1], x: [1, 2, 3, 4], y: [1, 2, 3, 4] }, 'R1').error), 'f ≤ 0 -> error');
+  rejects(() => T.model('C1', { C1: 1e-4 }, [-1, 0, 1]), 'model: f ≤ 0');
+  // L1: fixed values checked; L3: a bad circuit string -> {error}
+  ok(/R1 = 0/.test(T.fitEIS(s61, 'R1-p(R2,C1)', { fixed: { R1: 0 } }).error), 'fixed R ≤ 0 -> error');
+  ok(/CPE1.n/.test(T.fitEIS(s61, 'R1-p(R2,CPE1)', { fixed: { 'CPE1.n': 1.2 } }).error), 'fixed n > 1 -> error');
+  ok(/unknown parameter/.test(T.fitEIS(s61, 'R1-p(R2,C1)', { fixed: { R7: 1 } }).error), 'fixed: unknown key -> error');
+  ok(/circuit "R1-Cdl"/.test(T.fitEIS(s61, 'R1-Cdl').error), 'bad circuit -> error');
+  // L2: numeric text accepted, dropped rows listed
+  same(T.spectrum([100, 10, 1, -1, 0.1], ['5', 2, null, 4, 5], [1, 1, 1, 1, 1]), { f: [100, 10, 0.1], x: [5, 2, 5], y: [-1, -1, -1], kept: [0, 1, 4], dropped: [2, 3] }, 'spectrum rows kept and dropped');
 }
 console.log(`ok eis: ${count} checks`);
