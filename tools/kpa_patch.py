@@ -39,19 +39,56 @@ def apply(path, pid, old, new):
     open(path, "w", encoding="utf-8").write(s.replace(old, block))
 
 
-_PY = re.compile(r"^[ \t]*# KPA PATCH (\S+) \{\n.*?^[ \t]*# \} KPA PATCH \1 was: ([^\n]*)\n", re.M | re.S)
+_PY_OPEN = re.compile(r"^[ \t]*# KPA PATCH (\S+) \{$")
+_PY_CLOSE = re.compile(r"^[ \t]*# \} KPA PATCH (\S+) was: (.*)$")
+
+
+def _py_blocks(s):
+    """[(id, start line, end line, original lines)] of the recorded patches of a Python text. Fail-closed (fix
+    round 3, R44-16): a nested, mismatched, duplicate, unclosed or unopened marker raises ValueError instead
+    of a lazy match that could swallow the lines between two blocks."""
+    lines = s.split("\n")
+    out, cur, seen = [], None, set()
+    for n, l in enumerate(lines):
+        o, c = _PY_OPEN.match(l), _PY_CLOSE.match(l)
+        if o:
+            if cur:
+                raise ValueError(f"line {n + 1}: patch {o.group(1)} opens inside patch {cur[0]}")
+            if o.group(1) in seen:
+                raise ValueError(f"line {n + 1}: patch {o.group(1)} recorded twice")
+            cur = (o.group(1), n)
+        elif c:
+            if not cur:
+                raise ValueError(f"line {n + 1}: patch {c.group(1)} closes but none is open")
+            if c.group(1) != cur[0]:
+                raise ValueError(f"line {n + 1}: patch {c.group(1)} closes patch {cur[0]}")
+            try:
+                was = json.loads(c.group(2))
+            except json.JSONDecodeError:
+                raise ValueError(f"line {n + 1}: patch {cur[0]}: the recorded original is not JSON") from None
+            if not (isinstance(was, list) and all(isinstance(x, str) for x in was)):
+                raise ValueError(f"line {n + 1}: patch {cur[0]}: the recorded original is not a list of lines")
+            seen.add(cur[0])
+            out.append((cur[0], cur[1], n, was))
+            cur = None
+        elif "KPA PATCH" in l and re.match(r"^[ \t]*# (\} )?KPA PATCH\b", l):
+            raise ValueError(f"line {n + 1}: malformed patch marker: {l.strip()}")
+    if cur:
+        raise ValueError(f"patch {cur[0]} opened on line {cur[1] + 1} is not closed")
+    return out
 
 
 def unpatch_py(s):
-    """Python text with every recorded patch replaced by its original lines."""
-    def back(m):
-        a = json.loads(m.group(2))
-        return "\n".join(a) + "\n" if a else ""
-    return _PY.sub(back, s)
+    """Python text with every recorded patch replaced by its original lines (ValueError on malformed markers)."""
+    lines, out, k = s.split("\n"), [], 0
+    for _, a, b, was in _py_blocks(s):
+        out += lines[k:a] + was
+        k = b + 1
+    return "\n".join(out + lines[k:])
 
 
 def patch_ids_py(s):
-    return [m.group(1) for m in _PY.finditer(s)]
+    return [b[0] for b in _py_blocks(s)]
 
 
 if __name__ == "__main__":

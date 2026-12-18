@@ -260,10 +260,113 @@ def license_texts(tool):
     return out
 
 
+_JS_PUNCT_BEFORE_REGEX = set("(,=:[!&|?{};+-*%<>~^") | {"", "return", "typeof", "case", "do", "else", "in", "of",
+                                                        "new", "delete", "void", "throw", "instanceof", "yield", "await"}
+
+
+def _js_tokens(text):
+    """(token, line) for JavaScript source without comments; strings and template text become the token 'S'
+    (a template's ${...} parts are scanned as code), regular expression literals 'R'. Enough to find module
+    loads reliably (fix round 3, R44-16), not a full parser."""
+    out, i, line, n = [], 0, 1, len(text)
+    tmpl = []                                      # brace depth at each open template ${
+    depth = 0
+
+    def prev():
+        return out[-1][0] if out else ""
+
+    while i < n:
+        c = text[i]
+        if c == "\n":
+            line += 1; i += 1; continue
+        if c in " \t\r\f\v\ufeff\u00a0\u2028\u2029":
+            i += 1; continue
+        if text.startswith("//", i):
+            j = text.find("\n", i); i = n if j < 0 else j; continue
+        if text.startswith("/*", i):
+            j = text.find("*/", i + 2); j = n if j < 0 else j + 2
+            line += text.count("\n", i, j); i = j; continue
+        if c in "'\"":
+            j, start = i + 1, line
+            while j < n and text[j] != c:
+                if text[j] == "\\":
+                    j += 1
+                elif text[j] == "\n":
+                    break
+                j += 1
+            out.append(("S", start)); i = j + 1; continue
+        if c == "`" or (c == "}" and tmpl and tmpl[-1] == depth):
+            if c == "}":
+                tmpl.pop()
+            j, start = i + 1, line
+            while j < n and text[j] != "`":
+                if text[j] == "\\":
+                    j += 1
+                elif text[j] == "\n":
+                    line += 1
+                elif text.startswith("${", j):
+                    tmpl.append(depth); j += 2; break
+                j += 1
+            else:
+                j += 1
+                out.append(("S", start)); i = j; continue
+            out.append(("S", start)); i = j; continue
+        if c == "/" and (prev() in _JS_PUNCT_BEFORE_REGEX):
+            j, cls = i + 1, False
+            while j < n and text[j] != "\n" and (cls or text[j] != "/"):
+                if text[j] == "\\":
+                    j += 1
+                elif text[j] == "[":
+                    cls = True
+                elif text[j] == "]":
+                    cls = False
+                j += 1
+            j += 1
+            while j < n and (text[j].isalnum() or text[j] in "_$"):
+                j += 1
+            out.append(("R", line)); i = j; continue
+        if c.isalpha() or c in "_$\\" or ord(c) > 127:
+            j = i + 1
+            while j < n and (text[j].isalnum() or text[j] in "_$\\" or ord(text[j]) > 127):
+                j += 1
+            out.append((text[i:j], line)); i = j; continue
+        if c.isdigit():
+            j = i + 1
+            while j < n and (text[j].isalnum() or text[j] in "._"):
+                j += 1
+            out.append(("0", line)); i = j; continue
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        out.append((c, line)); i += 1
+    return out
+
+
 def js_imports(text):
-    """Lines that load another module: static import, export ... from, or dynamic import()."""
-    pat = re.compile(r"^\s*import[\s{*'\"]|^\s*export\b[^;]*?\bfrom\s*['\"]|\bimport\s*\(")
-    return [n for n, l in enumerate(text.splitlines(), 1) if pat.search(l)]
+    """Lines that load another module: a static import (import x from 'a', import 'a', import {a} from 'b'), a
+    re-export (export ... from 'a', on one line or several) or a dynamic import(...), found on the token stream so
+    that comments and strings do not count and a statement split over lines or sharing a line does (fix round 3,
+    R44-16). import.meta is not a load."""
+    t = _js_tokens(text)
+    hits = set()
+    for k, (tok, ln) in enumerate(t):
+        before = t[k - 1][0] if k else ""
+        if before == ".":
+            continue                                   # obj.import(...) is a method, not a module load
+        nxt = t[k + 1][0] if k + 1 < len(t) else ""
+        if tok == "import" and nxt not in (".", ":"):
+            hits.add(ln)
+        elif tok == "export":
+            j = k + 1
+            while j < len(t) and t[j][0] not in (";",) and t[j][0] not in ("function", "class", "const", "let", "var", "default", "async"):
+                if t[j][0] == "from" and j + 1 < len(t) and t[j + 1][0] == "S":
+                    hits.add(ln)
+                    break
+                if t[j][0] == "}" and not (j + 1 < len(t) and t[j + 1][0] == "from"):
+                    break
+                j += 1
+    return sorted(hits)
 
 
 def bundle_js(tool):
