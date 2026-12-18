@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import matplotlib
+import numpy as np
 import pytest
 
 pd = pytest.importorskip("pandas")
@@ -38,8 +39,17 @@ def _clean():
     gl.sp.set_theme()
 
 
+GLUE_PATCHES = ["QK-D1", "QK-D4", "QK-D1b", "QK-D1c", "QK-D1d"]
+
+
 def test_component_is_the_upstream_file_but_the_import():
-    a = (ROOT / "components/plotting/sciplot_glue.py").read_text(encoding="utf-8").splitlines()
+    """Upstream once the recorded review patches (tools/kpa_patch.py) are taken out."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("kpa_patch_tool", ROOT / "tools/kpa_patch.py")
+    kp = importlib.util.module_from_spec(spec); spec.loader.exec_module(kp)
+    text = (ROOT / "components/plotting/sciplot_glue.py").read_text(encoding="utf-8")
+    assert kp.patch_ids_py(text) == GLUE_PATCHES
+    a = kp.unpatch_py(text).splitlines()
     b = (SRC / "glue.py").read_text(encoding="utf-8").splitlines()
     assert len(a) == len(b)
     assert [(x, y) for x, y in zip(a, b) if x != y] == [("import sciplot_plots as sp", "import sciplot as sp")]
@@ -216,3 +226,33 @@ def test_export_names_and_mime_match_original():
     out = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=60, check=True).stdout)
     mine = [[f, spj.MIME[f], spj.export_filename(n or "G", f), spj.export_filename(n, f)] for f in spj.MIME for n in names]
     assert out == mine
+
+
+
+# ---------------------------------------------------------------- review #42 (fix round 2)
+
+def test_review42_number_rule_works_on_this_pandas_and_reports_markers():
+    """D1: >= 90 % numbers -> a number column on pandas 2 and 3; the text cells read as missing are listed."""
+    text = "x,y\n" + "".join(f"{i},{i * 1.5}\n" for i in range(10)) + "10,<LOD\n"
+    r = json.loads(gl.load_csv("t", text))
+    assert r["num"] == ["x", "y"] and r["coerced"] == {"y": [[10, "<LOD"]]}
+    assert gl.DATA["t"]["y"].tolist()[:2] == [0.0, 1.5] and np.isnan(gl.DATA["t"]["y"].iloc[10])
+    r = json.loads(gl.load_csv("v", "a,b\n" + "".join(f"{i}, {i}.5 \n" for i in range(28)) + "29,n.d.\n"))
+    assert r["num"] == ["a", "b"] and r["coerced"]["b"] == [[28, "n.d."]]
+    r = json.loads(gl.load_csv("w", "a,b\n1,x\n2,y\n3,4\n"))                    # 1 of 3: stays text
+    assert r["num"] == ["a"] and r["coerced"] == {}
+    r = json.loads(gl.load_csv("t", "x,y\n1,2\n"))                               # reload: no stale record
+    assert r["coerced"] == {}
+
+
+def test_review42_bom_is_dropped():
+    """D4: text that still starts with a UTF-8 BOM gives the plain header."""
+    r = json.loads(gl.load_csv("b", "\ufeffE;j\n1,5;2,25\n2,5;3,75\n", decimal=","))
+    assert r["cols"] == ["E", "j"] and r["preview"] == [[1.5, 2.25], [2.5, 3.75]]
+
+
+def test_review42_at_at_values_are_written_as_code_pinned():
+    """D2 (upstream quirk, documented): an option value starting with @@ is written into the generated
+    script unquoted. Do not run scripts made from options you did not write."""
+    code = gl._code("bar", {"title": "@@hello"}, "boxed", "sans", 11, "data")
+    assert "title=hello" in code and "title='@@hello'" not in code

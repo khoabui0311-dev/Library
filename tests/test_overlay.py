@@ -22,3 +22,15 @@ def test_invalid_inputs(tmp_path):
     with pytest.raises(ValueError): mod.overlay([], **kw)
     with pytest.raises(ValueError): mod.overlay([{'x':[0,1], 'y':[0], 'label':'a'}], **kw)
     with pytest.raises(ValueError): mod.overlay([{'x':[0,1], 'y':[0,np.inf], 'label':'a'}], **kw)
+
+
+def test_non_numeric_refused(tmp_path):
+    """QA-25-02: Booleans and numeric strings are not coerced to numbers."""
+    kw = dict(xlabel='X', ylabel='Y', output=tmp_path/'x.svg')
+    for bad in ([True, False], ['0', '1'], [1+0j, 2+0j], np.array([True, False]), [0, '1'], [0, True]):
+        with pytest.raises(ValueError, match='real numbers'):
+            mod.overlay([{'x': bad, 'y': [0, 1], 'label': 'a'}], **kw)
+        with pytest.raises(ValueError, match='real numbers'):
+            mod.overlay([{'x': [0, 1], 'y': bad, 'label': 'a'}], **kw)
+    out, fig, ax = mod.overlay([{'x': [0, 1, 2], 'y': [0, None, np.int64(2)], 'label': 'a'}], **kw)
+    assert np.array_equal(ax.lines[0].get_ydata(), [0, np.nan, 2], equal_nan=True)

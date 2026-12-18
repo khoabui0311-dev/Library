@@ -117,6 +117,12 @@ for (const [dr, H] of [[{ side: false, top: true, bottom: false }, L], [{ side: 
   near(p2.E, +(f.E / 1e3).toPrecision(4), 1e-9, 'applyMechanics: E in kPa'); ok(p2.kap === +f.kap.toPrecision(3), 'applyMechanics: kap');
   ok(p2.lkind === 'profile' && p2.profile.length >= 4 && Math.max(...p2.profile.map(x => x[1])) > 19, 'measured load becomes the profile (kPa)');
   ok(Z.mechanicsFit(bench, { t, q, u }).error.includes('gradient'), 'no mechanics for a prescribed gradient');
+  // review #35 L1/L2
+  ok(/same length/.test(Z.mechanicsFit(start, { t, q, u: u.slice(0, 400) }).error), 'L1: u shorter than t refused');
+  const un = u.slice(); un[5] = NaN; un[9] = NaN;
+  const fn = Z.mechanicsFit(start, { t, q, u: un }, { M0: f.M0 });
+  ok(!fn.error && fn.dropped === 2, 'L1: rows with a missing value counted');
+  ok(/no displacement response/.test(Z.mechanicsFit(start, { t, q, u: u.map(() => 0) }, { M0: f.M0 }).error), 'L2: zero displacement is an error, not E = Infinity');
 }
 
 /* 7. voltageFit: D+ and Omega+ back from a bench recording */
@@ -132,6 +138,31 @@ for (const [dr, H] of [[{ side: false, top: true, bottom: false }, L], [{ side: 
   near(res.p.op / 30, 1, 0.02, 'Omega+ recovered (2 %)');
   ok(res.runs > 3 && res.params.every(q => q.se > 0), 'runs counted, standard errors given');
   ok(p0.dp === 60, 'the start form is not changed');
+  // review #35 L1/L3
+  const throwsWith = async (f, re) => { try { await f(); return false; } catch (e) { return re.test(e.message); } };
+  ok(await throwsWith(() => Z.voltageFit(p0, meas, { keys: ['op', 'op'] }), /listed twice/), 'L3: a key listed twice refused');
+  ok(await throwsWith(() => Z.voltageFit(p0, meas, {}), /one to five/), 'L3: no keys gives the message of the app, not a TypeError');
+  ok(await throwsWith(() => Z.voltageFit(p0, { t: meas.t, V: meas.V.slice(0, 40) }, { keys: ['dp'] }), /same length/), 'L1: V shorter than t refused');
+}
+
+/* 7b. review #35 M1: invalid physical inputs are refused with the field named, before the engine runs */
+{
+  const base = Z.caseParams('bench', { nz: 128 });
+  const ref = Z.simulate(base);
+  ok(ref.ok, 'reference bench run');
+  for (const [over, field] of [[{ T: NaN }, 'T'], [{ T: -273.15 }, 'T'], [{ T: -300 }, 'T'], [{ op: NaN }, 'op'], [{ om: NaN }, 'om'],
+    [{ nz: 0 }, 'nz'], [{ nz: 2.5 }, 'nz'], [{ nz: -4 }, 'nz'], [{ E: '' }, 'E'], [{ ratio: undefined }, 'ratio']]) {
+    const r = Z.simulate({ ...base, ...over });
+    ok(!r.ok && r.failed.includes(field), `M1: ${JSON.stringify(over)} refused (${r.failed})`);
+  }
+  ok(/T/.test(Z.mechanicsFit(Z.caseParams('neutral', { T: NaN }), { t: [0, 1], q: [0, 1], u: [0, 1] }).error), 'M1: mechanicsFit refuses T = NaN');
+  let thrown = '';
+  try { await Z.voltageFit({ ...base, om: NaN }, { t: [0], V: [0] }, { keys: ['dp'] }); } catch (e) { thrown = e.message; }
+  ok(/om is not a number/.test(thrown), 'M1: voltageFit refuses om = NaN');
+  const P = Z.engineParams(base);
+  const bad = Z.simulate({ engine: { ...P, ions: { ...P.ions, T: NaN } } });
+  ok(!bad.ok && /ions\.T/.test(bad.failed), 'M1: engine parameters with T = NaN refused');
+  ok(Z.inputProblems(Z.caseParams('neutral')).length === 0 && Z.inputProblems(Z.caseParams('plane')).length === 0, 'valid cases pass');
 }
 
 /* 8. the other cases of the app run and give a voltage */

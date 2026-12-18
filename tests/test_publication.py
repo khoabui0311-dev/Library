@@ -46,6 +46,21 @@ class PublicationTests(unittest.TestCase):
                 plt.close(fig)
         self.assertEqual(matplotlib.rcParams["font.size"], prior)
 
+    def test_close_option_bounds_open_figures(self):
+        """QA-25-01: 50 exports with close=True leave no figure open."""
+        import warnings
+        plt.close("all")
+        with tempfile.TemporaryDirectory() as tmp, warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            for k in range(50):
+                fig, _ = create_mosaic([["A"]], 40, 30)
+                save_exact(fig, Path(tmp)/f"p{k}.png", 40, 30, dpi=50, close=True)
+            self.assertEqual(plt.get_fignums(), [])
+            fig, _ = create_mosaic([["A"]], 40, 30)
+            save_exact(fig, Path(tmp)/"kept.png", 40, 30, dpi=50)
+            self.assertEqual(len(plt.get_fignums()), 1)  # default unchanged: caller closes
+            plt.close(fig)
+
 
 if __name__ == "__main__":
     unittest.main()

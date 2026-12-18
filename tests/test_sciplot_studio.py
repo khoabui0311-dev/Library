@@ -53,8 +53,22 @@ def render(G, dpi=100):
     return r
 
 
+STUDIO_PATCHES = ["ST-M1", "ST-M1b", "ST-M1c", "ST-H1", "ST-H1b", "ST-L2", "ST-H2", "ST-H2b", "ST-W1"]
+
+
+def _kpa_patch():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("kpa_patch_tool", ROOT / "tools/kpa_patch.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
 def test_component_is_upstream_studio_with_one_import_changed():
-    a = (ROOT / "components/plotting/sciplot_studio.py").read_text().splitlines()
+    """Upstream byte for byte once the recorded review patches (tools/kpa_patch.py) are taken out."""
+    kp = _kpa_patch()
+    text = (ROOT / "components/plotting/sciplot_studio.py").read_text()
+    assert kp.patch_ids_py(text) == STUDIO_PATCHES
+    a = kp.unpatch_py(text).splitlines()
     b = (ROOT / "sources/phong-sciplot/original/sciplot/docs/studio.py").read_text().splitlines()
     diff = [(x, y) for x, y in zip(a, b) if x != y]
     assert len(a) == len(b) and diff == [("import sciplot_plots as sp", "import sciplot as sp")]
@@ -292,3 +306,104 @@ def test_export_graph_and_panel(fmt, magic):
 def test_language_switch():
     assert st.set_lang("en") == "en" and st._t("Mẫu") == "Sample"
     assert st.set_lang("vi") == "vi" and st._t("Mẫu") == "Mẫu"
+
+
+# ---------------------------------------------------------------- review #37 (fix round 2)
+
+def test_formula_sandbox_bypasses_refused(tmp_path):
+    """H1: the NFKC look-alike route to the module globals, and every non-whitelisted node, is refused
+    before anything runs (no side effect)."""
+    bid = book(A=("x", "", [1, 2, 3]))
+    marker = tmp_path / "marker.txt"
+    D = '"_"+"_"'
+    for U in ("\uff3f", "\ufe33", "\ufe4d"):
+        f = f'col._{U}globals_{U}[{D}+"builtins"+{D}]["op"+"en"]({str(marker)!r},"w").close() or col(A)'
+        with pytest.raises(ValueError):
+            st.set_column_values(bid, "Z", f)
+    assert not marker.exists()
+    for bad in ("col.__class__", "col(A).real", "[1][0]", "'a'", "(1).real", "col(A)[0]", "[x for x in i]",
+                "where(col(A) > 1, col(A), nan) if 1 else 0", "abs(x=1)", "col(1)", "col(A, A)", "abs(*i)",
+                "sin", "col", "{1: 2}", "max(i).__class__", "pi.real", "yield 1", "a := 1"):
+        with pytest.raises(ValueError):
+            st.set_column_values(bid, "Z", bad)
+    f = lambda e: np.array(json.loads(st.set_column_values(bid, "C", e)), float)
+    assert np.allclose(f("where((col(A) > 1) & (col(A) < 3), 1, 0)"), [0, 1, 0])
+    assert np.allclose(f("-col(A)**2 + 2*pi - e"), -np.array([1, 4, 9]) + 2 * np.pi - np.e)
+    assert np.allclose(f("1 < col(A) <= 3"), [0, 1, 1]) and np.allclose(f("col(A) // 2 + col(A) % 2"), [1, 1, 2])
+    with pytest.raises(ValueError):
+        st.set_column_values(bid, "Z", "10.0**400")                        # overflow refused, not a crash
+
+
+def _exact_ols(x, y, deg, origin=False):
+    """Independent oracle: normal equations in exact rational arithmetic (fractions)."""
+    from fractions import Fraction as Fr
+    X = [[Fr(float(v)) ** p for p in ([1] if origin else range(deg, -1, -1))] for v in x]
+    Y = [Fr(float(v)) for v in y]
+    k, n = len(X[0]), len(X)
+    A = [[sum(X[r][i] * X[r][j] for r in range(n)) for j in range(k)] for i in range(k)]
+    inv = [[Fr(int(i == j)) for j in range(k)] for i in range(k)]
+    M = [row[:] for row in A]
+    for c in range(k):                                                   # Gauss-Jordan, exact
+        p = next(r for r in range(c, k) if M[r][c] != 0)
+        M[c], M[p], inv[c], inv[p] = M[p], M[c], inv[p], inv[c]
+        f = M[c][c]; M[c] = [v / f for v in M[c]]; inv[c] = [v / f for v in inv[c]]
+        for r in range(k):
+            if r != c and M[r][c] != 0:
+                g = M[r][c]; M[r] = [a - g * b for a, b in zip(M[r], M[c])]; inv[r] = [a - g * b for a, b in zip(inv[r], inv[c])]
+    b = [sum(X[r][i] * Y[r] for r in range(n)) for i in range(k)]
+    c = [sum(inv[i][j] * b[j] for j in range(k)) for i in range(k)]
+    res = [Y[r] - sum(X[r][i] * c[i] for i in range(k)) for r in range(n)]
+    ssr = sum(v * v for v in res); ym = sum(Y) / n; sst = sum((v - ym) ** 2 for v in Y)
+    s2 = ssr / (n - k)
+    se = [float(s2 * inv[i][i]) ** 0.5 for i in range(k)]
+    return [float(v) for v in c], se, float(1 - ssr / sst)
+
+
+@pytest.mark.parametrize("fit,deg", [("linear", 1), ("poly2", 2), ("poly3", 3)])
+@pytest.mark.parametrize("t0", [0.0, 1e6, 1e8, 1.7e9])
+def test_fit_with_large_x_offset_matches_exact_oracle(fit, deg, t0):
+    """H2: centred/scaled fit; reviewer's case y = 1e-7 (t - t0)^2 + 1 + noise over one hour."""
+    rng = np.random.default_rng(20261218)
+    t = t0 + np.arange(0, 3600, 60.0)
+    y = 2e-3 * (t - t0) + 1e-7 * (t - t0) ** 2 + 1e-11 * (t - t0) ** 3 + 1 + rng.normal(0, 1e-3, len(t))
+    bid = book(T=("t", "s", t), Y=("y", "", y))
+    row = render({"kind": "scatter", "book": bid, "series": [{"x": "T", "y": "Y", "fit": fit}]})["results"][0]
+    c, se, r2 = _exact_ols(t, y, deg)
+    names = ["a", "b"] if deg == 1 else [f"a{p}" for p in range(deg, -1, -1)]
+    for nm, cv, sv in zip(names, c, se):
+        assert row[nm] == pytest.approx(cv, rel=1e-8, abs=1e-300), (nm, row[nm], cv)
+        assert row[f"SE({nm})"] == pytest.approx(sv, rel=1e-6), (nm, row[f"SE({nm})"], sv)
+    assert row["R²"] == pytest.approx(r2, abs=1e-9)
+    fl = [l for l in st.LAST["ax"].lines if l.get_label() == "_fit"][0]          # the drawn curve, too
+    xs, ys = fl.get_xdata(), fl.get_ydata()
+    zfit = np.polyfit(t - t0, y, deg)                                              # same LS line on shifted x
+    assert np.allclose(ys, np.polyval(zfit, xs - t0), rtol=1e-9, atol=1e-9)
+
+
+def test_rank_deficient_and_zero_x_fits_are_reported():
+    """H2 (rank-deficient) and L1 (linear0 with x = 0): no curve, a reason in the results."""
+    bid = book(X=("x", "", [1, 1, 2, 2, 1, 2]), Y=("y", "", [1, 2, 3, 4, 5, 6]), Z=("z", "", [0, 0, 0, 0, 0, 0]))
+    r = render({"kind": "scatter", "book": bid, "series": [{"x": "X", "y": "Y", "fit": "poly3"}]})
+    assert "rank-deficient" in r["results"][0]["fit_error"]
+    r = render({"kind": "scatter", "book": bid, "series": [{"x": "Z", "y": "Y", "fit": "linear0"}]})
+    assert "x values are 0" in r["results"][0]["fit_error"]
+    r = render({"kind": "scatter", "book": bid, "series": [{"x": "Z", "y": "Y", "fit": "linear"}]})
+    assert "single value" in r["results"][0]["fit_error"]
+
+
+def test_set_book_reports_coercions():
+    """M1: cells turned into NaN, decimal commas, d,ddd ambiguity and mixed separators are reported."""
+    raw = ["1,234", "<LOD", "3.5", "4", "5", "6", "7", "8", "9", "10"]
+    out = json.loads(st.set_book(J({"id": "m1", "name": "m1", "cols": [{"name": "V", "data": raw}, {"name": "W", "data": [1, 2]}]})))
+    r = out["coerced"]["V"]
+    assert "V" in out["numeric"] and "W" not in out["coerced"]
+    assert r["not_numeric"] == {"count": 1, "rows": [1], "values": ["<LOD"]}
+    assert r["ambiguous_thousands"]["rows"] == [0] and r["decimal_comma"]["rows"] == [0] and r["mixed_decimal_separators"]
+
+
+def test_unstack_keeps_blank_group_rows():
+    """L2: rows with an empty group cell form an explicit "(blank)" group."""
+    bid = book(X=("x", "", [0, 1, 2, 3, 4]), Y=("y", "", [1, 2, 3, 4, 5]), G=("g", "", ["a", "a", None, "b", ""]))
+    cols = json.loads(st.unstack(bid, "X", "Y", "G"))
+    assert [c["lname"] for c in cols if c["desig"] == "Y"] == ["a", "b", "(blank)"]
+    assert sum(len(c["data"]) for c in cols if c["desig"] == "Y") == 5 and cols[-1]["data"] == [3, 5]

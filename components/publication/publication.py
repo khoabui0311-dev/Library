@@ -49,8 +49,12 @@ def create_mosaic(rows, width_mm, height_mm, **kwargs):
                               empty_sentinel=".", layout="constrained", **kwargs)
 
 
-def save_exact(fig, path, width_mm, height_mm, dpi=300):
-    """Export full canvas, not a tight crop. Reject size mismatch instead of resizing."""
+def save_exact(fig, path, width_mm, height_mm, dpi=300, *, close=False):
+    """Export full canvas, not a tight crop. Reject size mismatch instead of resizing.
+
+    pyplot keeps every figure made by create_mosaic open until it is closed.
+    Pass close=True (or call plt.close(fig) yourself) when exporting in a loop.
+    """
     import matplotlib as mpl
     target = size_inches(width_mm, height_mm)
     if any(abs(a-b) > 1e-8 for a, b in zip(fig.get_size_inches(), target)):
@@ -63,4 +67,7 @@ def save_exact(fig, path, width_mm, height_mm, dpi=300):
     with mpl.rc_context({"savefig.bbox": None, "pdf.fonttype": 42,
                          "svg.fonttype": "none"}):
         fig.savefig(path, dpi=dpi, bbox_inches=None)
+    if close:
+        import matplotlib.pyplot as plt
+        plt.close(fig)
     return path

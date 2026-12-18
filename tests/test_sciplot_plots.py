@@ -279,6 +279,44 @@ def test_unknown_current_unit_is_taken_as_mA():
     assert np.array_equal(a, b)
 
 
+@pytest.mark.parametrize("unit,factor", [("A/cm2", 1e3), ("A/cm²", 1e3), ("uA/cm2", 1e-3), ("mA cm-2", 1.0),
+                                         ("A cm-2", 1.0), ("A cm⁻²", 1.0), ("uA cm-2", 1.0), ("µA cm-2", 1.0)])
+def test_current_unit_spellings_pinned(unit, factor):
+    """Review #36 M1 (upstream behaviour, documented in limits): with a space or cm-2 the base unit is not
+    recognised and the values are read as mA cm-2. The last four are WRONG by 1e3 or 1e-3; a fix upstream
+    makes this test fail on purpose."""
+    df = pd.DataFrame({"E": [1.0, 1.1], "j": [1.0, 2.0]})
+    assert sp._echem(df, "E", "j", current_unit=unit)[0][2][1] == pytest.approx(2.0 * factor)
+
+
+def test_current_unit_without_area_is_divided_by_one():
+    """Review #36 L2 (documented): current_unit='mA' and area=None are labelled mA cm-2, area 1, no warning."""
+    df = pd.DataFrame({"E": [1.0, 1.1], "j": [1.0, 2.0]})
+    assert sp._echem(df, "E", "j", current_unit="mA")[0][2][1] == pytest.approx(2.0)
+
+
+def test_cdl_with_a_delta_j_column_is_pinned():
+    """Review #36 M2 (upstream behaviour, documented in limits): y is taken as Δj/2 already, so a Δj column
+    gives 2 x C_dl unless half='always' is passed."""
+    v = np.array([10, 20, 40, 60, 80, 100.0])
+    df = pd.DataFrame({"v": v, "dj": 2 * 0.0012 * v})
+    fig, ax = sp.cdl(df, x="v", y="dj")
+    assert sp.results(ax).iloc[0] == pytest.approx(2.4)                    # 2 x 1.2: the documented trap
+    fig, ax = sp.cdl(df, x="v", y="dj", half="always")
+    assert sp.results(ax).iloc[0] == pytest.approx(1.2)
+
+
+def test_nyquist_equal_hides_inductive_points():
+    """Review #36 L1 (documented): equal=True sets ylim(0, ...), so points with -Z'' < 0 stay in the data
+    but are outside the view."""
+    f = np.logspace(5, -1, 30)
+    Z = 10 + 100 / (1 + 1j * 2 * np.pi * f * 1e-4)
+    im = Z.imag.copy(); im[:3] = np.abs(im[:3]) + 1.0                   # inductive tail at high frequency
+    fig, ax = sp.nyquist(pd.DataFrame({"re": Z.real, "im": im}), equal=True)
+    off = ax.collections[0].get_offsets()
+    assert (off[:, 1] < 0).sum() == 3 and ax.get_ylim()[0] == 0
+
+
 def test_spectra_nyquist_cv_and_panel_run_and_save(tmp_path):
     x = np.linspace(10, 80, 400)
     df = pd.DataFrame({"x": x, "A": np.exp(-(x - 30) ** 2), "B": np.exp(-(x - 45) ** 2 / 2)})

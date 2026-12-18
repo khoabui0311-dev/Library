@@ -892,7 +892,10 @@ def _random_ops(seed, n=70):
             op = rng.choice([["duplicate", {"id": o["id"]}], ["rename", {"id": o["id"], "prompt": rng.choice(["", "  ", "New"])}],
                              ["delete", {"id": o["id"]}]])
         elif choice < 0.8:
-            op = ["repaste_flipped", {}]
+            # review #39 PROJ-02 (documented deviation): re-pasting flipped is refused once another step
+            # followed the paste, where upstream reverted that step; generate it only right after a paste
+            lp = r.p.last_paste
+            op = ["repaste_flipped", {}] if lp and lp.get("op") == r.p._ops else [rng.choice(["undo", "redo"]), {}]
         else:
             op = [rng.choice(["undo", "redo"]), {}]
         ops.append(op)
@@ -1189,3 +1192,168 @@ def test_autosave_and_restore():
     assert big.autosave_text() is None                    # 4.5 million UTF-16 units (2.25 million astral characters): not kept
     big.P["books"][0]["cols"][0]["lname"] = "ư" * 2_250_000
     assert big.autosave_text() is not None
+
+
+# ------------------------------------------------------------------ review #39 (fix round 2)
+
+@pytest.mark.parametrize("locale", [".", ","])
+def test_review39_comma_decimal_paste_and_import(locale):
+    """PROJ-01 (via SHEET-01): 0,125 columns are not multiplied by 1000, whatever the locale."""
+    p = spj.Project(locale_dec=locale)
+    b = p.paste_new_book("E/V\tI/mA\n0,125\t0,350\n0,250\t0,700\n")
+    assert [c["data"] for c in b["cols"]] == [[0.125, 0.25], [0.35, 0.7]]
+    b = p.import_file("cv.csv", "t;v\n0,125;-0,500\n0,250;-1,000\n".encode())
+    assert [c["data"] for c in b["cols"]] == [[0.125, 0.25], [-0.5, -1.0]]
+
+
+def test_review39_repaste_flipped_only_right_after_the_paste():
+    """PROJ-02: a later command is not undone; the data and the later step stay."""
+    p = spj.Project()
+    b = p.new_book()
+    p.paste(b["id"], "1\t2\t3\n")
+    p.add_column(b["id"])
+    before = json.dumps(p.P["books"])
+    assert p.repaste_flipped() is None and json.dumps(p.P["books"]) == before and "sau lần dán" in p.status
+    p.undo()                                       # an undo after the paste also blocks it
+    assert p.repaste_flipped() is None
+    q = spj.Project()
+    b = q.new_book()
+    first = q.paste(b["id"], "1\t2\t3\n")
+    flipped = q.repaste_flipped()                  # right after the paste: allowed, as upstream
+    assert flipped is not None and flipped["transposed"] != first["transposed"]
+
+
+def test_review39_text_ids_unique_in_the_same_millisecond():
+    """PROJ-03."""
+    p = spj.Project()
+    p.now = lambda: 1797578201348
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    g = p.plot("linesymbol", b["id"])
+    gid = g["id"] if isinstance(g, dict) else g
+    t1, t2 = p.add_text(gid, "a"), p.add_text(gid, "b")
+    assert t1 != t2 and t1.startswith("t") and t2.startswith("t")
+    p.delete_text(gid, t1)
+    assert [t["text"] for t in p._graph(gid)["texts"]] == ["b"]
+
+
+def test_review39_formula_warnings_do_not_break(recwarn):
+    """PROJ-04: division by zero, log(0), sqrt(<0) under the default warning filters give None."""
+    import warnings
+    eng = pytest.importorskip("sciplot_studio")
+    warnings.resetwarnings()
+    p = spj.Project(eng)
+    b = p.paste_new_book("x\ty\n1\t2\n-1\t4\n0\t0\n")
+    v = lambda f: json.loads(eng.set_column_values(b["id"], "Z", f))
+    assert v("col(B)/col(A)") == [2.0, -4.0, None]
+    assert v("log(col(B))")[2] is None and v("sqrt(col(A))") == [1.0, None, 0.0]
+
+
+def test_review39_saved_json_is_strict():
+    """PROJ-05 (NaN/inf -> null) and PROJ-06 (lone surrogate escaped), as JSON.stringify writes them."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    p.P["books"][0]["note"] = [float("nan"), float("inf"), 1.5]
+    p.P["books"][0]["name"] = "a" + "\U0001D400"[:1] + "\ud835"
+    t = p.to_json()
+    def no_const(c):
+        raise ValueError(c)
+    d = json.loads(t, parse_constant=no_const)
+    assert d["books"][0]["note"] == [None, None, 1.5] and "\\ud835" in t
+    t.encode("utf-8")
+    assert d["books"][0]["name"] == "a\U0001D400"[:1] + "\U0001D400"[:1] + "\ud835"
+
+
+@pytest.mark.parametrize("s,v", [("12", 12.0), (" 1.5e3 ", 1500.0), (".5", 0.5), ("5.", 5.0), ("0x10", 16.0),
+                                 ("0b11", 3.0), ("Infinity", float("inf")), ("-Infinity", float("-inf")), ("", 0.0)])
+def test_review39_js_number_grammar(s, v):
+    """PROJ-07: JavaScript unary + spellings."""
+    assert spj._js_number(s) == v
+
+
+@pytest.mark.parametrize("s", ["1_000", "inf", "nan", "infinity", "-0x10", "1,5", "12px"])
+def test_review39_js_number_refuses_python_only_spellings(s):
+    assert spj._js_number(s) != spj._js_number(s)                   # NaN
+
+
+# ------------------------------------------------------------------ review #40 (fix round 2)
+
+def test_review40_right_axis_log_scale_through_a_real_render():
+    """WIN-01: px_to_data(..., "y2") uses the right axis's own scale; the engine reports y2scale."""
+    pytest.importorskip("pandas")
+    import math as m
+    import matplotlib
+    with matplotlib.rc_context():
+        import sciplot_studio as st
+    p = spj.Project(st)
+    b = p.paste_new_book("x\ty\tz\n1\t1\t0.01\n2\t2\t1\n3\t3\t10\n4\t4\t1000\n")
+    g = p.plot("scatter", b["id"])
+    gid = g["id"]
+    G = p.by_id(gid)
+    G["series"] = [{"x": "A", "y": "B"}, {"x": "A", "y": "C", "y2": True}]
+    G["y2axis"] = {"scale": "log"}
+    p.render(gid)
+    A = p.view(gid)["axes"][0]
+    assert A["y2scale"] == "log" and A["yscale"] == "linear"
+    # the right axis drawn by Matplotlib (an independent transform) -> image pixel -> px_to_data
+    ax2 = [a for a in st.LAST["fig"].axes if a is not st.LAST["ax"]][0]
+    x0, y0, x1, y1 = A["box"]
+    for z in (0.01, 1, 10, 1000):
+        f = ax2.transAxes.inverted().transform(ax2.transData.transform((2.0, z)))[1]   # axes fraction of z
+        py = y1 - f * (y1 - y0)
+        got = p.px_to_data(gid, (x0 + x1) / 2, py, "y2")["y"]
+        assert abs(m.log10(got) - m.log10(z)) < 1e-9, (z, got)
+    lin = [{"box": [0, 0, 100, 100], "xlim": [0, 1], "ylim": [0, 10], "y2lim": [100, 200], "yscale": "linear",
+            "y2scale": "linear"}]
+    assert spj.px_to_data(lin, 50, 25, "y2")["y"] == 175
+
+
+def test_review40_number_fields_do_not_store_nan():
+    """WIN-02: '1,5' typed in a number field leaves it empty (as <input type=number>); the JSON stays strict."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    g = p.plot("linesymbol", b["id"])
+    d = p.plot_details(g["id"])
+    d.edit(lw="1,5")
+    d.switch_tab("reflines")
+    d.add_refline("h")
+    with pytest.raises(ValueError, match="not a number"):
+        d.edit_refline(0, value="0,5")
+    d.edit_refline(0, value="0.5")
+    d.ok()
+    def no_const(c):
+        raise ValueError(c)
+    P = json.loads(p.to_json(), parse_constant=no_const)
+    G = next(x for x in P["graphs"] if x["id"] == g["id"])
+    assert "lw" not in G["series"][0] or G["series"][0]["lw"] is not None
+    def nan_in(o):
+        if isinstance(o, float):
+            return o != o
+        if isinstance(o, dict):
+            return any(nan_in(v) for v in o.values())
+        return isinstance(o, list) and any(nan_in(v) for v in o)
+    assert not nan_in(p.P)                                         # nothing NaN in the project itself
+    assert G["reflines"][0]["value"] == 0.5
+    assert spj._form_value("number", "1,5") is None and spj._form_value("number", "2.5") == 2.5
+
+
+def test_review40_refused_context_action_changes_nothing():
+    """WIN-03: unknown entries and bad series ids leave undo and redo as they were."""
+    p = spj.Project()
+    b = p.paste_new_book("x\ty\n1\t2\n2\t4\n")
+    gid = p.plot("linesymbol", b["id"])["id"]
+    p.add_text(gid, "a")
+    p.undo()
+    depth = (len(p.undo_stack), len(p.redo_stack))
+    with pytest.raises(KeyError):
+        p.context_action(gid, "no_such_entry")
+    for hid in ("slab:x", "slab:7", "slab:-1", "fit:9"):
+        with pytest.raises(TypeError):
+            p.context_action(gid, "hide_label" if hid.startswith("slab") else "clear_fit", hit={"kind": "text", "id": hid})
+    assert (len(p.undo_stack), len(p.redo_stack)) == depth
+    p.context_action(gid, "hide_label", hit={"kind": "text", "id": "slab:0"})
+    assert p.by_id(gid)["series"][0]["label_hide"] is True and len(p.redo_stack) == 0
+
+
+def test_review40_fmt_num_non_finite():
+    """WIN-05."""
+    assert (spj.fmt_num(float("inf")), spj.fmt_num(float("-inf")), spj.fmt_num(float("nan"))) == ("Infinity", "-Infinity", "NaN")

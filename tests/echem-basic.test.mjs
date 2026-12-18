@@ -102,4 +102,21 @@ const block = (from, to) => { const a = HTML.indexOf(from); const b = HTML.index
   const d = T.drift([0, 1, 2, 3, 4], [1, 1.1, 1.2, 1.3, 1.4]);
   near(d.rate, 0.1, 1e-12, 'drift rate');
 }
+// Review findings of PR #27 (L1-L6).
+{
+  const thr = f => { try { f(); return false; } catch { return true; } };
+  const c = T.iRCorrect([0.1, 0.2, 0.3], [0.001, NaN, 0.003], 10);
+  ok(Math.abs(c[0] - 0.09) < 1e-12 && Number.isNaN(c[1]) && Math.abs(c[2] - 0.27) < 1e-12, 'L1: no current -> NaN, not the uncorrected E');
+  ok(thr(() => T.iRCorrect([0.1], [0.001], Infinity)), 'L2: Ru = Infinity refused');
+  ok(thr(() => T.ecsa(-2.5)) && thr(() => T.ecsa(NaN)) && T.ecsa(2.5).RF === 62.5, 'L3: negative Cdl refused');
+  // L4: OER data with the opposite current sign
+  const E = Array.from({ length: 41 }, (_, k) => 1.3 + k * 0.01), j = E.map(e => Math.exp((e - 1.229) / 0.04) * 0.01);
+  const good = T.polarization(E, j, { dir: 1, Eeq: 1.229, eta: 0.3 });
+  ok(good.jAtEta > 0 && good.warnings.length === 0, 'L4: usual sign unchanged');
+  const flip = T.polarization(E, j.map(v => -v), { dir: 1, Eeq: 1.229, eta: 0.3 });
+  ok(Number.isNaN(flip.jAtEta) && /negative/.test(flip.warnings.join()), 'L4: opposite sign -> NaN and a warning');
+  ok(/automatic window/.test(T.polarization(E, j, { dir: 1, Eeq: 1.229, tafelRange: { lo: 10, hi: 1 } }).warnings.join()), 'L6: swapped Tafel range reported');
+  // L5: products not offered for electrolyzers keep the flag
+  ok(T.REACTIONS.ORR.products[0].noEly === true && T.REACTIONS.CO2RR.products.at(-1).noEly === true && T.REACTIONS.NO3RR.products.at(-1).noEly === true && !T.REACTIONS.HER.products[0].noEly, 'L5: noEly kept');
+}
 console.log(`ok echem-basic: ${count} checks`);

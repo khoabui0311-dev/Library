@@ -27,11 +27,11 @@ Keep the header: it records the source blobs the copy came from.
 | ANA-OLS-01 | usable | [`toolbox/kpa_ols.py`](toolbox/kpa_ols.py) | Straight-line least squares: slope, intercept, SEs, R², residuals, warnings | numpy, scipy |
 | ANA-PEAK-AREA-01 | usable | [`toolbox/kpa_peak_area.py`](toolbox/kpa_peak_area.py) | Baseline-corrected peak position/height/FWHM and signed area on one measured window | numpy |
 | KPA-NUMERIC-01 | usable | [`toolbox/kpa_numeric.py`](toolbox/kpa_numeric.py) | Strict number parsing, integration, conductivity, Arrhenius, Dunn, RC impedance, energy | numpy |
-| PUB-FIGURE-01 | usable | [`toolbox/kpa_pub_figure.py`](toolbox/kpa_pub_figure.py) | Matplotlib figure at exact mm size (journal column), publication style, multi-panel mosaic, exact-size export | matplotlib |
-| PUB-PREFLIGHT-01 | usable | [`toolbox/kpa_journal_preflight.py`](toolbox/kpa_journal_preflight.py) | Check a figure and its PNG/TIFF against journal rules (width, depth, text size, line width, DPI); ACS profiles | matplotlib, pillow |
-| KPA-OVERLAY-01 | usable | [`toolbox/kpa_overlay_plot.py`](toolbox/kpa_overlay_plot.py) | Quick overlay of several XY curves exported to PNG/SVG/PDF/TIFF, keeping order and NaN gaps | numpy, matplotlib |
-| GI-GEOMETRY-01 | usable | [`toolbox/kpa_plot_geometry.mjs`](toolbox/kpa_plot_geometry.mjs) | JS: pixel <-> data on linear/log axes, hit boxes, drag threshold for interactive plots | none (MIT notice inside) |
-| GI-PICK-01 | usable | [`toolbox/kpa_curve_picking.mjs`](toolbox/kpa_curve_picking.mjs) | JS: nearest curve point/segment to the mouse, with source row ID | none (Zlib notice inside) |
+| PUB-FIGURE-01 | experimental | [`toolbox/kpa_pub_figure.py`](toolbox/kpa_pub_figure.py) | Matplotlib figure at exact mm size (journal column), publication style, multi-panel mosaic, exact-size export | matplotlib |
+| PUB-PREFLIGHT-01 | experimental | [`toolbox/kpa_journal_preflight.py`](toolbox/kpa_journal_preflight.py) | Check a figure and its PNG/TIFF against journal rules (width, depth, text size, line width, DPI); ACS profiles | matplotlib, pillow |
+| KPA-OVERLAY-01 | experimental | [`toolbox/kpa_overlay_plot.py`](toolbox/kpa_overlay_plot.py) | Quick overlay of several XY curves exported to PNG/SVG/PDF/TIFF, keeping order and NaN gaps | numpy, matplotlib |
+| GI-GEOMETRY-01 | experimental | [`toolbox/kpa_plot_geometry.mjs`](toolbox/kpa_plot_geometry.mjs) | JS: pixel <-> data on linear/log axes, hit boxes, drag threshold for interactive plots | none (MIT notice inside) |
+| GI-PICK-01 | experimental | [`toolbox/kpa_curve_picking.mjs`](toolbox/kpa_curve_picking.mjs) | JS: nearest curve point/segment to the mouse, with source row ID | none (Zlib notice inside) |
 | ECHEM-BASIC-01 | usable | [`toolbox/kpa_echem_basic.mjs`](toolbox/kpa_echem_basic.mjs) | JS: RHE conversion, iR correction, η at j (η@10), Tafel slope/j0, Cdl → RF/ECSA, mass/specific activity, TOF, electrolyzer breakdown, kWh/kg; stability drift, faradaic efficiency, electrolyzer full-cell session (9 cell types, efficiency, savings, conversion) and durability | none (Thuan PHAM code, used with permission; see header) |
 | EIS-01 | usable | [`toolbox/kpa_eis.mjs`](toolbox/kpa_eis.mjs) | JS: equivalent circuit from a string, impedance, circuit fit with errors, HF intercept, arc, membrane resistance, Bode | none (Thuan PHAM code, used with permission; see header) |
 | CV-01 | usable | [`toolbox/kpa_cv.mjs`](toolbox/kpa_cv.mjs) | JS: CV cycles/sweeps, Dunn k1/k2 and contributions, b-value, Trasatti, peaks and kinetic models (Randles-Ševčík, Nicholson, Laviron...), storage performance (capacitance, capacity, Ragone) | none (Thuan PHAM code, used with permission; see header) |
@@ -50,6 +50,10 @@ Keep the header: it records the source blobs the copy came from.
 **usable** = in CI, the file is copied alone into an empty folder and its example runs; it matches the current
 component code; the component's tests pass. It does **not** mean independently validated for every scientific
 use: read *Limits* and *Validation* in each file.
+
+**experimental** = the same checks pass (the file runs alone, its example and the component's tests pass), but the
+component is not independently reviewed for production use; the copy starts with an `EXPERIMENTAL:` line saying what
+is missing. Check its output in your app before relying on it.
 
 ## For Library maintainers: adding a tool
 

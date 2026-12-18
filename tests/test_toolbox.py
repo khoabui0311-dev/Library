@@ -6,7 +6,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = json.loads((ROOT/'TOOLS.json').read_text())['tools']
-USABLE = [t for t in TOOLS if t['status'] == 'usable']
 CLEAN = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
 CLEAN['PYTHONDONTWRITEBYTECODE'] = '1'
 LIBRARY_MODULES = {p.stem for top in ('components', 'examples') for p in (ROOT/top).rglob('*.py')}
@@ -38,7 +37,16 @@ def test_toolbox_files_are_up_to_date():
 HEAVY = {'matplotlib': 'matplotlib', 'openpyxl': 'openpyxl', 'scipy': 'scipy', 'PIL': 'pillow', 'numpy': 'numpy'}
 
 
-@pytest.mark.parametrize('tool', USABLE, ids=[t['id'] for t in USABLE])
+def test_experimental_tools_carry_the_warning():
+    """QA-25-04: an experimental tool says so at the top of its copy; a usable one does not."""
+    exp = [t for t in TOOLS if t['status'] == 'experimental']
+    assert {t['id'] for t in exp} >= {'PUB-FIGURE-01', 'PUB-PREFLIGHT-01', 'KPA-OVERLAY-01', 'GI-GEOMETRY-01', 'GI-PICK-01'}
+    for t in TOOLS:
+        head = (ROOT/t['file']).read_text(encoding='utf-8')[:3000]
+        assert ('EXPERIMENTAL:' in head) == (t['status'] == 'experimental'), t['id']
+
+
+@pytest.mark.parametrize('tool', TOOLS, ids=[t['id'] for t in TOOLS])
 def test_single_file_runs_alone(tmp_path, tool):
     shutil.copy(ROOT/tool['file'], tmp_path)
     assert [p.name for p in tmp_path.iterdir()] == [Path(tool['file']).name]
@@ -58,10 +66,29 @@ def test_single_file_runs_alone(tmp_path, tool):
     assert r.stdout.startswith('ok'), r.stderr
 
 
+def _js_imports(text):
+    spec = importlib.util.spec_from_file_location('build_toolbox_js', ROOT/'tools'/'build_toolbox.py')
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m.js_imports(text)
+
+
+def test_js_import_guard_forms():
+    """QA-25-03: static import, export ... from and dynamic import() are all found, on any line."""
+    bad = ["import x from './a.mjs';", "  import {a} from 'b';", "import './side.mjs';", "import*as m from 'm'",
+           "export { a } from './a.mjs';", "export * from 'm';", "export * as ns from \"m\";",
+           "const m = await import('./m.mjs');", "x = import ( 'a' )"]
+    for line in bad:
+        assert _js_imports('const ok = 1;\n// note\n' + line) == [3], line
+    good = ["export { a, b };", "export const importance = 1;", "const imported = 2;", "export function f() {}",
+            "// see the import notes", "const from = 1; export { from };"]
+    assert _js_imports('\n'.join(good)) == []
+
+
 @pytest.mark.parametrize('tool', [t for t in TOOLS if t['file'].endswith('.mjs')], ids=lambda t: t['id'])
 def test_js_copy_is_component_plus_header(tool):
     text, src = (ROOT/tool['file']).read_text(), (ROOT/tool['module']).read_text()
-    assert text.startswith('/*\n') and text.endswith(src) and 'import ' not in src.split('\n', 1)[0]
+    assert text.startswith('/*\n') and text.endswith(src)
+    assert not _js_imports(src), (tool['id'], _js_imports(src))  # QA-25-03: whole source, every import form
     for lic in tool.get('license_files', []):
         assert (ROOT/lic).read_text().strip().splitlines()[0] in text
 

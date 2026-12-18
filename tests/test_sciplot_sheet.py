@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import re
 import random
 import shutil
 import subprocess
@@ -162,13 +163,33 @@ def run_parity(cases):
                            text=True, timeout=300)
     assert p.returncode == 0, p.stderr[-2000:]
     js = json.loads(p.stdout)
-    bad = []
+    bad, excused = [], 0
     for c, j in zip(cases, js):
         py = _py(*c)
         if not _same(py, j):
+            if _deviation_input(c):
+                excused += 1
+                continue
             bad.append((c, j, py))
     assert not bad, f"{len(bad)} of {len(cases)} differ; first: {bad[:3]}"
+    assert excused <= 0.05 * len(cases), excused          # the deviations stay a small, named class
     return js
+
+
+_DEV_ZERO = re.compile(r"(?<![\d.,])[-+\u2212\u2013]?0+[\u00a0\u202f\u2009' ]*[.,]\d{3}(?!\d)")
+_DEV_UNDERFLOW = re.compile(r"[eE]-\d{3,}")
+
+
+def _deviation_input(case):
+    """Inputs of the documented deviations from upstream (module docstring, review #38): a zero integer
+    part before a mark and three digits (SHEET-01), an underflowing exponent (SHEET-05). They are
+    asserted separately in test_review38_*."""
+    raw = json.dumps(case[2], ensure_ascii=False)
+    # numbers may hold group spaces (0,63 1): look at the text as written and with those spaces removed
+    for t in (raw, re.sub("[\u00a0\u202f\u2009' ]", "", raw)):
+        if _DEV_ZERO.search(t) or _DEV_UNDERFLOW.search(t):
+            return True
+    return False
 
 
 # ------------------------------------------------------------------ generated inputs
@@ -541,3 +562,41 @@ def test_module_needs_only_the_standard_library():
             % str(ROOT / "components" / "plotting"))
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert out.stdout.strip() == "[]", out.stderr
+
+
+# ------------------------------------------------------------------ review #38 deviations (fix round 2)
+
+@pytest.mark.parametrize("locale", [".", ","])
+def test_review38_leading_zero_comma_is_a_decimal_comma(locale):
+    """SHEET-01: 0,125 is never 125, whatever the locale."""
+    b = sh.book_from_paste("E/V\tI/mA\n0,125\t0,350\n0,250\t0,700\n0,375\t1,050\n", locale_dec=locale)["book"]
+    assert [c["data"] for c in b["cols"]] == [[0.125, 0.25, 0.375], [0.35, 0.7, 1.05]]
+    r = sh.import_text("t;v\n0,125;-0,500\n0,250;-1,000\n", locale_dec=locale)
+    assert [c["data"] for c in r["cols"]] == [[0.125, 0.25], [-0.5, -1.0]]
+    assert [sh.num_from(x, locale_dec=locale) for x in ("0,001", "-0,500", "0,125", "00,125", "\u22120,250")] == \
+        [0.001, -0.5, 0.125, 0.125, -0.25]
+    assert sh.detect_dec([["0,125"], ["0,250"]], locale_dec=locale) == ","
+    assert sh.detect_dec([["0.125"], ["0.250"]], locale_dec=locale) == "."
+    assert sh.num_from("0.001", ",") == 0.001 and sh.num_from("0,125", ".") is None
+    assert sh.num_from("1,234", locale_dec=locale) == (1234 if locale == "." else 1.234)   # still ambiguous
+    assert sh.num_from("1.234,5") == 1234.5 and sh.num_from("1,234.5") == 1234.5
+
+
+def test_review38_quoted_line_breaks():
+    """SHEET-02: a quoted field may hold a line break; an unclosed quote keeps the upstream reading."""
+    aoa = sh.text_to_aoa('x,y,note\n1,2,"line one\nline two"\n3,4,ok\n')
+    assert aoa == [["x", "y", "note"], ["1", "2", "line one\nline two"], ["3", "4", "ok"]]
+    aoa = sh.text_to_aoa('x;note\r\n1;"a\r\n\r\nb ""c"""\r\n2;d\r\n')
+    assert aoa == [["x", "note"], ["1", 'a\n\nb "c"'], ["2", "d"]]
+    assert sh.text_to_aoa('x,y\n1,"open\n2,3\n') == [["x", "y"], ["1", "open"], ["2", "3"]]
+    assert sh.text_to_aoa('x,y\n5" pipe,2\n3,4\n') == [["x", "y"], ["5 pipe,2"], ["3", "4"]]   # mid-field quote: upstream
+
+
+def test_review38_utf16_without_bom_and_number_edges():
+    """SHEET-03/04/05."""
+    for enc in ("utf-16-le", "utf-16-be"):
+        assert sh.decode_text("x,y\n1,2\nÂµ,3\n".encode(enc)) == "x,y\n1,2\nÂµ,3\n"
+    assert sh.decode_text(b"ab\x00") == "ab\x00"                     # short input: unchanged
+    assert sh.parse_cell(10 ** 400) is None and sh.parse_cell(-(10 ** 400)) is None and sh.parse_cell(10 ** 20) == 1e20
+    assert sh.num_from("1e-400") is None and sh.parse_cell("1e-400") == "1e-400" and sh.num_from("0e-400") == 0
+    assert sh.num_from("1e-300") == 1e-300

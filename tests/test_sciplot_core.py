@@ -192,3 +192,150 @@ def test_plots(tmp_path):
     wl = np.linspace(300, 600, 300); hv = 1239.84 / wl
     fig, ax, r = sp.plot_tauc(wl, np.sqrt(np.clip(hv - 3, 0, None)) / hv, fit_range=(3.2, 3.8))
     assert "3.00 eV" in ax.get_legend().get_texts()[0].get_text(); fig.savefig(tmp_path / "t.png"); plt.close(fig)
+
+
+# ---------------------------------------------------------------- review #34 (fix round 2)
+
+def _exact_line(x, y, deg):
+    """Exact least squares (fractions) on x shifted by its first value, mapped back: an oracle independent of numpy."""
+    from fractions import Fraction as Fr
+    x0 = Fr(float(x[0])); X = [Fr(float(v)) - x0 for v in x]; Y = [Fr(float(v)) for v in y]
+    k = deg + 1
+    A = [[sum(xi ** (i + j) for xi in X) for j in range(k)] for i in range(k)]
+    b = [sum(xi ** i * yi for xi, yi in zip(X, Y)) for i in range(k)]
+    for c in range(k):
+        for r in range(c + 1, k):
+            g = A[r][c] / A[c][c]; A[r] = [a - g * bb for a, bb in zip(A[r], A[c])]; b[r] -= g * b[c]
+    u = [Fr(0)] * k
+    for i in reversed(range(k)):
+        u[i] = (b[i] - sum(A[i][j] * u[j] for j in range(i + 1, k))) / A[i][i]
+    # u: ascending powers of (x - x0); expand to powers of x
+    from math import comb
+    asc = [sum(u[j] * comb(j, i) * (-x0) ** (j - i) for j in range(i, k)) for i in range(k)]
+    return [float(v) for v in asc[::-1]]
+
+
+@pytest.mark.parametrize("deg,kind", [(1, "linear"), (2, "poly2")])
+@pytest.mark.parametrize("t0", [0.0, 1e6, 1e8, 1.7e9])
+def test_fit_line_with_large_x_offset(deg, kind, t0):
+    """SP-H1: slope and R2 survive an absolute time axis."""
+    rng = np.random.default_rng(34)
+    x = t0 + np.arange(0, 3600, 60.0)
+    y = 2e-3 * (x - t0) + 1e-7 * (x - t0) ** 2 + 1 + rng.normal(0, 1e-3, x.size)
+    f = sp.fit_line(x, y, kind)
+    assert f["beta"] == pytest.approx(_exact_line(x, y, deg), rel=1e-8)
+    assert np.allclose(f["ys"], np.polyval(np.polyfit(x - t0, y, deg), f["xs"] - t0), rtol=1e-9, atol=1e-9)
+    if kind == "linear":
+        assert f["r2"] == pytest.approx(np.corrcoef(x - t0, y)[0, 1] ** 2, abs=1e-12)
+        assert f["lo"] is not None and np.all(f["lo"] < f["ys"]) and np.all(f["ys"] < f["hi"])
+
+
+def test_fit_line_rank_deficient_and_zero_dof():
+    """SP-M1: one distinct x refuses with a reason; 3 points for poly2 give no band and a warning."""
+    f = sp.fit_line([2, 2, 2, 2], [1, 2, 3, 4])
+    assert f["beta"] is None and "rank-deficient" in f["error"]
+    f = sp.fit_line([0, 1, 1, 0], [1, 2, 3, 4], "poly2")
+    assert f["beta"] is None and "2 distinct" in f["error"]
+    f = sp.fit_line([0, 1, 2], [1, 3, 2], "poly2")
+    assert f["lo"] is None and "degree of freedom" in f["warnings"][0] and f["beta"] == pytest.approx([-1.5, 3.5, 1])
+    fig, ax, fits = sp.plot_scatter_fit({"a": ([2, 2, 2], [1, 2, 3])})                 # no curve, no crash
+    assert fits["a"]["error"] and len(ax.lines) == 0
+    plt.close(fig)
+
+
+def test_volcano_invalid_p_values_are_dropped():
+    """SP-H3: negative, -inf and > 1 p-values are not hits."""
+    r = sp.volcano_classes([2, -2, 2, 2, 2, 2], [0.01, 0.01, -0.5, -np.inf, 1.5, 0.0])
+    assert r["cls"].tolist() == ["Up", "Down", "Up"] and r["invalid_p"] == 3
+    assert r["keep"].tolist() == [True, True, False, False, False, True]
+
+
+def test_pca_degenerate_inputs_refused():
+    """SP-M3."""
+    with pytest.raises(ValueError, match="2 complete rows"):
+        sp.pca([[1, 2, 3]])
+    with pytest.raises(ValueError, match="constant"):
+        sp.pca([[1, 2], [1, 2], [1, 2]])
+
+
+def test_hist_binwidth_keeps_the_maximum():
+    """QA-M1: every value is counted, on the reviewer's grid of round-number cases too."""
+    fig, ax, e = sp.plot_hist([0, .3, .45, .6, .9], binwidth=0.3)
+    assert sum(p.get_height() for p in ax.patches) == 5 and e[-1] >= 0.9
+    plt.close(fig)
+    lost = 0
+    for lo in np.round(np.arange(-1, 1, 0.1), 10):
+        for span in (0.3, 0.7, 0.9, 1.1, 2.1, 3.3):
+            for bw in (0.1, 0.2, 0.3, 0.7):
+                v = np.r_[lo, lo + span * 0.37, lo + span]
+                e = sp.hist_edges(v, binwidth=bw)
+                lost += len(v) - np.histogram(v, e)[0].sum()
+                assert np.allclose(np.diff(e), bw)
+    assert lost == 0
+    with pytest.raises(ValueError):
+        sp.hist_edges([1, 2], binwidth=-1)
+
+
+def test_tauc_drops_missing_points_and_flags_bad_windows():
+    """QA-M2 and SP-M2 (Tauc): NaN inside or outside the window leaves Eg exact; a negative slope is flagged."""
+    hv = np.linspace(2.0, 4.0, 401)
+    A = np.sqrt(np.clip(hv - 3.0, 0, None)) / hv                                    # (A hv)^2 = hv - 3
+    wl = 1239.84 / hv
+    for k in (152, 330):                                                             # 2.76 eV and 3.65 eV
+        a = A.copy(); a[k] = np.nan
+        for fr in (None, (3.2, 3.9)):
+            r = sp.tauc(wl, a, fit_range=fr)
+            assert r["Eg_eV"] == pytest.approx(3.0, abs=1e-9) and (~r["keep"]).sum() == 1 and not r["keep"][k]
+    r = sp.tauc(wl, A[::-1].copy(), fit_range=(2.2, 2.8))
+    assert not r["admissible"] and "slope" in r["warnings"][0]
+    assert sp.tauc(np.r_[wl, -5.0], np.r_[A, 1.0])["keep"][-1] == False
+
+
+def test_bet_inadmissible_fit_flagged():
+    """SP-M2 (BET): a range where the BET line gives C <= 0 is reported."""
+    p = np.linspace(0.05, 0.3, 12)
+    v = 100 - 100 * p                                                                # not a BET isotherm: C < 0
+    r = sp.bet(p, v)
+    assert not r["admissible"] and "inadmissible" in r["warnings"][0]
+    vm, C = 100.0, 80.0
+    p = np.linspace(0.02, 0.95, 60)
+    assert sp.bet(p, vm * C * p / ((1 - p) * (1 - p + C * p)))["admissible"]
+
+
+def test_load_table_review_findings(tmp_path):
+    """SP-H2 duplicate headers (CSV, TSV, XLSX, long table), QA-M3 strict decoding, QA-L1 ragged rows,
+    QA-L2 quoted multiline cells, QA-L3 1e400 and Booleans."""
+    p = tmp_path / "long.csv"
+    p.write_text("sample,E,j,E\nA,0.1,1,9.1\nA,0.2,2,9.1\nB,0.3,3,9.2\nB,0.4,4,9.2\n")
+    t = sp.load_table(p)
+    assert list(t) == ["sample", "E", "j", "E.1"] and t["E"] == [0.1, 0.2, 0.3, 0.4]
+    s = dict((n, xv.tolist()) for n, xv, _ in sp.series(t, x="E", y="j", sample="sample"))
+    assert s == {"A": [0.1, 0.2], "B": [0.3, 0.4]}
+    p = tmp_path / "d.tsv"; p.write_text("x\tx\tx\t\n1\t2\t3\t4\n")
+    assert list(sp.load_table(p)) == ["x", "x.1", "x.2", "col4"]
+    p = tmp_path / "cp.csv"; p.write_bytes("Temp (°C),µA\n20,1\n".encode("cp1252"))
+    with pytest.raises(ValueError, match="encoding="):
+        sp.load_table(p)
+    assert list(sp.load_table(p, encoding="cp1252")) == ["Temp (°C)", "µA"]
+    p = tmp_path / "r.csv"; p.write_text("x,y\n1,10,999\n")
+    with pytest.raises(ValueError, match="row 2"):
+        sp.load_table(p)
+    p = tmp_path / "q.csv"; p.write_text('name,v\n"A\nbatch 2",1\nB,2\n')
+    assert sp.load_table(p)["name"] == ["A\nbatch 2", "B"]
+    p = tmp_path / "big.csv"; p.write_text("x,y\n1,1e400\n2,3\n")
+    t = sp.load_table(p)
+    assert t["y"][0] == math.inf and [n for n, *_ in sp.series(t)] == ["y"]
+    assert [n for n, *_ in sp.series({"x": [1, 2], "flag": [True, False], "y": [1.0, 2.0]})] == ["y"]
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.Workbook(); ws = wb.active
+    for row in (["x", "y", "x"], [1, 2, 3], [None, None, None], [4, 5, 6]):
+        ws.append(row)
+    wb.save(tmp_path / "d.xlsx")
+    t = sp.load_table(tmp_path / "d.xlsx")
+    assert t == {"x": [1, 4], "y": [2, 5], "x.1": [3, 6]}
+
+
+def test_stack_spectra_empty_window_is_explained():
+    """QA-L4."""
+    with pytest.raises(ValueError, match="no points inside xlim"):
+        sp.stack_spectra([("a", np.arange(5.0), np.arange(5.0))], xlim=(10, 20))

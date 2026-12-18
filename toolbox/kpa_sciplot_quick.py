@@ -17,9 +17,9 @@ Returns: JSON strings and base64 images, as the web page receives them from Pyod
 
 Requires: matplotlib, numpy, pandas, adjustText (optional, imported inside a function), matplotlib (optional, imported inside a function), scipy (optional, imported inside a function), statsmodels (optional, imported inside a function)  (Python >= 3.11; CI uses 3.13)
 
-Limits: Unchanged upstream code except the import line (sciplot -> sciplot_plots, embedded whole in the toolbox file as its own module). Importing it switches Matplotlib to the Agg backend, applies the SciPlot theme for the whole process and registers .ttf fonts from a ./fonts folder of the working directory if there is one. Tables and the last figure are module-level (one quick-plot page per process); render closes the previous figure. The script imports 'sciplot' (the upstream name): rename it to kpa_sciplot_plots, or save SCIPLOT-PLOTS-01 as sciplot.py, before running it; it loads the table name unless set_file_name gave a file. Upstream quirks kept: with '_melt' the script adds x from _melt but the drawing does not, so pass x too; option values are written with Python repr; load_csv keeps a text column as text unless at least 90 % of its filled cells are numbers. Excel files are read by the web page (SheetJS) before load_csv; here read them yourself (pandas) and pass CSV text.
+Limits: Upstream code except the import line (sciplot -> sciplot_plots, embedded whole in the toolbox file as its own module) and 5 recorded review patches (# KPA PATCH markers; tools/kpa_patch.py unpatch_py restores upstream). Importing it switches Matplotlib to the Agg backend, applies the SciPlot theme for the whole process and registers .ttf fonts from a ./fonts folder of the working directory if there is one. Tables and the last figure are module-level (one quick-plot page per process); render closes the previous figure. The script imports 'sciplot' (the upstream name): rename it to kpa_sciplot_plots, or save SCIPLOT-PLOTS-01 as sciplot.py, before running it; it loads the table name unless set_file_name gave a file. Upstream quirks kept: with '_melt' the script adds x from _melt but the drawing does not, so pass x too; option values are written with Python repr, except that a string value starting with @@ is written as code, unquoted, and option keys verbatim: do not run scripts made from options you did not write; load_csv keeps a text column as text unless at least 90 % of its filled cells are numbers. After review #42: the 90 % rule also works on pandas 3 (text columns there have the str dtype), the text cells read as missing (<LOD, n.d.) are listed per column in info()['coerced'] as [row label, text], and a leading UTF-8 BOM is dropped. Excel files are read by the web page (SheetJS) before load_csv; here read them yourself (pandas) and pass CSV text.
 
-Validation: tests/test_sciplot_code_export.py: the component equals docs/glue.py except the one import line, and the toolbox file runs alone from an empty folder; load_csv with decimal comma and semicolons, empty rows/columns, a space separator, the auto separator and the 90 % number rule; info preview with missing cells as null; an LSV plot of two samples returns the PNG, results per sample and the exact six-line script, the script run in a separate process against SCIPLOT-PLOTS-01 writes the PNG and prints the same eta and E values as the render; a wide table melted to long form (legend, y label, melt line in the script, no results line) and the upstream x quirk; script lines for annotation and reference tables, Windows paths and quotes; the page's option clean-up (table names, JSON text, tuples); export to PNG, PDF, SVG and TIFF and the empty cases.
+Validation: tests/test_sciplot_code_export.py: the component equals docs/glue.py except the one import line, and the toolbox file runs alone from an empty folder; load_csv with decimal comma and semicolons, empty rows/columns, a space separator, the auto separator and the 90 % number rule; info preview with missing cells as null; an LSV plot of two samples returns the PNG, results per sample and the exact six-line script, the script run in a separate process against SCIPLOT-PLOTS-01 writes the PNG and prints the same eta and E values as the render; a wide table melted to long form (legend, y label, melt line in the script, no results line) and the upstream x quirk; script lines for annotation and reference tables, Windows paths and quotes; the page's option clean-up (table names, JSON text, tuples); export to PNG, PDF, SVG and TIFF and the empty cases; review #42: the 90 % rule on the installed pandas (3.x here) with <LOD and padded numbers plus n.d., the coerced list, no stale record on reload, BOM, the @@ quirk pinned, and the recorded patch list.
 
 Example:
     import json, base64
@@ -40,7 +40,7 @@ License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/glue.py and sciplot/s
 
 Sources:
     components/plotting/sciplot_plots.py @ git blob 04b864caee5f7515d1060f2ddc87a50bab8e5351 (embedded)
-    components/plotting/sciplot_glue.py @ git blob edf184e078ec8ca7d2e902c2f5f1de6195dd35bd
+    components/plotting/sciplot_glue.py @ git blob 68b263715759b79cea8c5e0c2439623f82310ac8
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -1961,7 +1961,12 @@ def _clean(v):
     return v
 
 
+# KPA PATCH QK-D1 {
+COERCED = {}  # review #42 D1: {table: {column: [[row label, original text], ...]}} cells read as missing
+
+
 def load_csv(name, text, decimal=".", sep="auto"):
+# } KPA PATCH QK-D1 was: ["def load_csv(name, text, decimal=\".\", sep=\"auto\"):"]
     """Đọc văn bản CSV/TSV (từ file .csv/.txt, hoặc do SheetJS chuyển từ Excel)."""
     kw = dict(decimal=decimal)
     if sep == "auto":
@@ -1970,17 +1975,27 @@ def load_csv(name, text, decimal=".", sep="auto"):
         kw.update(sep={"tab": "\t", "comma": ",", "semicolon": ";", "space": r"\s+"}[sep])
         if sep == "space":
             kw["engine"] = "python"
-    df = pd.read_csv(io.StringIO(text), **kw)
+    # KPA PATCH QK-D4 {
+    COERCED.pop(name, None)
+    df = pd.read_csv(io.StringIO(text[1:] if text.startswith("\ufeff") else text), **kw)  # BOM as the browser (D4)
+    # } KPA PATCH QK-D4 was: ["    df = pd.read_csv(io.StringIO(text), **kw)"]
     df = df.dropna(axis=1, how="all").dropna(axis=0, how="all")
     df.columns = [str(c).strip() for c in df.columns]
     # chuỗi số có dấu phẩy thập phân hoặc khoảng trắng → số (khi pandas chưa tự nhận)
     for c in df.columns:
-        if df[c].dtype == object:
+        # KPA PATCH QK-D1b {
+        if df[c].dtype == object or pd.api.types.is_string_dtype(df[c]):  # pandas 3 reads text as str (D1)
+        # } KPA PATCH QK-D1b was: ["        if df[c].dtype == object:"]
             conv = pd.to_numeric(df[c].astype(str).str.strip().str.replace(",", ".", regex=False)
                                  if decimal == "," else df[c], errors="coerce")
+            # KPA PATCH QK-D1c {
             if conv.notna().sum() >= max(1, 0.9 * df[c].notna().sum()):
+                lost = df[c].notna() & conv.isna()
+                if lost.any():
+                    COERCED.setdefault(name, {})[str(c)] = [[_clean(i), str(v)] for i, v in df[c][lost].items()]
                 df[c] = conv
     DATA[name] = df
+            # } KPA PATCH QK-D1c was: ["            if conv.notna().sum() >= max(1, 0.9 * df[c].notna().sum()):", "                df[c] = conv", "    DATA[name] = df"]
     return info(name)
 
 
@@ -1990,7 +2005,9 @@ def info(name):
     head = df.head(30)
     return json.dumps({
         "name": name, "nrows": int(len(df)), "ncols": int(df.shape[1]),
-        "cols": [str(c) for c in df.columns], "num": num,
+        # KPA PATCH QK-D1d {
+        "cols": [str(c) for c in df.columns], "num": num, "coerced": COERCED.get(name, {}),
+        # } KPA PATCH QK-D1d was: ["        \"cols\": [str(c) for c in df.columns], \"num\": num,"]
         "preview": [[_clean(v) for v in row] for row in head.itertuples(index=False)],
     })
 

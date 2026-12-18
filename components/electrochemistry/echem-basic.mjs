@@ -171,9 +171,10 @@ const REFERENCE_ELECTRODES = Object.freeze([
 ].map(r => Object.freeze(r)));
 
 /* Equilibrium potentials (V vs RHE, 25 °C), electrons n, thermoneutral potential Etn, molar mass M (g/mol),
-   generated unchanged from the RXN table of electrochemical-analysis V3.html. */
+   generated unchanged from the RXN table of electrochemical-analysis V3.html; noEly: true marks the products the app
+   does not offer for electrolyzers. */
 const REACTIONS = Object.freeze(
-{"HER":{"name":"Hydrogen evolution (HER)","dir":-1,"products":[{"key":"H2","label":"H₂","Eeq":0,"n":2,"Etn":0,"M":2.016,"equation":"2 H⁺ + 2 e⁻ → H₂","feed":null}]},"OER":{"name":"Oxygen evolution (OER)","dir":1,"products":[{"key":"O2","label":"O₂","Eeq":1.229,"n":4,"Etn":1.481,"M":31.998,"equation":"2 H₂O → O₂ + 4 H⁺ + 4 e⁻","feed":{"name":"H₂O","M":18.015,"nu":2,"ph":"water"}}]},"ORR":{"name":"Oxygen reduction (ORR)","dir":-1,"products":[{"key":"H2O","label":"H₂O (4 e⁻)","Eeq":1.229,"n":4,"Etn":null,"M":null,"equation":null,"feed":null},{"key":"H2O2","label":"H₂O₂ (2 e⁻)","Eeq":0.7,"n":2,"Etn":0.991,"M":34.014,"equation":"O₂ + 2 H⁺ + 2 e⁻ → H₂O₂","feed":{"name":"O₂","M":31.998,"nu":1,"ph":"gas"}}]},"CO2RR":{"name":"CO₂ reduction (CO2RR)","dir":-1,"products":[{"key":"CO","label":"CO","Eeq":-0.1,"n":2,"Etn":0.015,"M":28.01,"equation":"CO₂ + 2 H⁺ + 2 e⁻ → CO + H₂O","feed":{"name":"CO₂","M":44.009,"nu":1,"ph":"gas"}},{"key":"HCOOH","label":"HCOOH / formate","Eeq":-0.12,"n":2,"Etn":0.165,"M":46.025,"equation":"CO₂ + 2 H⁺ + 2 e⁻ → HCOOH","feed":{"name":"CO₂","M":44.009,"nu":1,"ph":"gas"}},{"key":"CH3OH","label":"CH₃OH","Eeq":0.03,"n":6,"Etn":0.226,"M":32.042,"equation":"CO₂ + 6 H⁺ + 6 e⁻ → CH₃OH + H₂O","feed":{"name":"CO₂","M":44.009,"nu":1,"ph":"gas"}},{"key":"CH4","label":"CH₄","Eeq":0.17,"n":8,"Etn":0.328,"M":16.043,"equation":"CO₂ + 8 H⁺ + 8 e⁻ → CH₄ + 2 H₂O","feed":{"name":"CO₂","M":44.009,"nu":1,"ph":"gas"}},{"key":"C2H4","label":"C₂H₄","Eeq":0.08,"n":12,"Etn":0.262,"M":28.054,"equation":"2 CO₂ + 12 H⁺ + 12 e⁻ → C₂H₄ + 4 H₂O","feed":{"name":"CO₂","M":44.009,"nu":2,"ph":"gas"}},{"key":"C2H5OH","label":"C₂H₅OH","Eeq":0.09,"n":12,"Etn":0.301,"M":46.069,"equation":"2 CO₂ + 12 H⁺ + 12 e⁻ → C₂H₅OH + 3 H₂O","feed":{"name":"CO₂","M":44.009,"nu":2,"ph":"gas"}},{"key":"CH3COOH","label":"CH₃COOH / acetate","Eeq":0.11,"n":8,"Etn":0.349,"M":60.052,"equation":"2 CO₂ + 8 H⁺ + 8 e⁻ → CH₃COOH + 2 H₂O","feed":{"name":"CO₂","M":44.009,"nu":2,"ph":"gas"}},{"key":"C3H7OH","label":"n-C₃H₇OH","Eeq":0.1,"n":18,"Etn":0.317,"M":60.096,"equation":"3 CO₂ + 18 H⁺ + 18 e⁻ → C₃H₇OH + 5 H₂O","feed":{"name":"CO₂","M":44.009,"nu":3,"ph":"gas"}},{"key":"H2","label":"H₂ (competing HER)","Eeq":0,"n":2,"Etn":null,"M":null,"equation":null,"feed":null}]},"AOR":{"name":"Ammonia oxidation (AOR)","dir":1,"products":[{"key":"N2","label":"N₂","Eeq":0.06,"n":6,"Etn":0.159,"M":28.014,"equation":"2 NH₃ + 6 OH⁻ → N₂ + 6 H₂O + 6 e⁻","feed":{"name":"NH₃","M":17.031,"nu":2,"ph":"liq"}},{"key":"N2O","label":"N₂O","Eeq":0.48,"n":8,"Etn":null,"M":44.013,"equation":"2 NH₃ + 8 OH⁻ → N₂O + 7 H₂O + 8 e⁻","feed":{"name":"NH₃","M":17.031,"nu":2,"ph":"liq"}},{"key":"NO2-","label":"NO₂⁻","Eeq":0.66,"n":6,"Etn":null,"M":46.006,"equation":"NH₃ + 7 OH⁻ → NO₂⁻ + 5 H₂O + 6 e⁻","feed":{"name":"NH₃","M":17.031,"nu":1,"ph":"liq"}},{"key":"NO3-","label":"NO₃⁻","Eeq":0.69,"n":8,"Etn":null,"M":62.004,"equation":"NH₃ + 9 OH⁻ → NO₃⁻ + 6 H₂O + 8 e⁻","feed":{"name":"NH₃","M":17.031,"nu":1,"ph":"liq"}}]},"NO3RR":{"name":"Nitrate reduction (NO3RR)","dir":-1,"products":[{"key":"NH3","label":"NH₃","Eeq":0.69,"n":8,"Etn":null,"M":17.031,"equation":"NO₃⁻ + 6 H₂O + 8 e⁻ → NH₃ + 9 OH⁻","feed":{"name":"NO₃⁻","M":62.004,"nu":1,"ph":"liq"}},{"key":"NO2-","label":"NO₂⁻","Eeq":0.84,"n":2,"Etn":null,"M":46.006,"equation":"NO₃⁻ + H₂O + 2 e⁻ → NO₂⁻ + 2 OH⁻","feed":{"name":"NO₃⁻","M":62.004,"nu":1,"ph":"liq"}},{"key":"N2","label":"N₂","Eeq":1.08,"n":10,"Etn":null,"M":28.014,"equation":"2 NO₃⁻ + 6 H₂O + 10 e⁻ → N₂ + 12 OH⁻","feed":{"name":"NO₃⁻","M":62.004,"nu":2,"ph":"liq"}},{"key":"H2","label":"H₂ (competing HER)","Eeq":0,"n":2,"Etn":null,"M":null,"equation":null,"feed":null}]},"UOR":{"name":"Urea oxidation (UOR)","dir":1,"products":[{"key":"N2","label":"N₂ + CO₂","Eeq":0.37,"n":6,"Etn":null,"M":28.014,"equation":"CO(NH₂)₂ + 6 OH⁻ → N₂ + CO₂ + 5 H₂O + 6 e⁻","feed":{"name":"urea","M":60.056,"nu":1,"ph":"liq"}}]},"MOR":{"name":"Methanol oxidation (MOR)","dir":1,"products":[{"key":"CO2","label":"CO₂","Eeq":0.03,"n":6,"Etn":0.226,"M":44.009,"equation":"CH₃OH + H₂O → CO₂ + 6 H⁺ + 6 e⁻","feed":{"name":"CH₃OH","M":32.042,"nu":1,"ph":"liq"}},{"key":"HCOO-","label":"Formate","Eeq":-0.05,"n":4,"Etn":null,"M":45.017,"equation":"CH₃OH + 5 OH⁻ → HCOO⁻ + 4 H₂O + 4 e⁻","feed":{"name":"CH₃OH","M":32.042,"nu":1,"ph":"liq"}}]},"HzOR":{"name":"Hydrazine oxidation (HzOR)","dir":1,"products":[{"key":"N2","label":"N₂","Eeq":-0.33,"n":4,"Etn":-0.089,"M":28.014,"equation":"N₂H₄ + 4 OH⁻ → N₂ + 4 H₂O + 4 e⁻","feed":{"name":"N₂H₄","M":32.045,"nu":1,"ph":"liq"}}]},"ox":{"name":"Other oxidation (anodic)","dir":1,"products":[]},"red":{"name":"Other reduction (cathodic)","dir":-1,"products":[]}});
+{"HER":{"name":"Hydrogen evolution (HER)","dir":-1,"products":[{"key":"H2","label":"H₂","Eeq":0,"n":2,"Etn":0,"M":2.016,"equation":"2 H⁺ + 2 e⁻ → H₂","feed":null}]},"OER":{"name":"Oxygen evolution (OER)","dir":1,"products":[{"key":"O2","label":"O₂","Eeq":1.229,"n":4,"Etn":1.481,"M":31.998,"equation":"2 H₂O → O₂ + 4 H⁺ + 4 e⁻","feed":{"name":"H₂O","M":18.015,"nu":2,"ph":"water"}}]},"ORR":{"name":"Oxygen reduction (ORR)","dir":-1,"products":[{"key":"H2O","label":"H₂O (4 e⁻)","Eeq":1.229,"n":4,"Etn":null,"M":null,"equation":null,"feed":null,"noEly":true},{"key":"H2O2","label":"H₂O₂ (2 e⁻)","Eeq":0.7,"n":2,"Etn":0.991,"M":34.014,"equation":"O₂ + 2 H⁺ + 2 e⁻ → H₂O₂","feed":{"name":"O₂","M":31.998,"nu":1,"ph":"gas"}}]},"CO2RR":{"name":"CO₂ reduction (CO2RR)","dir":-1,"products":[{"key":"CO","label":"CO","Eeq":-0.1,"n":2,"Etn":0.015,"M":28.01,"equation":"CO₂ + 2 H⁺ + 2 e⁻ → CO + H₂O","feed":{"name":"CO₂","M":44.009,"nu":1,"ph":"gas"}},{"key":"HCOOH","label":"HCOOH / formate","Eeq":-0.12,"n":2,"Etn":0.165,"M":46.025,"equation":"CO₂ + 2 H⁺ + 2 e⁻ → HCOOH","feed":{"name":"CO₂","M":44.009,"nu":1,"ph":"gas"}},{"key":"CH3OH","label":"CH₃OH","Eeq":0.03,"n":6,"Etn":0.226,"M":32.042,"equation":"CO₂ + 6 H⁺ + 6 e⁻ → CH₃OH + H₂O","feed":{"name":"CO₂","M":44.009,"nu":1,"ph":"gas"}},{"key":"CH4","label":"CH₄","Eeq":0.17,"n":8,"Etn":0.328,"M":16.043,"equation":"CO₂ + 8 H⁺ + 8 e⁻ → CH₄ + 2 H₂O","feed":{"name":"CO₂","M":44.009,"nu":1,"ph":"gas"}},{"key":"C2H4","label":"C₂H₄","Eeq":0.08,"n":12,"Etn":0.262,"M":28.054,"equation":"2 CO₂ + 12 H⁺ + 12 e⁻ → C₂H₄ + 4 H₂O","feed":{"name":"CO₂","M":44.009,"nu":2,"ph":"gas"}},{"key":"C2H5OH","label":"C₂H₅OH","Eeq":0.09,"n":12,"Etn":0.301,"M":46.069,"equation":"2 CO₂ + 12 H⁺ + 12 e⁻ → C₂H₅OH + 3 H₂O","feed":{"name":"CO₂","M":44.009,"nu":2,"ph":"gas"}},{"key":"CH3COOH","label":"CH₃COOH / acetate","Eeq":0.11,"n":8,"Etn":0.349,"M":60.052,"equation":"2 CO₂ + 8 H⁺ + 8 e⁻ → CH₃COOH + 2 H₂O","feed":{"name":"CO₂","M":44.009,"nu":2,"ph":"gas"}},{"key":"C3H7OH","label":"n-C₃H₇OH","Eeq":0.1,"n":18,"Etn":0.317,"M":60.096,"equation":"3 CO₂ + 18 H⁺ + 18 e⁻ → C₃H₇OH + 5 H₂O","feed":{"name":"CO₂","M":44.009,"nu":3,"ph":"gas"}},{"key":"H2","label":"H₂ (competing HER)","Eeq":0,"n":2,"Etn":null,"M":null,"equation":null,"feed":null,"noEly":true}]},"AOR":{"name":"Ammonia oxidation (AOR)","dir":1,"products":[{"key":"N2","label":"N₂","Eeq":0.06,"n":6,"Etn":0.159,"M":28.014,"equation":"2 NH₃ + 6 OH⁻ → N₂ + 6 H₂O + 6 e⁻","feed":{"name":"NH₃","M":17.031,"nu":2,"ph":"liq"}},{"key":"N2O","label":"N₂O","Eeq":0.48,"n":8,"Etn":null,"M":44.013,"equation":"2 NH₃ + 8 OH⁻ → N₂O + 7 H₂O + 8 e⁻","feed":{"name":"NH₃","M":17.031,"nu":2,"ph":"liq"}},{"key":"NO2-","label":"NO₂⁻","Eeq":0.66,"n":6,"Etn":null,"M":46.006,"equation":"NH₃ + 7 OH⁻ → NO₂⁻ + 5 H₂O + 6 e⁻","feed":{"name":"NH₃","M":17.031,"nu":1,"ph":"liq"}},{"key":"NO3-","label":"NO₃⁻","Eeq":0.69,"n":8,"Etn":null,"M":62.004,"equation":"NH₃ + 9 OH⁻ → NO₃⁻ + 6 H₂O + 8 e⁻","feed":{"name":"NH₃","M":17.031,"nu":1,"ph":"liq"}}]},"NO3RR":{"name":"Nitrate reduction (NO3RR)","dir":-1,"products":[{"key":"NH3","label":"NH₃","Eeq":0.69,"n":8,"Etn":null,"M":17.031,"equation":"NO₃⁻ + 6 H₂O + 8 e⁻ → NH₃ + 9 OH⁻","feed":{"name":"NO₃⁻","M":62.004,"nu":1,"ph":"liq"}},{"key":"NO2-","label":"NO₂⁻","Eeq":0.84,"n":2,"Etn":null,"M":46.006,"equation":"NO₃⁻ + H₂O + 2 e⁻ → NO₂⁻ + 2 OH⁻","feed":{"name":"NO₃⁻","M":62.004,"nu":1,"ph":"liq"}},{"key":"N2","label":"N₂","Eeq":1.08,"n":10,"Etn":null,"M":28.014,"equation":"2 NO₃⁻ + 6 H₂O + 10 e⁻ → N₂ + 12 OH⁻","feed":{"name":"NO₃⁻","M":62.004,"nu":2,"ph":"liq"}},{"key":"H2","label":"H₂ (competing HER)","Eeq":0,"n":2,"Etn":null,"M":null,"equation":null,"feed":null,"noEly":true}]},"UOR":{"name":"Urea oxidation (UOR)","dir":1,"products":[{"key":"N2","label":"N₂ + CO₂","Eeq":0.37,"n":6,"Etn":null,"M":28.014,"equation":"CO(NH₂)₂ + 6 OH⁻ → N₂ + CO₂ + 5 H₂O + 6 e⁻","feed":{"name":"urea","M":60.056,"nu":1,"ph":"liq"}}]},"MOR":{"name":"Methanol oxidation (MOR)","dir":1,"products":[{"key":"CO2","label":"CO₂","Eeq":0.03,"n":6,"Etn":0.226,"M":44.009,"equation":"CH₃OH + H₂O → CO₂ + 6 H⁺ + 6 e⁻","feed":{"name":"CH₃OH","M":32.042,"nu":1,"ph":"liq"}},{"key":"HCOO-","label":"Formate","Eeq":-0.05,"n":4,"Etn":null,"M":45.017,"equation":"CH₃OH + 5 OH⁻ → HCOO⁻ + 4 H₂O + 4 e⁻","feed":{"name":"CH₃OH","M":32.042,"nu":1,"ph":"liq"}}]},"HzOR":{"name":"Hydrazine oxidation (HzOR)","dir":1,"products":[{"key":"N2","label":"N₂","Eeq":-0.33,"n":4,"Etn":-0.089,"M":28.014,"equation":"N₂H₄ + 4 OH⁻ → N₂ + 4 H₂O + 4 e⁻","feed":{"name":"N₂H₄","M":32.045,"nu":1,"ph":"liq"}}]},"ox":{"name":"Other oxidation (anodic)","dir":1,"products":[]},"red":{"name":"Other reduction (cathodic)","dir":-1,"products":[]}});
 
 function refPotential(ref) {
   if (Number.isFinite(ref)) return ref;
@@ -203,14 +204,17 @@ function rheEquation(ref, pH, plain = false) {
 }
 /* ohmic-drop correction E − comp·I·Ru (Thuan V3 ecCurves; SciPlotStudio _echem with comp = 1). I in A, Ru in ohm. */
 function iRCorrect(E, I, Ru, comp = 1) {
-  if (!(Ru >= 0) || !(comp >= 0 && comp <= 1)) throw new TypeError('Ru must be >= 0 and comp in [0, 1]');
+  if (!(Number.isFinite(Ru) && Ru >= 0) || !(comp >= 0 && comp <= 1)) throw new TypeError('Ru must be finite and >= 0, and comp in [0, 1]');
   if (E.length !== I.length) throw new TypeError('E and I must have the same length');
-  return Array.from(E, (e, k) => e - (Number.isFinite(I[k]) ? I[k] * Ru * comp : 0));
+  // a point without a current cannot be corrected: NaN, never the uncorrected potential (review of #27, L1)
+  return Array.from(E, (e, k) => (Number.isFinite(I[k]) ? e - I[k] * Ru * comp : NaN));
 }
 /* roughness factor and ECSA from Cdl (Thuan V3 cdlCompute). Cdl in mF cm⁻² of geometric area (from cdl() with j in
    mA cm⁻² and v in V/s); Cs = specific capacitance in mF cm⁻² (default 0.040, i.e. 40 µF cm⁻²); area in cm². */
 function ecsa(Cdl, { Cs = 0.040, area = null } = {}) {
   if (!(Cs > 0)) throw new TypeError('Cs must be > 0');
+  // a negative Cdl comes from a reversed sweep or sign convention (review of #27, L3)
+  if (!(Number.isFinite(Cdl) && Cdl > 0)) throw new TypeError(`Cdl must be finite and > 0 (got ${Cdl}): check the sweep direction and the current sign`);
   return { RF: Cdl / Cs, ECSA: area > 0 ? Cdl * area / Cs : NaN };
 }
 /* activity metrics at one overpotential (Thuan V3 ecCompute). jEta in mA cm⁻² (geometric); load in mg cm⁻²;
@@ -237,10 +241,17 @@ function polarization(E, j, { dir, Eeq, targets = [10], eta = 0.3, tafelRange = 
   if (dir !== 1 && dir !== -1) throw new TypeError('dir must be +1 (anodic) or -1 (cathodic)');
   if (!Number.isFinite(Eeq)) throw new TypeError('Eeq (V vs RHE) is required');
   if (E.length !== j.length) throw new TypeError('E and j must have the same length');
+  // the reaction current must flow in the direction of the reaction: with the opposite sign convention it is
+  // negative, and is refused (NaN with a warning) rather than reported (review of #27, L4)
+  const jEta = atOverpotential(E, j, dir, eta, Eeq), warnings = [];
+  if (Number.isFinite(jEta) && jEta < 0) warnings.push(`the reaction current at η = ${eta} V is negative (${jEta.toPrecision(3)}): check the current sign convention and dir`);
+  const lo = tafelRange && Number.isFinite(tafelRange.lo) && Number.isFinite(tafelRange.hi) && tafelRange.lo >= tafelRange.hi;
+  if (lo) warnings.push(`tafelRange lo (${tafelRange.lo}) is not below hi (${tafelRange.hi}): the automatic window was used`);
   return {
     at: targets.map(t => ({ j: t, ...(atCurrent(E, j, dir, t, Eeq) || { E: NaN, eta: NaN }) })),
-    jAtEta: atOverpotential(E, j, dir, eta, Eeq),
+    jAtEta: Number.isFinite(jEta) && jEta < 0 ? NaN : jEta,
     tafel: tafel(E, j, dir, Eeq, tafelRange),
+    warnings,
   };
 }
 
@@ -528,7 +539,14 @@ function ecUI() {
 
 /* Stability test (stbCompute): tests [{x: time, y: potential or current, include=true}];
    opts {kind='E'|'I', ut='s'|'min'|'h', uy='V'|'mV'|current unit, from=0 (h)} -> {res: [{d, r: EC.drift result}], E} | {error} */
+const TIME_UNITS = ['s', 'min', 'h'], VOLT_UNITS = ['V', 'mV'];
+/* review #41 UI-02: the page reads an unknown unit as the default one (the input box shows it); in an API that is
+   silent, so a unit outside the list is refused */
+function checkUnit(what, v, list) {
+  if (v !== undefined && !list.includes(v)) throw new RangeError(`${what}: one of ${list.join(', ')} (got ${JSON.stringify(v)})`);
+}
 function stability(tests, opts = {}) {
+  checkUnit('time unit ut', opts.ut, TIME_UNITS);
   const U = ecUI();
   Object.assign(U.S.stb, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
   return U.stbCompute();
@@ -571,7 +589,12 @@ class Electrolyzer {
     this.ui.cellAuto(); return this;
   }
   setProductName(side, name) { this.cell[side + 'Name'] = String(name).trim(); this.cell.auto = false; return this; }
-  setFE(side, v) { v = this._num(v); this.cell[side === 'cat' ? 'feC' : 'feA'] = v > 0 && v <= 100 ? v : 100; this.cell.auto = false; return this; }
+  setFE(side, v) {
+    const f = this._num(v);
+    // review #41 UI-02: the page puts 100 % back for a value outside (0, 100]; here that is refused
+    if (!(f > 0 && f <= 100)) throw new RangeError(`faradaic efficiency: a number in (0, 100] % (got ${JSON.stringify(v)})`);
+    this.cell[side === 'cat' ? 'feC' : 'feA'] = f; this.cell.auto = false; return this;
+  }
   setFeed(side, { flow, conc } = {}) {
     const k = side === 'cat' ? 'fdC' : 'fdA';
     if (flow !== undefined) { const v = this._num(flow); this.cell[k] = { ...this.cell[k], flow: v > 0 ? v : null }; }
@@ -595,11 +618,15 @@ class Electrolyzer {
   }
   setUnits({ x, v } = {}) {
     if (x !== undefined) { if (!this.ui.CELL_UX[x]) throw new RangeError(`current unit: one of ${Object.keys(this.ui.CELL_UX).join(', ')}`); this.cell.ux = x; }
-    if (v !== undefined) this.cell.uv = v;
+    if (v !== undefined) { checkUnit('voltage unit', v, VOLT_UNITS); this.cell.uv = v; }
     return this;
   }
   addCurve({ x, y, hfr = null, fe = null, name = '', include = true, file = 'curve' }) {
-    const id = this._id++, h = this._num(hfr), f = this._num(fe);
+    const h = this._num(hfr), f = this._num(fe);
+    // review #41 UI-02: a curve FE outside (0, 100] used to fall back to the electrode FE; a bad HFR to none
+    if (fe !== null && fe !== undefined && !(f > 0 && f <= 100)) throw new RangeError(`curve faradaic efficiency: a number in (0, 100] % (got ${JSON.stringify(fe)})`);
+    if (hfr !== null && hfr !== undefined && !(h >= 0)) throw new RangeError(`curve HFR: a number >= 0 ohm cm2 (got ${JSON.stringify(hfr)})`);
+    const id = this._id++;
     this.cell.ds.push({ id, file, sheet: null, pair: id, nPairs: 1, x: [...x], y: [...y], name: String(name).trim(), include, hfr: h > 0 ? h : null, fe: f > 0 && f <= 100 ? f : null });
     this.cell.auto = false;
     return id;
@@ -616,6 +643,7 @@ class Electrolyzer {
   /* Durability (durCompute): tests [{x: time, y: cell voltage}]; opts {ut, uv, from (h)}; energy per kg of the
      counted product at the start and the end, at its FE, as the durability card shows it. */
   durability(tests, opts = {}) {
+    checkUnit('time unit ut', opts.ut, TIME_UNITS); checkUnit('voltage unit uv', opts.uv, VOLT_UNITS);
     Object.assign(this.S.dur, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
     const o = this.ui.durCompute();
     if (o.error) return o;

@@ -12,13 +12,13 @@
  *     kinetics(prep, {ampFactor, lo, hi, base, n, A, C, T, Ru, alpha, D, E0, minPts, model, system: 'solution'|'insertion'|'film'}) -> {pts, diag, res: {rev|quasi|irrev|surf|thin|semi|finite}, warnings, peaks, sign}
  *     detectSign(prep), forwardDir(item)
  *     Dunn (segments, cycleInfo, pickCycles, buildGrid, interpBranch, fitPoint, fitAll, bValue, autoRange, contributions, charges, autoLinear, sweepIntegrals, parseText, ...) and Kin (findPeak, peakAt, analyze, psiOf, k0Irrev, MODELS) namespaces
- *     storagePerformance(prepared, {unit, normalized, sample, scope, setup: '3E'|'2E', mode, energy: 'half'|'int'}) -> {rows: [{v, ce, q, C, Cel, dt, E, P}] (SI per g, cm2, cm3 or device), si, U (display units and factors), dU, two, one} (computePerf: capacitance, capacity, Ragone)
+ *     storagePerformance(prepared, {unit, normalized (current per sample in A g⁻¹ | mA cm⁻² | A cm⁻³; unit that label or left out, else {error}), sample, scope, setup: '3E'|'2E', mode, energy: 'half'|'int'}) -> {rows: [{v, ce, q, C, Cel, dt, E, P}] (SI per g, cm2, cm3 or device), si, U (display units and factors), dU, two, one} (computePerf: capacitance, capacity, Ragone)
  *
  * Returns: Typed arrays on the grid for k1, k2, r2 and b per branch; contributions in % per scan rate; charges in current unit x s; kinetic results per model (D in cm2 s-1, k0 in cm s-1, ks in s-1, Gamma in mol cm-2, E0 in V) with warnings.
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Scan rates in mV/s (k1, k2 and charges use that unit). Needs at least 3 curves with both sweeps; 5 or more are recommended. Peaks are found automatically (no manual peak picking). Kinetic models assume a single redox couple and the stated geometry; read the warnings. Checked against an independent finite-difference simulator only for the cases listed under validation. Missing cells (null, empty) are gaps, never 0 A; they are listed in notes. A selection needs 3 different scan rates and no repeated index. Surface/diffusion shares outside 0-100 % (opposite-sign k1 and k2) are flagged and not confirmed. With the default baseline, when the linear baseline moves a peak (vertex close to the forward peak) the zero baseline is used and reported. Method accuracy on exact simulated data (review of PR #29): Klingler-Kochi k0 +6 % (alpha 0.5) to +15 % (alpha 0.3); quasi-reversible k0 up to +64 % per rate and D about 15 % low near n dEp 62-72 mV: do not report quasi-reversible k0 from points with n dEp below about 70 mV.
+ * Limits: Scan rates in mV/s (k1, k2 and charges use that unit). Needs at least 3 curves with both sweeps; 5 or more are recommended. Peaks are found automatically (no manual peak picking). Kinetic models assume a single redox couple and the stated geometry; read the warnings. Checked against an independent finite-difference simulator only for the cases listed under validation. Missing cells (null, empty) are gaps, never 0 A; they are listed in notes. A selection needs 3 different scan rates and no repeated index. Surface/diffusion shares outside 0-100 % (opposite-sign k1 and k2) are flagged and not confirmed. With the default baseline, when the linear baseline moves a peak (vertex close to the forward peak) the zero baseline is used and reported. Method accuracy on exact simulated data (review of PR #29): Klingler-Kochi k0 +6 % (alpha 0.5) to +15 % (alpha 0.3); quasi-reversible k0 up to +64 % per rate and D about 15 % low near n dEp 62-72 mV: do not report quasi-reversible k0 from points with n dEp below about 70 mV. Review #41 UI-01 (fix round 2): with normalized: true the page code ignores the unit and reads the standard density of the sample kind (A g⁻¹, mA cm⁻², A cm⁻³); the wrapper now refuses any other unit with normalized: true (mA g⁻¹ normalized used to give capacitances ×1000). Pass another density as unit with normalized: false.
  *
  * Validation: tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Storage performance: C = 1 F/g of ideal box CVs at every scan rate, 2-electrode Cel = 4 C, E = C dU2/2, P = E/t, one weighed electrode, integrated energy, device units, refused potential unit, leakage lowering the coulombic efficiency. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/cv.test.mjs now 74 checks: the reviewers' analytic series with gaps written as null, undefined, '' and text (fit exact on the remaining rates), v = Infinity, repeated indices and rates, opposite-sign terms; an independent finite-difference CV simulator: an irreversible series with the vertex near the peak gives model irrev and D within 1 % with default options, a reversible series is unchanged.
  *
@@ -40,7 +40,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Dunn and Kin; Dunn/Trasatti/kinetics UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/cv.mjs @ git blob 0d0eb79f7670560a8683c07bb04a30c3a4f48165
+ *     components/electrochemistry/cv.mjs @ git blob 394db99ab5152d72bb2aa7b26df0e11c751ec5aa
  */
 // KPA-CV-01: cyclic voltammetry series - sweep and cycle detection, branch interpolation on a common potential grid,
 // Dunn analysis i = k1 v + k2 v^1/2 with capacitive/diffusive contributions and b-values, automatic choice of the
@@ -1227,12 +1227,24 @@ function kinetics(prep, opts = {}) {
    unchanged) on prepared curves: capacitance and capacity at each scan rate; with a 2-electrode cell also the single
    electrode capacitance, energy and power (Ragone). opts:
    {unit='mA' (A, mA, µA, nA, or a density 'A cm⁻²', 'mA cm⁻²', 'µA cm⁻²', 'A g⁻¹', 'mA g⁻¹'), normalized=false (current
-   already divided by the sample amount, then sample kind gives the unit), sample='mass'|'area'|'volume', scope='both'|'one'
+   already divided by the sample amount, in the page's standard density of the sample kind: 'A g⁻¹' for mass, 'mA cm⁻²'
+   for area, 'A cm⁻³' for volume; unit must then be that label or left out, anything else is refused (review #41 UI-01:
+   the page code ignores the unit of a normalized current, so mA g⁻¹ read as A g⁻¹ gave capacitances ×1000; for another
+   density pass it as unit with normalized false)), sample='mass'|'area'|'volume', scope='both'|'one'
    (2E: active material of both electrodes or one), setup='3E'|'2E', mode='avg'|'pos'|'neg', energy='half'|'int'}
    -> {rows: [{v, ce, q, C, Cel?, dt?, E?, P?}] in SI per denominator (C, F, J, W), si, U (display units), dU, two, one} | {error} */
+const NORM_STD = { mass: 'A g⁻¹', area: 'mA cm⁻²', volume: 'A cm⁻³' };
 function storagePerformance(prep, opts = {}) {
   if (prep.error) return { error: prep.error };
-  const S = { prep, units: { I: opts.unit ?? 'mA' }, cur: { normalized: !!opts.normalized }, sample: { kind: opts.sample ?? 'mass', scope: opts.scope ?? 'both' },
+  let unit = opts.unit ?? 'mA';
+  if (opts.normalized) {
+    const kind = opts.sample ?? 'mass', std = NORM_STD[kind];
+    if (!std) return { error: `unknown sample kind "${kind}": use mass, area or volume` };
+    if (opts.unit !== undefined && opts.unit !== std)
+      return { error: `a normalized current per ${kind} must be in ${std} (unit "${opts.unit}" given): convert it, or pass a density unit with normalized: false` };
+    unit = 'A';   // the page code reads any current prefix here as its standard density
+  }
+  const S = { prep, units: { I: unit }, cur: { normalized: !!opts.normalized }, sample: { kind: opts.sample ?? 'mass', scope: opts.scope ?? 'both' },
     setup: opts.setup ?? '3E', pf: { mode: opts.mode ?? 'avg', energy: opts.energy ?? 'half' } };
   const curU = () => S.units.I;
 /* VERBATIM EA 5891-5891 */

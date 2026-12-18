@@ -156,6 +156,96 @@ rel(T.taur, 0.5, 0.01, 'median tau_r'); rel(T.taud, 8, 0.01, 'median tau_d'); re
   rel(C.k0, 0.01, 0.05, 'k0 from the peak separations (simulated 0.01 cm/s)');
 }
 
+/* ---------- review #33 fixes (wrapper): units, time order, undefined lock-in, alignment, timing, BV and CV checks ---------- */
+// PZ-H2: units with the right prefix, or refused
+{
+  const R1 = P.readRecording(['Time (µs)', 'Voltage (V)', 'Stress (mPa)'], [0, 1, 2, 3].map(i => [i * 1000, 0.001 * i, 1]));
+  ok(!R1.error, 'µs and mPa read: ' + R1.error);
+  near(R1.t[3], 0.003, 1e-15, 'Time (µs) 3000 -> 0.003 s'); near(R1.M[0], 1e-6, 1e-18, 'Stress (mPa) 1 -> 1e-6 kPa (not 1000)');
+  near(P.readRecording(['Time (s)', 'Voltage (V)', 'Stress (MPa)'], [0, 1, 2, 3].map(i => [i, 0.001 * i, 1])).M[0], 1000, 1e-9, 'MPa 1 -> 1000 kPa');
+  const R2 = P.readRecording(['Time (ms)', 'Voltage (mV)', 'Strain (µε)'], [0, 1, 2, 3].map(i => [i, i, 1000 * (i + 1)]));
+  near(R2.M[0], 0.1, 1e-12, 'Strain (µε) 1000 -> 0.1 %'); near(R2.V[2], 0.002, 1e-15, 'mV -> V'); near(R2.t[1], 0.001, 1e-15, 'ms -> s');
+  near(P.readRecording(['Time (s)', 'Voltage (V)', 'Strain (-)'], [0, 1, 2, 3].map(i => [i, i, 0.01])).M[0], 1, 1e-12, 'strain as a fraction -> %');
+  near(P.readRecording(['Time (s)', 'Voltage (V)', 'Strain (%)'], [0, 1, 2, 3].map(i => [i, i, 2])).M[0], 2, 1e-12, 'strain in %');
+  ok(/time unit "fortnight"/.test(P.readRecording(['Time (fortnight)', 'Voltage (V)'], [0, 1, 2, 3].map(i => [i, i])).error), 'unknown time unit refused');
+  ok(/unit "MV"/.test(P.readRecording(['Time (s)', 'Voltage (MV)'], [0, 1, 2, 3].map(i => [i, i])).error || ''), 'MV (megavolt) refused, not read as mV');
+  const R3 = P.readRecording(['Time (s)', 'Voltage (V)', 'Stress (furlong)'], [0, 1, 2, 3].map(i => [i, i, 1]));
+  ok(R3.M === null && R3.warnings.some(w => /Stress \(furlong\) left out/.test(w)), 'a load column with an unknown unit is named in warnings');
+}
+// PZ-H3: a time that goes back or repeats is refused; sorting is opt-in with the row map
+{
+  const rr = [0, 1, 2, 0, 1, 2].map((t, i) => [t, 0.01 * i, i]);
+  const R = P.readRecording(['Time (s)', 'Voltage (V)', 'Stress (kPa)'], rr);
+  ok(/goes back at row 3/.test(R.error) && R.resets.join() === '3', 'timestamp reset refused: ' + R.error);
+  ok(/repeats at row 2/.test(P.readRecording(['Time (s)', 'Voltage (V)'], [[0, 1], [1, 1], [1, 2], [2, 3]]).error), 'repeated time refused');
+  const S = P.readRecording(['Time (s)', 'Voltage (V)', 'Stress (kPa)'], rr, { order: 'sort' });
+  ok(S.order.join() === '0,3,1,4,2,5' && Array.from(S.M).join() === '0,3,1,4,2,5' && S.warnings.length === 1, 'order: sort keeps the row of every sample');
+}
+// PZ-H1: no resolved load harmonic -> no sensitivity
+{
+  const t = Float64Array.from({ length: 2001 }, (_, i) => i * 0.05), f = 0.2;
+  const V = Float64Array.from(t, x => 0.006 * Math.sin(2 * Math.PI * f * x + Math.PI / 6));
+  const c = P.periodicResponse(t, V, Float64Array.from(t, x => 2 * Math.sin(2 * Math.PI * f * x)));
+  rel(c.S, 0.003, 1e-4, 'clean control S'); near(c.phase, 30, 0.01, 'clean control phase'); ok(c.status === 'ok', 'control status ok');
+  for (const [lbl, X] of [['constant', Float64Array.from(t, () => 10)], ['zero', new Float64Array(t.length)]]) {
+    const r = P.periodicResponse(t, V, X, { f });
+    ok(r.status === 'undefined' && /no load harmonic/.test(r.error) && r.S === undefined, `${lbl} load: sensitivity undefined`);
+  }
+  for (let s = 1; s <= 5; s++) { const g = Piezo.rng(s); ok(P.periodicResponse(t, V, Float64Array.from(t, () => Piezo.gauss(g)), { f }).status === 'undefined', `pure-noise load ${s} refused`); }
+  ok(/fewer than 4 samples per cycle/.test(P.periodicResponse(t, V, Float64Array.from(t, x => Math.sin(2 * Math.PI * 7 * x)), { f: 7 }).error), 'under-sampled frequency refused');
+}
+// PZ-M1: a flat load log gives no shift
+{
+  const t = Float64Array.from({ length: 2001 }, (_, i) => i * 0.05), V = Float64Array.from(t, x => 0.006 * Math.sin(2 * Math.PI * 0.2 * x));
+  const a = P.alignLoadLog(t, V, t, Float64Array.from(t, () => 3));
+  ok(a.status === 'undetermined' && Number.isNaN(a.shift) && a.error, 'flat log: shift undetermined');
+}
+// PZ-M2: ideal steps sampled at 0.05 s: the timing warning, and the bias it names (pinned)
+{
+  const st = [[20, 10], [80, -10], [140, 20], [200, -20]], t = Array.from({ length: 5201 }, (_, i) => i * 0.05);
+  const M = t.map(x => st.reduce((s, [u, d]) => s + (x >= u - 1e-9 ? d : 0), 0));
+  const V = t.map(x => st.reduce((s, [u, d]) => (x >= u - 1e-9 ? s + 0.002 * d * (Math.exp(-(x - u) / 8) - Math.exp(-(x - u) / 0.5)) : s), 0));
+  const ev = P.detectEvents(t, V, M);
+  ok(ev.warnings.length === 1 && /about one sample/.test(ev.warnings[0]), 'abrupt steps: timing warning');
+  const auto = P.medianTaus(P.analyzeEvents(t, V, ev.list, { model: 'rd' }));
+  const man = P.medianTaus(P.analyzeEvents(t, V, st.map(([ts, dX]) => ({ ts, dX, R: 0, D: 0, type: dX > 0 ? 'press' : 'release', include: true })), { model: 'rd' }));
+  ok(auto.taur > 0.5 * 1.03 && auto.taur < 0.5 * 1.1, 'detected events: tau_r biased high as the warning says: ' + auto.taur);
+  rel(man.taur, 0.5, 1e-3, 'typed event times: tau_r'); rel(man.taud, 8, 1e-3, 'typed event times: tau_d');
+  ok(P.detectEvents(rec.t, rec.V, rec.M).warnings.length === 0, 'ramped steps (6 samples): no timing warning');
+  ok(P.alignLoadLog(rec.t, rec.V, Float64Array.from({ length: 2601 }, (_, i) => i * 0.1), Float64Array.from({ length: 2601 }, (_, i) => load(i * 0.1 - 5))).status === 'events', 'shifted log: aligned on events');
+}
+// PZ-Q-H1, Q-L1, Q-L3: the polarisation fit says when j0 is not determined
+{
+  const nf = Piezo.FC / (Piezo.RG * 298.15);
+  const gen = (p, N, noise, seed) => { const g = Piezo.rng(seed), U = [], I = []; for (let k = 0; k <= N; k++) { const u = -0.3 + 0.6 * k / N; U.push(u); I.push(Piezo.cellI(u, p) * (1 + noise * Piezo.gauss(g))); } return [U, I]; };
+  const pA = { cfg: 'three', Ae: 1, R: 2, Eeq: 0, i0: 1e-4, alpha: 0.5, nf, ila: Infinity, ilc: Infinity };
+  const A = P.polarizationFit(...gen(pA, 120, 0, 1), { cfg: 'three', lim: false });
+  ok(A.status === 'ok' && A.warnings.length === 0, 'case A: no warning'); rel(A.j0, 1e-4, 1e-6, 'case A j0 within 1e-6');
+  for (const seed of [1, 3]) {
+    const H = P.polarizationFit(...gen({ ...pA, R: 10, i0: 0.5 }, 120, 0.005, seed), { cfg: 'three', lim: false });
+    ok(Number.isNaN(H.j0) && H.status === 'j0-lower-bound' && !(H.se && 'logi0' in H.se) && H.warnings.includes('j0-undetermined'), `ohmic-dominated H${seed}: no finite j0, no SE`);
+    ok(H.j0Lower > 0 && H.j0Lower < 0.5, `H${seed}: j0 lower bound below the truth: ${H.j0Lower}`);
+    rel(H.R, 10.05, 0.01, `H${seed}: R with j0 -> inf (R + Rct = 10.05)`);
+  }
+  const g = Piezo.rng(11), U = [], I = [];
+  for (let k = 0; k <= 120; k++) { const u = -0.3 + k * 0.005; U.push(u); I.push(u / 10 * (1 + 0.005 * Piezo.gauss(g))); }
+  const G = P.polarizationFit(U, I, { cfg: 'three', lim: false });
+  ok(Number.isNaN(G.j0) && G.warnings.includes('j0-undetermined'), 'pure resistor: j0 undetermined'); rel(G.R, 10, 0.01, 'pure resistor: R');
+  const C = P.polarizationFit(...gen({ ...pA, cfg: 'sym', R: 10, i0: 2e-4, ilc: 1e-3 }, 120, 0, 1), { cfg: 'sym', lim: true, couple: 'metal' });
+  rel(C.j0, 2e-4, 1e-6, 'symmetric metal cell j0'); ok(C.se === null && C.warnings.includes('no-se') && C.notes['no-se'], 'missing SEs are explicit (se null)');
+  const D = P.polarizationFit(...gen(pA, 599, 0, 1), { cfg: 'three', lim: false });
+  ok(D.nIn === 600 && D.n === 300 && D.warnings.includes('decimated'), `decimation reported: ${D.n} of ${D.nIn} (every 2nd)`);
+}
+// PZ-Q-L2, Q-M1, Q-M2: the per-rate analysis is returned, the Ru and Klingler-Kochi limits are flagged
+{
+  const run = (o, Ru) => P.cvRateSeries([0.01, 0.05, 0.2, 1].map(v => { const s = Piezo.simCV({ E0: 0, n: 1, D: 1e-5, c: 1e-6, A: 0.1, Cdl: 0, Ei: -0.6, Ef: 0.6, v, cycles: 1, ...o }); return { v: v * 1000, E: s.E, I: s.I }; }), { c_mM: 1, A: 0.1, Ru });
+  const R = run({ k0: 0.01, alpha: 0.5, Ru: 200 }, 200);
+  ok(R.pts.every(p => Number.isFinite(p.dEp) && p.regime && p.eq) && R.peaks.length === 4, 'per-rate dEp, regime, eq kept; raw peaks in peaks');
+  ok(R.warnings.includes('ru-currents') && /peak potentials only/.test(R.notes['ru-currents']), 'Ru: peak currents not corrected, flagged');
+  const K = run({ k0: 1e-4, alpha: 0.35, Ru: 0 }, 0);
+  ok(K.warnings.includes('kk-bias') && !K.warnings.includes('ru-currents'), 'Klingler-Kochi path flagged');
+}
+
 /* ---------- impedance time scales ---------- */
 {
   const r = Piezo.eisTimes({ R1: 10, R2: 1000, 'CPE1.Q': 1e-5, 'CPE1.n': 1 }, { Rb: 'R1', Rp: 'R2', Q: 'CPE1' });
