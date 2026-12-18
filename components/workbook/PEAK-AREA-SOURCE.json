@@ -46,5 +46,24 @@
     "Signed area over actual sampled endpoints, no extrapolation or automatic charge conversion; synthetic benchmarks only",
     "Full repo regression and independent review not performed"
   ],
-  "production_ready": false
+  "production_ready": false,
+  "split_modules": {
+    "note": "Review QA-24-04. Commit 1d10d83 moved the numeric functions of peak_area.py verbatim into the standalone module peak_measure.py, which peak_area.py now imports; the \"files\" list above records the pre-split state. The toolbox copies (tools/build_toolbox.py) are built from the module listed here. MANIFEST paths are unchanged (PM/owner decision).",
+    "files": [
+      {
+        "path": "components/workbook/peak_measure.py",
+        "git_blob_sha_at_split": "6bd761c70cc91d989d94ec2758e8ba552920335d",
+        "git_blob_sha": "6bd761c70cc91d989d94ec2758e8ba552920335d"
+      },
+      {
+        "path": "components/workbook/peak_area.py",
+        "git_blob_sha": "2961160cbb9b752145dfdba39749b39778e99032"
+      }
+    ],
+    "changes_after_split": [],
+    "evidence": {
+      "command": "python -m pytest -q tests/test_toolbox.py",
+      "scope": "byte/AST fidelity of the toolbox copy and numeric guards; independent review of the fix: NOT_RUN"
+    }
+  }
 }

@@ -1,5 +1,18 @@
 # Instructions for AI agents
 
+## Owner direction — 2026-12-17 (supersedes the process sections below where they conflict)
+
+**Goal:** this repository is a toolbox. An agent building another app takes a tool, code or module from here and drops it into that code base without redoing development and testing. Start at [TOOLS.md](TOOLS.md): each tool is one self-contained file in `toolbox/` that is copied into the new repository as is. The Library is not an app to run; its tests and CI exist only so copied tools are already verified.
+
+**Lean process:**
+- One task = one branch = one PR with tests. CI (`.github/workflows/tests.yml`, `tools/run_tests.sh`) is the gate. The owner reviews and merges; agents never self-merge or release.
+- The CORE/SCI/PM role split, claims, PM gates and checkpoint comments are no longer required for ordinary changes. An independent review is requested only for scientific method changes, and is recorded as a label in the tool's `validation` field rather than blocking use.
+- Priority: small, pure, reusable tools with a `TOOLS.json` entry, a generated single file in `toolbox/` (`python tools/build_toolbox.py`) and a CI-checked example. App-level work (Figure Studio, workspace UI) comes after, assembled from these tools.
+- Unchanged: public repo, so synthetic data only; `sources/` immutable; licence and provenance records kept; no new dependency without owner approval; no secrets.
+
+The text below is kept as history and for provenance rules.
+
+
 ## Mandatory coordination gate — 2026-12-15
 
 Before any implementation, read [ROADMAP.md](ROADMAP.md), the sole active master roadmap, and [open GitHub issues](https://github.com/khoabui0311-dev/Library/issues). This coordination gate supersedes conflicting historical "next task" instructions below or in research roadmaps; scientific, source and license restrictions still apply. CORE = Cập nhật tiến độ repo; SCI = Thiết kế roadmap Electrochemistry. PM = Library Project Management conversation. Choose or resume the highest eligible packet in ROADMAP.md's Execution protocol v2; historic initial assignments are superseded. Current priorities are CORE #9 then #10, SCI independent correction review when submitted, PM candidate/evidence decisions. Consult current issue comments and actual branch heads. Refresh main, claim with write paths/base/test plan, check other claims, use task branch and PR; never implement directly on main or self-merge. Do not edit another stream's files, root registries or activate blocked tasks without PM coordination. Only the three owner-authorized schedules below are permitted; downstream modifications remain prohibited. No eligible task means report blocker. Preserve all historical evidence; reuse canonical components, do not build a parallel graph, registry or solver.

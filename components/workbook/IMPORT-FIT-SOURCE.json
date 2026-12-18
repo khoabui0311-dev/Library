@@ -53,5 +53,26 @@
     "Fit/residual roles recorded in result but not bound to graph yet; no actual new browser selection, review or fit UI",
     "No independent scientific review or consumer integration"
   ],
-  "production_ready": false
+  "production_ready": false,
+  "split_modules": {
+    "note": "Review QA-24-04. Commit 1d10d83 moved the numeric functions of linear_fit.py verbatim into the standalone module ols.py, which linear_fit.py now imports; the \"files\" list above records the pre-split state. The toolbox copies (tools/build_toolbox.py) are built from the module listed here. MANIFEST paths are unchanged (PM/owner decision).",
+    "files": [
+      {
+        "path": "components/workbook/ols.py",
+        "git_blob_sha_at_split": "e4ae194f0875234dd999d301c5c9eaadf7623c48",
+        "git_blob_sha": "3d792dda4cf366e66aef1f11fa5ca9d4b2685f5e"
+      },
+      {
+        "path": "components/workbook/linear_fit.py",
+        "git_blob_sha": "4de33d116127237bd98c1b6e2befbcf349db3782"
+      }
+    ],
+    "changes_after_split": [
+      "Fix round 1 (b6c0a7b, QA-24-03): _real_vector refuses Boolean, text, complex and non-finite input."
+    ],
+    "evidence": {
+      "command": "python -m pytest -q tests/test_toolbox.py",
+      "scope": "byte/AST fidelity of the toolbox copy and numeric guards; independent review of the fix: NOT_RUN"
+    }
+  }
 }

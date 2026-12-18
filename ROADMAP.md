@@ -1,5 +1,18 @@
 # Library master roadmap — coordination baseline 2026-12-15
 
+## Owner direction — 2026-12-17 (supersedes the process sections below where they conflict)
+
+**Goal:** this repository is a toolbox. An agent building another app takes a tool, code or module from here and drops it into that code base without redoing development and testing. Start at [TOOLS.md](TOOLS.md): each tool is one self-contained file in `toolbox/` that is copied into the new repository as is. The Library is not an app to run; its tests and CI exist only so copied tools are already verified.
+
+**Lean process:**
+- One task = one branch = one PR with tests. CI (`.github/workflows/tests.yml`, `tools/run_tests.sh`) is the gate. The owner reviews and merges; agents never self-merge or release.
+- The CORE/SCI/PM role split, claims, PM gates and checkpoint comments are no longer required for ordinary changes. An independent review is requested only for scientific method changes, and is recorded as a label in the tool's `validation` field rather than blocking use.
+- Priority: small, pure, reusable tools with a `TOOLS.json` entry, a generated single file in `toolbox/` (`python tools/build_toolbox.py`) and a CI-checked example. App-level work (Figure Studio, workspace UI) comes after, assembled from these tools.
+- Unchanged: public repo, so synthetic data only; `sources/` immutable; licence and provenance records kept; no new dependency without owner approval; no secrets.
+
+The text below is kept as history and for provenance rules.
+
+
 **Single active implementation roadmap.** Supersedes the previous independent phase/WP queues, not their technical evidence. Research roadmaps and original WP IDs remain historical/source navigation; they do not authorize new implementation. Project owner: Khoa. PM: Library Project Management conversation. Two logical workstreams: CORE (Cập nhật tiến độ repo) and SCI (Thiết kế roadmap Electrochemistry). These are role names, not GitHub user accounts.
 
 ## Snapshot and reconciliation

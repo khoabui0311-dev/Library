@@ -232,7 +232,7 @@ def test_render_and_project_restore_no_analysis_replay(tmp_path,monkeypatch):
         raise AssertionError('Analysis replay')
     for target in ('analysis_workspace.run_peak_area','analysis_workspace.run_linear',
                    'peak_area.run_peak_area','peak_area.measure_window','linear_fit.run_linear',
-                   'linear_fit.linregress','peak_area.integrate'):
+                   'linear_fit._ols','ols.linregress','peak_measure.integrate'):
         monkeypatch.setattr(target,forbidden)
     store=ProjectStore(tmp_path/'p.json')
     store.save(w,expected_generation=0);new,generation=store.restore()
