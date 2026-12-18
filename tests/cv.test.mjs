@@ -161,4 +161,29 @@ const cvSeries = (sign = 1) => RATES.map(v => {
   const rev = C.kinetics(C.prepareCurves(rates.map(v => cvSim(v, 1, -0.4, 0.5))), { A: 1, C: 1, n: 1, T: 25 });
   ok(rev.model === 'rev' && rev.base === 'linear' && !(rev.warnings || []).some(w => /zero baseline/.test(w[1])), 'reversible series unchanged');
 }
+{
+  // fix round 3: the #43 review (Codex) counterexamples
+  const rates = [2, 4, 9, 16, 25, 36], xs = Array.from({ length: 801 }, (_, i) => (400 - Math.abs(400 - i)) / 400);
+  // finding 6: a sloping background with peaks 440 mV from the vertices keeps the linear baseline (0.5599/0.4401 V);
+  // the zero baseline would give 0.5250/0.4750 V
+  for (const slope of [-1.7, 1.7]) {
+    const p = C.prepareCurves(rates.map(v => ({ v, E: xs, I: xs.map((e, i) => Math.sqrt(v) * (slope * (e - 0.5) + (i <= 400 ? Math.exp(-(((e - 0.56) / 0.2) ** 2)) : -Math.exp(-(((e - 0.44) / 0.2) ** 2))))) })));
+    const z = C.kinetics(p), a = z.peaks[0];
+    ok(z.base === 'linear' && !(z.warnings || []).some(w => /zero baseline/.test(w[1])), `#43-6 slope ${slope}: no switch`);
+    near(a.pa.E, 0.5599, 6e-4, `#43-6 slope ${slope}: forward peak`); near(a.pc.E, 0.4401, 6e-4, `#43-6 slope ${slope}: reverse peak`);
+  }
+  // the near-vertex control still switches (forward peak at 0.91 V carried over at the vertex)
+  const pn = C.prepareCurves(rates.map(v => ({ v, E: xs, I: xs.map((e, i) => Math.sqrt(v) * (i <= 400 ? Math.exp(-(((e - 0.91) / 0.16) ** 2)) : -Math.exp(-(((e - 0.38) / 0.08) ** 2)) + Math.exp(-((1 - e) / 0.18)) * Math.exp(-((0.09 / 0.16) ** 2)))) })));
+  const zn = C.kinetics(pn);
+  ok(zn.base === 'none', '#43-6 near-vertex control switches'); near(zn.peaks[0].pc.E, 0.38, 2e-3, '#43-6 near-vertex reverse peak');
+  // finding 9: '0,3' is a gap without decimal: ','; Trasatti selections are checked like Dunn's
+  const curves = vs => vs.map(v => ({ v, E: xs, I: xs.map((e, i) => (i <= 400 ? 1 : -1) * (0.03 * v + 0.4 * Math.sqrt(v))) }));
+  const k1 = (val, decimal) => { const d = curves(rates); d.at(-1).I[200] = val; const p = C.prepareCurves(d, { decimal }); return [C.dunn(p).fit.pos.k1[Math.floor(p.grid.E.length / 2)], p.notes.length]; };
+  for (const v of ['0,3', '0x10', true, '1,234.5']) { const [k, nn] = k1(v); near(k, 0.03, 1e-9, `#43-9 ${JSON.stringify(v)} is a gap`); ok(nn === 1, `#43-9 ${JSON.stringify(v)} noted`); }
+  ok(Math.abs(k1('0,3', ',')[0] - 0.03) > 0.01 && Math.abs(k1('0.3')[0] - k1('0,3', ',')[0]) < 1e-12, '#43-9 decimal: "," reads 0,3 as 0.3');
+  const z5 = C.prepareCurves(curves([2, 2, 2, 4, 4]));
+  ok(/listed more than once/.test(C.trasatti(z5, { outer: [0, 0, 0, 3, 3] }).error), '#43-9 Trasatti repeated indices refused');
+  ok(/3 different scan rates/.test(C.trasatti(z5, { outer: [0, 1, 2, 3, 4] }).error), '#43-9 Trasatti two rates refused');
+  ok(/no curve 9/.test(C.trasatti(C.prepareCurves(curves(rates)), { total: [0, 1, 9] }).error), '#43-9 Trasatti index out of range');
+}
 console.log(`ok cv: ${count} checks`);

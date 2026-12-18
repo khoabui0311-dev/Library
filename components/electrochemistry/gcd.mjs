@@ -978,12 +978,21 @@ const amax = a => a.reduce((m, x) => (x > m ? x : m), -Infinity);
 /* input checks of one pair (review of GCD-01, M2): t, V and Iarr of the same length, numbers (numeric text read),
    time never going back (a repeated time is the switch), I finite > 0, sd = ±1. Rows with a missing value are left
    out and listed in `warnings`; they are never read as 0. Returns a cleaned copy. */
-function checkPair(d, k, warnings) {
+function checkPair(d, k, warnings, decimal = '.') {
   if (!(Number.isFinite(d.I) && d.I > 0)) throw new TypeError(`pair ${k}: applied current I (A) must be finite and > 0`);
   if (!d.t || !d.V || d.t.length !== d.V.length) throw new TypeError(`pair ${k}: t and V must have the same length`);
   if (d.Iarr && d.Iarr.length !== d.t.length) throw new TypeError(`pair ${k}: Iarr has ${d.Iarr.length} values for ${d.t.length} times`);
   if (d.sd !== undefined && d.sd !== 1 && d.sd !== -1) throw new TypeError(`pair ${k}: sd must be 1 or -1`);
-  const num = v => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : NaN);
+  // numeric text in plain decimal syntax only; a decimal comma needs decimal: ',' (fix round 3, #43 finding 9: '0,3' is
+  // no longer read as 0.3 without it; text in another form is a gap, never a guess)
+  const NUMTXT = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i, dec = decimal;
+  const num = v => {
+    if (typeof v === 'number') return v;
+    if (typeof v !== 'string' || !v.trim()) return NaN;
+    let t = v.trim();
+    if (dec === ',') { if (t.includes('.')) return NaN; t = t.replace(',', '.'); }
+    return NUMTXT.test(t) ? Number(t) : NaN;
+  };
   const t = [], V = [], I = d.Iarr ? [] : null, miss = [];
   for (let i = 0; i < d.t.length; i++) {
     const a = num(d.t[i]), b = num(d.V[i]), c = d.Iarr ? num(d.Iarr[i]) : 0;
@@ -1000,14 +1009,14 @@ function checkPair(d, k, warnings) {
    current, default -1), label?, cycle?: 'last'|'avg'|n}]
    opts: {chargeDir=+1 (potential rises on charge), rest=true, ir=true, battery=false, twoElectrode=true,
           capacitance='slope'|'int', energy='int'|'half', retentionRef='first'|'max', Qth (C, theoretical capacity),
-          cyclingPair (index; default the file with most cycles), cycle='last'}
+          cyclingPair (index; default the file with most cycles), cycle='last', decimal='.' (',' reads 0,3 as 0.3)}
    -> {rows (one per file, sorted by current), cyc (per cycle of the cycling pair, with retention %), esrFit (ohm),
        r2 (linearity of the lowest-current discharge), noCyc, pairs, main} or {error} */
 function gcdSeries(pairs, opts = {}) {
   const o = { chargeDir: 1, rest: true, ir: true, battery: false, twoElectrode: true, capacitance: 'slope', energy: 'int', retentionRef: 'first', ...opts };
   const two = o.twoElectrode, bat = o.battery, noCyc = [], warnings = [];
   const ps = pairs.map((d0, k) => {
-    const d = checkPair(d0, k, warnings);
+    const d = checkPair(d0, k, warnings, o.decimal);
     const label = d.label ?? `pair ${k + 1}`;
     const info = GCD.build(d.t, d.V, o.chargeDir, { rest: o.rest });
     if (d.Iarr) GCD.refineByCurrent(info, d.Iarr, d.sd ?? -1);

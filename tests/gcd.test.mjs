@@ -164,6 +164,13 @@ const cap = (C, R, I, cycles = 3) => {
   const two = (ich, idis) => { const a = [], v = [], i = []; for (let k = 0; k <= 50; k++) { a.push(k); v.push(ich * k + ich * 0.5); i.push(ich); } for (let k = 0; k <= 100; k++) { a.push(50 + k); v.push(ich * 50 - idis * k - idis * 0.5); i.push(-idis); } return { t: a, V: v, I: idis, Iarr: i }; };
   rel(G.gcdSeries([two(0.02, 0.01), two(0.04, 0.03)], { rest: false }).esrFit, 0.5, 1e-9, 'esrFit with unequal currents');
 }
+// fix round 3, #43 finding 9: numeric text is read in plain decimal syntax; '0,5' needs decimal: ','
+{
+  const p = cap(1, 0.5, 0.01), txt = { ...p, V: p.V.map((v, i) => (i === 30 ? String(v).replace('.', ',') : v)) };
+  const a = G.gcdSeries([txt]), b = G.gcdSeries([txt], { decimal: ',' }), c = G.gcdSeries([p]);
+  ok(a.warnings.some(w => /1 row\(s\) with a missing or non-numeric value left out \(row 30\)/.test(w)), '#43-9 comma text is a gap by default');
+  ok(!b.warnings.some(w => /non-numeric/.test(w)) && b.rows[0].Qch === c.rows[0].Qch, "#43-9 decimal: ',' reads it");
+}
 // the recorded patches (checked last)
 same(patchIds(read('components/electrochemistry/gcd.mjs')), ['GCD-M3', 'GCD-M3b', 'GCD-M4', 'GCD-H1'], 'patch list');
 console.log(`ok gcd: ${count} checks`);

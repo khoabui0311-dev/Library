@@ -1036,13 +1036,23 @@ const CHOICE = c => (c === 'avg' ? { mode: 'avg' } : c === undefined || c === nu
 
 /* Step 1 of the V3 app (rebuild): cycles and sweeps of each CV, both branches interpolated on a common grid.
    curves: [{v (mV/s), E (V), I, label?, cycle?: 'last'|'avg'|n}]
-   opts: {smooth=1 (moving-average points), trim=0 (mV excluded at each vertex), eMin, eMax (V), step (mV), cycle='last'}
+   opts: {smooth=1 (moving-average points), trim=0 (mV excluded at each vertex), eMin, eMax (V), step (mV), cycle='last',
+   decimal='.' (numeric text; ',' reads 0,3 as 0.3)}
    -> {grid, items: [{v, label, pos, neg, pb, cycInfo}] sorted by v, notes} or {error, notes} */
 function prepareCurves(curves, opts = {}) {
   const set = { smooth: 1, trim: 0, eMin: null, eMax: null, step: null, ...opts };
   const notes = [], good = [];
   // a missing cell (null, undefined, '' or text that is not a number) is a gap (NaN), never a measured 0
-  const num = v => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : NaN);
+  // numeric text in plain decimal syntax only; a decimal comma needs decimal: ',' (fix round 3, #43 finding 9: '0,3' is
+  // no longer read as 0.3 without it; text in another form is a gap, never a guess)
+  const NUMTXT = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i, dec = set.decimal ?? '.';
+  const num = v => {
+    if (typeof v === 'number') return v;
+    if (typeof v !== 'string' || !v.trim()) return NaN;
+    let t = v.trim();
+    if (dec === ',') { if (t.includes('.')) return NaN; t = t.replace(',', '.'); }
+    return NUMTXT.test(t) ? Number(t) : NaN;
+  };
   curves.forEach((d, k) => {
     if (!(Number.isFinite(d.v) && d.v > 0)) throw new TypeError(`curve ${k}: scan rate v (mV/s) must be finite and > 0`);
     if (!d.E || !d.I || d.E.length !== d.I.length) throw new TypeError(`curve ${k}: E and I must have the same length`);
@@ -1100,6 +1110,14 @@ function trasatti(prep, opts = {}) {
   const q = Dunn.charges(grid.E, items, mode), vs = items.map(it => it.v);
   const data = { outer: { xs: items.map(it => 1 / Math.sqrt(it.v)), ys: q.slice() }, total: { xs: items.map(it => Math.sqrt(it.v)), ys: q.map(x => 1 / x) } };
   const auto = { outer: Dunn.autoLinear(data.outer.xs, data.outer.ys, vs, thr, minPts, 'high'), total: Dunn.autoLinear(data.total.xs, data.total.ys, vs, thr, minPts, 'low') };
+  // fix round 3 (#43 finding 9): a given outer or total selection is checked as in dunn (indices, no repeat, 3 rates)
+  for (const w of ['outer', 'total']) if (opts[w]) {
+    const s0 = [...opts[w]], bad = s0.filter(k => !(Number.isInteger(k) && k >= 0 && k < items.length));
+    if (bad.length) return { error: `${w}: no curve ${bad.join(', ')} (indices 0 to ${items.length - 1})`, auto };
+    if (new Set(s0).size !== s0.length) return { error: `${w}: a curve is listed more than once`, auto };
+    const r = new Set(s0.map(k => items[k].v)).size;
+    if (r < 3) return { error: `${w}: at least 3 different scan rates are needed (${r} in the selection)`, auto };
+  }
   const idx = w => (opts[w] ? [...opts[w]] : auto[w].selection).slice().sort((a, b) => a - b);
   const fitOf = w => { const ii = idx(w); return Dunn.linfit(ii.map(k => data[w].xs[k]), ii.map(k => data[w].ys[k])); };
   const fo = fitOf('outer'), ft = fitOf('total');
@@ -1150,13 +1168,23 @@ function kinetics(prep, opts = {}) {
   // review of CV-01 (M1): the default linear baseline of a peak is fitted at the start of its sweep. When the
   // vertex is close to the forward peak, the start of the reverse sweep is still the decaying forward current and
   // the extrapolated line moves the reverse peak. When the zero baseline (Nicholson) puts a peak more than
-  // max(20 mV, ΔEp/4) away, the zero baseline is used and the switch is reported.
+  // max(20 mV, ΔEp/4) away, and the forward current at the vertex still carries the peak (fix round 3), the zero
+  // baseline is used and the switch is reported.
   let baseNote = null;
   if (opts.base === undefined) {
     const zero = peaksWith('none');
+    // fix round 3 (#43 finding 6): the switch needs carryover, not only a moved peak: at the vertex the forward peak's
+    // current above its own linear baseline must still be at least 10 % of its height. A sloping background with peaks
+    // far from the vertices (where the zero baseline is the wrong one) keeps the linear baseline.
+    const carry = p => {
+      const fp = p.fwd > 0 ? p.pa : p.pc, Ev = p.fwd > 0 ? p.it.pb.pos.hi : p.it.pb.neg.lo, s0 = p.fwd > 0 ? sg : -sg;
+      const [bm, bc] = fp.base || [0, 0];
+      return (p.isp / af - s0 * (bm * Ev + bc)) / fp.h;
+    };
     const moved = peaks.map((p, k) => {
       const z = zero[k];
       if (!(p.ok && z.ok)) return null;
+      if (!(carry(p) >= 0.1)) return null;
       const tol = Math.max(0.02, Math.abs(z.pa.E - z.pc.E) / 4);
       return Math.abs(p.pc.E - z.pc.E) > tol || Math.abs(p.pa.E - z.pa.E) > tol ? `${p.it.v} mV/s` : null;
     }).filter(Boolean);
