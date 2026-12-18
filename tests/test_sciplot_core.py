@@ -339,3 +339,30 @@ def test_stack_spectra_empty_window_is_explained():
     """QA-L4."""
     with pytest.raises(ValueError, match="no points inside xlim"):
         sp.stack_spectra([("a", np.arange(5.0), np.arange(5.0))], xlim=(10, 20))
+
+
+def test_r44_6_numerical_rank_loss_is_refused():
+    """Fix round 3, R44-6: four distinct x values, but 0, 1e-18 and 2e-18 are equal after scaling; the fit gave
+    ys[0] = 32 against the exact 0.2818. Now refused like the studio, without estimates or band."""
+    y = [i * i + i ** 3 / 5 + (-1) ** i / 10 for i in range(6)]
+    for d in (1e-18, 1e-12):
+        f = sp.fit_line([0, 0, d, 2 * d, 1, 1], y, "poly2")
+        assert f["beta"] is None and f["ys"] is None and f["lo"] is None and f["error"], (d, f)
+    f = sp.fit_line([0, 0, 1e-3, 2e-3, 1, 1], y, "poly2")      # well conditioned: still fitted, finite band
+    assert f["beta"] is not None and np.all(np.isfinite(f["lo"]))
+    t0 = 1.7e9                                                 # a large offset is not ill-conditioning
+    x = t0 + np.arange(0, 3600, 60.0)
+    assert sp.fit_line(x, 1e-7 * (x - t0) ** 2 + 1, "poly2")["beta"] is not None
+
+
+@pytest.mark.parametrize("rows", [3, 10])
+def test_r44_8_decimal_constant_rows_have_no_variance(rows):
+    """Fix round 3, R44-8: identical decimal observations gave pve ~ [1, 0]; now refused as constant."""
+    with pytest.raises(ValueError, match="constant"):
+        sp.pca([[0.1, 0.1]] * rows)
+    with pytest.raises(ValueError, match="constant"):
+        sp.pca([[0.1, 0.7, 1.3]] * rows, scale=False)
+    X = [[0.1, 0.1 * k + 0.3] for k in range(rows)]            # one constant decimal column, one varying
+    r = sp.pca(X)
+    assert r["pve"] == pytest.approx([1.0, 0.0], abs=1e-15) and r["pve"][1] == 0.0
+    assert np.allclose(np.abs(r["rotation"][:, 0]), [0, 1])

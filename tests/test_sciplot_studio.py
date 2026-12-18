@@ -407,3 +407,29 @@ def test_unstack_keeps_blank_group_rows():
     cols = json.loads(st.unstack(bid, "X", "Y", "G"))
     assert [c["lname"] for c in cols if c["desig"] == "Y"] == ["a", "b", "(blank)"]
     assert sum(len(c["data"]) for c in cols if c["desig"] == "Y") == 5 and cols[-1]["data"] == [3, 5]
+
+
+def _r44_y():
+    return [i * i + i ** 3 / 5 + (-1) ** i / 10 for i in range(6)]
+
+
+@pytest.mark.parametrize("d", [1e-9, 1e-6, 1e-3])
+def test_r44_7_poly2_se_on_clustered_x_matches_rational_covariance(d):
+    """Fix round 3, R44-7: SE by triangular solves; clustered x (0, 0, d, 2d, 1, 1) against the exact covariance."""
+    x = [0, 0, d, 2 * d, 1, 1]
+    bid = book(X=("x", "", x), Y=("y", "", _r44_y()))
+    row = render({"kind": "scatter", "book": bid, "series": [{"x": "X", "y": "Y", "fit": "poly2"}]})["results"][0]
+    c, se, _ = _exact_ols(x, _r44_y(), 2)
+    for nm, sv in zip(["a2", "a1", "a0"], se):
+        assert row[f"SE({nm})"] == pytest.approx(sv, rel=1e-6), (nm, row[f"SE({nm})"], sv)
+    assert row["a0"] == pytest.approx(c[2], rel=1e-6)
+
+
+@pytest.mark.parametrize("d", [1e-12, 1e-18])
+def test_r44_7_ill_conditioned_poly2_is_refused(d):
+    """1e-12: the reviewer's case where SE(a0) was 3.90 against the exact 5.815695 (condition number ~1e12);
+    an estimate with a relative error near eps * cond is refused rather than reported. 1e-18: rank-deficient."""
+    bid = book(X=("x", "", [0, 0, d, 2 * d, 1, 1]), Y=("y", "", _r44_y()))
+    r = render({"kind": "scatter", "book": bid, "series": [{"x": "X", "y": "Y", "fit": "poly2"}]})["results"][0]
+    assert "fit_error" in r and ("ill-conditioned" in r["fit_error"] or "rank-deficient" in r["fit_error"])
+    assert "SE(a0)" not in r

@@ -193,6 +193,14 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     if not (np.isfinite(xsc) and xsc > 0) or len(np.unique(xv)) < deg + 1:
         return dict(none, error=f"rank-deficient: {len(np.unique(xv))} distinct x value(s) for {deg + 1} parameters")
     Z = np.vander((xv - xm) / xsc, deg + 1)
+    # fix round 3, R44-6: distinct x can still be numerically equal after scaling (x = 0, 1e-18, 2e-18, 1);
+    # the scaled design's singular values decide, and an ill-conditioned one (eps * cond > 1e-6) is refused too
+    sv = np.linalg.svd(Z, compute_uv=False)
+    if sv[-1] <= sv[0] * max(Z.shape) * np.finfo(float).eps:
+        return dict(none, error=f"rank-deficient: the x values give fewer than {deg + 1} numerically distinct columns")
+    cond = float(sv[0] / sv[-1])
+    if cond * np.finfo(float).eps > 1e-6:
+        return dict(none, error=f"ill-conditioned: condition number {cond:.2g} for {deg + 1} parameters (x values too clustered)")
     q, rr = np.linalg.qr(Z)
     bz = np.linalg.solve(rr, q.T @ yv)
     Zs = np.vander((xs - xm) / xsc, deg + 1)
@@ -210,8 +218,8 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
         warnings.append(f"no residual degree of freedom ({nn} points, {p} parameters): no confidence band")
     elif ci:
         s2 = resid @ resid / (nn - p)
-        ri = np.linalg.inv(rr)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Zs, s2 * ri @ ri.T, Zs))
+        # band SE = sqrt(s2) * |R^-T z| by a triangular solve (R44-7: no explicit inverse)
+        se = np.sqrt(s2) * np.linalg.norm(np.linalg.solve(rr.T, Zs.T), axis=0)
         t = stats.t.ppf(0.975, nn - p)
         lo, hi = ys - t * se, ys + t * se
     sst = ((yv - yv.mean()) ** 2).sum()
@@ -227,7 +235,11 @@ def pca(X, scale=True) -> dict:
     A = A[keep]
     if len(A) < 2:  # review #34 SP-M3
         raise ValueError(f"PCA needs at least 2 complete rows, got {len(A)}")
+    # fix round 3, R44-8: a constant column is detected before centring (the rounded mean of 0.1, 0.1, 0.1 leaves
+    # a residue of 1e-17 that scaling would turn into a full unit of variance) and set to exactly 0
+    const = (A == A[0]).all(axis=0)
     A = A - A.mean(axis=0)
+    A[:, const] = 0.0
     if scale:
         sd = A.std(axis=0, ddof=1)
         A = A / np.where(sd == 0, 1, sd)
