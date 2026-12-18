@@ -165,6 +165,38 @@ for (const [dr, H] of [[{ side: false, top: true, bottom: false }, L], [{ side: 
   ok(Z.inputProblems(Z.caseParams('neutral')).length === 0 && Z.inputProblems(Z.caseParams('plane')).length === 0, 'valid cases pass');
 }
 
+/* 7c. fix round 3, #44 R44-11 and R44-12 (reviewer counterexamples) */
+{
+  const a = Z.caseParams(); delete a.T;
+  const r = Z.simulate(a);
+  ok(!r.ok && /\bT is missing/.test(r.failed), `R44-11: a deleted T is reported (${r.failed})`);
+  const b = Z.caseParams(); delete b.op; ok(Z.inputProblems(b).some(x => /op is missing/.test(x)), 'R44-11: a deleted op is reported');
+  const c = Z.caseParams(); delete c.coup; ok(Z.inputProblems(c).some(x => /coup is missing/.test(x)), 'R44-11: a missing coupling object is reported, not a TypeError');
+  ok(Z.inputProblems(Z.caseParams('neutral', { model: 'PNP' })).some(x => /model must be one of/.test(x)), 'R44-11: an unknown model refused');
+  const g = Z.engineParams(Z.caseParams('bench')); g.ions.Dp = -1e-10;
+  ok(Z.engineProblems(g).some(x => /ions\.Dp/.test(x)), 'R44-11: a negative SI diffusivity refused');
+  const g2 = Z.engineParams(Z.caseParams('bench')); g2.ions.hm = 1.5; g2.mech.k = 0;
+  const e2 = Z.engineProblems(g2);
+  ok(e2.some(x => /ions\.hm/.test(x)) && e2.some(x => /mech/.test(x)), 'R44-11: h outside [0, 1] and k = 0 refused in SI');
+  for (const name of ['neutral', 'charged', 'eutecto', 'plane', 'bench']) {
+    ok(Z.inputProblems(Z.caseParams(name)).length === 0 && Z.engineProblems(Z.engineParams(Z.caseParams(name))).length === 0, `R44-11: case ${name} still valid`);
+  }
+  // R44-12: null in t or V is excluded like NaN (null + shift used to be a valid time)
+  const truth = Z.simulate(Z.caseParams('bench', { nz: 26 }));
+  const t = Array.from(truth.t), V = Array.from(truth.V);
+  const p0 = Z.caseParams('bench', { nz: 26, op: 45 });
+  const tn = t.slice(), Vn = V.slice(); tn[9] = null; Vn[10] = null;
+  const tN = t.slice(), VN = V.slice(); tN[9] = NaN; VN[10] = NaN;
+  const rn = await Z.voltageFit(p0, { t: tn, V: Vn }, { keys: ['op'] });
+  const rN = await Z.voltageFit(p0, { t: tN, V: VN }, { keys: ['op'] });
+  near(rn.p.op / 30, 1, 0.01, `R44-12: op recovered with null cells (${rn.p.op})`);
+  ok(rn.p.op === rN.p.op && rn.dropped === 2 && rN.dropped === 2, 'R44-12: null and NaN give the same fit and the same count');
+  const tS = t.slice(); tS[9] = '0.5';
+  ok((await Z.voltageFit(p0, { t: tS, V }, { keys: ['op'] })).dropped === 1, 'R44-12: a text time is excluded and counted');
+  let thr = ''; try { await Z.voltageFit(p0, { t, V }, { keys: ['op'], shift: null }); } catch (e) { thr = e.message; }
+  ok(/shift/.test(thr), 'R44-12: a non-finite shift refused');
+}
+
 /* 8. the other cases of the app run and give a voltage */
 for (const cname of ['neutral', 'charged', 'eutecto']) {
   const r = Z.simulate(Z.caseParams(cname));
