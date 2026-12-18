@@ -108,9 +108,9 @@ export function attachAnalysisPanel({article,layer,image,current,api,run,report,
       function refreshOptions(){
         const interior=baseline.value==='Measured anchors';anchors.disabled=!interior;anchors.parentElement.hidden=!interior;
         candidates.replaceChildren();if(!peakRow)return;
-        let saved=null;try{const signature=candidateKey(proposal,baselineSpec(),polarity.value);if(candidateContext?.signature===signature)saved=candidateContext.candidates;}catch{}
+        let saved=null,source=null;try{const signature=candidateKey(proposal,baselineSpec(),polarity.value);if(candidateContext?.signature===signature){saved=candidateContext.candidates;source=candidateContext.source;}}catch{}
         for(const id of (saved?saved.flatMap(k=>k.row_ids):[])){const o=el('option');o.value=id;candidates.append(o);}
-        guidance.textContent=saved?'Candidate rows from an explicit area run with the same measured rows, view revision, baseline and polarity.':'Select a measured interior row; the server verifies whether it is a peak. An explicit Signed area run lists candidates.';
+        guidance.textContent=saved?`Candidate rows from an explicit ${source==='peak'?'peak':'area'} run (${source==='peak'?'Peak':'Signed area'}) with the same measured rows, view revision, baseline and polarity.`:'Select a measured interior row; the server verifies whether it is a peak. An explicit Peak or Signed area run lists candidates.';
       }
       baseline.onchange=polarity.onchange=anchors.oninput=refreshOptions;refreshOptions();
       controls.append(el('p','Choose baseline and polarity explicitly. Measured anchors include both endpoints and the additional interior rows you specify. Area uses the entire selected measured interval. No smoothing or unit conversion.'));
@@ -135,11 +135,16 @@ export function attachAnalysisPanel({article,layer,image,current,api,run,report,
       }catch(err){report(String(err));return;}
       run(async()=>{let out;try{out=await api(linear?'/fit':'/peak-area',body);}catch(err){if(!err.definiteRejection)throw err;report(String(err));return;}
         clearReview();const r=out.result;
-        if(linear){resultHost.replaceChildren(el('strong','Run '+r.run_id),el('p',`Slope ${r.parameters.slope} ${r.units.slope.numerator}/${r.units.slope.denominator} · intercept ${r.parameters.intercept} ${r.units.intercept} · R² ${r.statistics.r_squared??'undefined'}`));report('Completed run '+r.run_id+' · '+r.statistics.n+' rows');}
+        if(linear){resultHost.replaceChildren(el('strong','Run '+r.run_id),el('p',`Slope ${r.parameters.slope} ${r.units.slope.numerator}/${r.units.slope.denominator} · intercept ${r.parameters.intercept} ${r.units.intercept} · R² ${r.statistics.r_squared??'undefined'}`));
+          for(const warning of r.warnings||[]){const n=el('p','Warning: '+warning);n.className='result-warning';resultHost.append(n);}
+          if(r.assumptions)resultHost.append(el('p','Assumptions and limitations: '+r.assumptions));report('Completed run '+r.run_id+' · '+r.statistics.n+' rows');}
         else{const m=r.measurement,u=r.units,a=m.area,k=m.peak,areaUnit=u.area.factors.join('·');
           resultHost.replaceChildren(el('strong','Run '+r.run_id),el('p',`Actual bounds ${m.actual_x_bounds.join(' to ')} ${u.position} · ${m.acquisition_direction} acquisition`),el('p',`Signed increasing-X area ${a.signed_increasing_x} ${areaUnit} · signed acquisition area ${a.signed_acquisition} ${areaUnit} · polarity-adjusted area ${a.polarity_adjusted} ${areaUnit}`));
           if(k)resultHost.append(el('p',`Peak position ${k.position===null?'not unique ('+k.x_interval.join(' to ')+')':k.position} ${u.position} · signed height ${k.signed_height} ${u.height} · FWHM ${k.fwhm??'undefined'} ${u.fwhm}`));
-          candidateContext={signature:candidateKey(pending.proposal,body.baseline,body.polarity),candidates:m.peak_candidates};
+          resultHost.append(el('p',`Polarity-adjusted area is the net signed integral over the entire selected interval relative to the chosen baseline: opposite-sign contributions cancel, so it can be negative or near zero. It is not an isolated-peak or absolute area. Units are ${areaUnit} (Y unit × X unit); no conversion to charge or other quantities (that would need e.g. scan rate or time).`));
+          if(a.polarity_adjusted<0)resultHost.append(el('p','Negative polarity-adjusted area: contributions opposite to the chosen polarity outweigh the rest of the interval.'));
+          if(r.assumptions)resultHost.append(el('p','Assumptions and limitations: '+r.assumptions));
+          candidateContext={signature:candidateKey(pending.proposal,body.baseline,body.polarity),candidates:m.peak_candidates,source:body.mode};
           if(m.peak_candidates.length)resultHost.append(el('p','Candidate rows: '+m.peak_candidates.map(k=>k.row_ids.join(', ')+' (X '+k.x_interval.join(' to ')+')').join('; ')));
           for(const warning of m.warnings)resultHost.append(el('p',warning));report('Completed run '+r.run_id+' · '+m.rows.length+' rows');}
         await onResults(out.graphs);
