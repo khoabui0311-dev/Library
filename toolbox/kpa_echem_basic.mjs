@@ -21,7 +21,7 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: E must already be in V; j in one consistent unit (mA cm-2 for activity/ECSA units). RHE conversion uses 0.0591 V per pH (25 C) and tabulated reference potentials at 25 C. Tafel auto window picks the most linear decade below half the highest current; check r2 and the window, or pass lo/hi. alpha assumes 298.15 K. cdl needs CVs in a non-faradaic window that cross Em. No cycle/sweep selection: pass one sweep (see the CV tools when available). Not independently validated against instrument software. Electrolyzer and stability come from the page's UI code: the setters do what its inputs do (values out of range fall back as there), file loading and the plots are not included.
+ * Limits: E must already be in V; j in one consistent unit (mA cm-2 for activity/ECSA units). RHE conversion uses 0.0591 V per pH (25 C) and tabulated reference potentials at 25 C. Tafel auto window picks the most linear decade below half the highest current; check r2 and the window, or pass lo/hi. alpha assumes 298.15 K. cdl needs CVs in a non-faradaic window that cross Em. No cycle/sweep selection: pass one sweep (see the CV tools when available). Not independently validated against instrument software. Electrolyzer and stability come from the page's UI code: the setters do what its inputs do (values out of range fall back as there), file loading and the plots are not included. Review #41 UI-02 (fix round 2): the API refuses with RangeError what the page silently puts back: setFE outside (0, 100] or not a number, addCurve fe outside (0, 100] or a negative hfr, a voltage unit other than V or mV (setUnits v, durability uv), a time unit other than s, min or h (durability and stability ut).
  *
  * Validation: tests/echem-basic.test.mjs (Node, 73 checks): VERBATIM block identical to Thuan's EC module; reference electrodes and reaction table equal the tables in the original V3 HTML; electrode values equal SciPlotStudio REF_ELECTRODES; Tafel slope 30 mV/dec, j0, eta@10, Cdl 2 mF cm-2 and cell Tafel slope recovered from synthetic data; results equal Thuan's EC functions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Electrolyzer: E_rev at 80 °C from E_tn, Tafel slope, ohmic loss and U of a PEM curve, kWh/kg H2, HHV efficiency, degradation 10 µV/h after break-in; ammonia cell saving against the OER reference, NH3 single-pass conversion, constant reference; CO2 product change clears curve FE and resets E_rev; custom product needs E_rev; currents need the area. Stability drift in mV/h with minutes and mV, current retention; FE = n F amount / Q, shares and the 95/102% notes.
  *
@@ -45,7 +45,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and UI tables). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking. Reference electrode values also match SciPlotStudio (Le Hoai Phong, MIT); no SciPlotStudio code is copied.
  *
  * Sources:
- *     components/electrochemistry/echem-basic.mjs @ git blob f57404790e1430060974bd746857cb6f87750d8c
+ *     components/electrochemistry/echem-basic.mjs @ git blob 84c935fa8aa7f6db63665a24596bfb33839211f7
  */
 // KPA-ECHEM-BASIC-01: electrocatalysis basics (potential scale, iR, LSV metrics, Tafel, Cdl/ECSA, cell, drift).
 // Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and the UI functions REFS, rheEquation,
@@ -588,7 +588,14 @@ function ecUI() {
 
 /* Stability test (stbCompute): tests [{x: time, y: potential or current, include=true}];
    opts {kind='E'|'I', ut='s'|'min'|'h', uy='V'|'mV'|current unit, from=0 (h)} -> {res: [{d, r: EC.drift result}], E} | {error} */
+const TIME_UNITS = ['s', 'min', 'h'], VOLT_UNITS = ['V', 'mV'];
+/* review #41 UI-02: the page reads an unknown unit as the default one (the input box shows it); in an API that is
+   silent, so a unit outside the list is refused */
+function checkUnit(what, v, list) {
+  if (v !== undefined && !list.includes(v)) throw new RangeError(`${what}: one of ${list.join(', ')} (got ${JSON.stringify(v)})`);
+}
 function stability(tests, opts = {}) {
+  checkUnit('time unit ut', opts.ut, TIME_UNITS);
   const U = ecUI();
   Object.assign(U.S.stb, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
   return U.stbCompute();
@@ -631,7 +638,12 @@ class Electrolyzer {
     this.ui.cellAuto(); return this;
   }
   setProductName(side, name) { this.cell[side + 'Name'] = String(name).trim(); this.cell.auto = false; return this; }
-  setFE(side, v) { v = this._num(v); this.cell[side === 'cat' ? 'feC' : 'feA'] = v > 0 && v <= 100 ? v : 100; this.cell.auto = false; return this; }
+  setFE(side, v) {
+    const f = this._num(v);
+    // review #41 UI-02: the page puts 100 % back for a value outside (0, 100]; here that is refused
+    if (!(f > 0 && f <= 100)) throw new RangeError(`faradaic efficiency: a number in (0, 100] % (got ${JSON.stringify(v)})`);
+    this.cell[side === 'cat' ? 'feC' : 'feA'] = f; this.cell.auto = false; return this;
+  }
   setFeed(side, { flow, conc } = {}) {
     const k = side === 'cat' ? 'fdC' : 'fdA';
     if (flow !== undefined) { const v = this._num(flow); this.cell[k] = { ...this.cell[k], flow: v > 0 ? v : null }; }
@@ -655,11 +667,15 @@ class Electrolyzer {
   }
   setUnits({ x, v } = {}) {
     if (x !== undefined) { if (!this.ui.CELL_UX[x]) throw new RangeError(`current unit: one of ${Object.keys(this.ui.CELL_UX).join(', ')}`); this.cell.ux = x; }
-    if (v !== undefined) this.cell.uv = v;
+    if (v !== undefined) { checkUnit('voltage unit', v, VOLT_UNITS); this.cell.uv = v; }
     return this;
   }
   addCurve({ x, y, hfr = null, fe = null, name = '', include = true, file = 'curve' }) {
-    const id = this._id++, h = this._num(hfr), f = this._num(fe);
+    const h = this._num(hfr), f = this._num(fe);
+    // review #41 UI-02: a curve FE outside (0, 100] used to fall back to the electrode FE; a bad HFR to none
+    if (fe !== null && fe !== undefined && !(f > 0 && f <= 100)) throw new RangeError(`curve faradaic efficiency: a number in (0, 100] % (got ${JSON.stringify(fe)})`);
+    if (hfr !== null && hfr !== undefined && !(h >= 0)) throw new RangeError(`curve HFR: a number >= 0 ohm cm2 (got ${JSON.stringify(hfr)})`);
+    const id = this._id++;
     this.cell.ds.push({ id, file, sheet: null, pair: id, nPairs: 1, x: [...x], y: [...y], name: String(name).trim(), include, hfr: h > 0 ? h : null, fe: f > 0 && f <= 100 ? f : null });
     this.cell.auto = false;
     return id;
@@ -676,6 +692,7 @@ class Electrolyzer {
   /* Durability (durCompute): tests [{x: time, y: cell voltage}]; opts {ut, uv, from (h)}; energy per kg of the
      counted product at the start and the end, at its FE, as the durability card shows it. */
   durability(tests, opts = {}) {
+    checkUnit('time unit ut', opts.ut, TIME_UNITS); checkUnit('voltage unit uv', opts.uv, VOLT_UNITS);
     Object.assign(this.S.dur, opts, { ds: tests.map((d, i) => ({ include: true, ...d, id: i + 1 })) });
     const o = this.ui.durCompute();
     if (o.error) return o;

@@ -1183,12 +1183,24 @@ function kinetics(prep, opts = {}) {
    unchanged) on prepared curves: capacitance and capacity at each scan rate; with a 2-electrode cell also the single
    electrode capacitance, energy and power (Ragone). opts:
    {unit='mA' (A, mA, µA, nA, or a density 'A cm⁻²', 'mA cm⁻²', 'µA cm⁻²', 'A g⁻¹', 'mA g⁻¹'), normalized=false (current
-   already divided by the sample amount, then sample kind gives the unit), sample='mass'|'area'|'volume', scope='both'|'one'
+   already divided by the sample amount, in the page's standard density of the sample kind: 'A g⁻¹' for mass, 'mA cm⁻²'
+   for area, 'A cm⁻³' for volume; unit must then be that label or left out, anything else is refused (review #41 UI-01:
+   the page code ignores the unit of a normalized current, so mA g⁻¹ read as A g⁻¹ gave capacitances ×1000; for another
+   density pass it as unit with normalized false)), sample='mass'|'area'|'volume', scope='both'|'one'
    (2E: active material of both electrodes or one), setup='3E'|'2E', mode='avg'|'pos'|'neg', energy='half'|'int'}
    -> {rows: [{v, ce, q, C, Cel?, dt?, E?, P?}] in SI per denominator (C, F, J, W), si, U (display units), dU, two, one} | {error} */
+const NORM_STD = { mass: 'A g⁻¹', area: 'mA cm⁻²', volume: 'A cm⁻³' };
 function storagePerformance(prep, opts = {}) {
   if (prep.error) return { error: prep.error };
-  const S = { prep, units: { I: opts.unit ?? 'mA' }, cur: { normalized: !!opts.normalized }, sample: { kind: opts.sample ?? 'mass', scope: opts.scope ?? 'both' },
+  let unit = opts.unit ?? 'mA';
+  if (opts.normalized) {
+    const kind = opts.sample ?? 'mass', std = NORM_STD[kind];
+    if (!std) return { error: `unknown sample kind "${kind}": use mass, area or volume` };
+    if (opts.unit !== undefined && opts.unit !== std)
+      return { error: `a normalized current per ${kind} must be in ${std} (unit "${opts.unit}" given): convert it, or pass a density unit with normalized: false` };
+    unit = 'A';   // the page code reads any current prefix here as its standard density
+  }
+  const S = { prep, units: { I: unit }, cur: { normalized: !!opts.normalized }, sample: { kind: opts.sample ?? 'mass', scope: opts.scope ?? 'both' },
     setup: opts.setup ?? '3E', pf: { mode: opts.mode ?? 'avg', energy: opts.energy ?? 'half' } };
   const curU = () => S.units.I;
 /* VERBATIM EA 5891-5891 */

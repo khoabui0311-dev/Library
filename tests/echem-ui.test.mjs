@@ -59,7 +59,16 @@ const near = (a, b, tol, m) => ok(Number.isFinite(a) && Math.abs(a - b) <= tol, 
   const dev = C.storagePerformance(prep, { unit: 'mA' });
   rel(dev.rows[0].C, 1, 1e-9, 'device current in mA: C in F'); ok(dev.U.C[0] === 'mF' && dev.U.C[1] === 1e3, 'device values shown in mF');
   ok(C.storagePerformance(prep, { unit: 'V' }).error.includes('Capacitance needs a current'), 'potential unit refused');
-  ok(C.storagePerformance(prep, { unit: 'mA', normalized: true, sample: 'area' }).si.a === 1e-3, 'normalized per area: mA cm-2');
+  const na = C.storagePerformance(prep, { unit: 'mA cm⁻²', normalized: true, sample: 'area' });
+  ok(na.si.a === 1e-3 && na.U.C[0] === 'mF cm⁻²', 'normalized per area: mA cm-2'); rel(na.rows[0].C, 1, 1e-9, 'normalized per area: C per cm2');
+  // review #41 UI-01: a normalized current is in the standard density of its sample kind, and another unit is refused
+  const nm = C.storagePerformance(prep, { normalized: true });
+  ok(nm.U.C[0] === 'F g⁻¹' && nm.si.denom === 'g', 'normalized per mass: per gram'); rel(nm.rows[0].C, 1000, 1e-9, 'normalized per mass: read as A g-1');
+  ok(dev.si.denom === null && Math.abs(dev.rows[0].C - nm.rows[0].C) > 1, 'normalized and device currents differ');
+  ok(/must be in A g⁻¹/.test(C.storagePerformance(prep, { unit: 'mA', normalized: true, sample: 'mass' }).error), 'normalized mA refused');
+  ok(/must be in A g⁻¹/.test(C.storagePerformance(prep, { unit: 'mA g⁻¹', normalized: true }).error), 'normalized mA g-1 refused (would read x1000)');
+  ok(/unknown sample kind/.test(C.storagePerformance(prep, { normalized: true, sample: 'mole' }).error), 'unknown sample kind refused');
+  rel(C.storagePerformance(prep, { unit: 'A cm⁻³', normalized: true, sample: 'volume' }).rows[0].C, 1000, 1e-9, 'normalized per volume: A cm-3');
   const leak = C.storagePerformance(C.prepareCurves([box(5, 1, 0.5), box(10, 1, 0.5), box(20, 1, 0.5)]), { unit: 'mA g⁻¹', mode: 'neg' });
   ok(leak.rows[0].ce < 100, 'a leakage current lowers the coulombic efficiency');
   ok(C.storagePerformance({ error: 'x' }).error === 'x', 'prepare error passed on');
@@ -141,6 +150,28 @@ const near = (a, b, tol, m) => ok(Number.isFinite(a) && Math.abs(a - b) <= tol, 
   ok(!u.analyze().error, 'mA over 10 cm2');
   ok(new B.Electrolyzer().analyze().error.startsWith('Load electrolyzer'), 'no curve');
   let threw = false; try { u.setUnits({ x: 'V' }); } catch { threw = true; } ok(threw, 'bad current unit');
+  // review #41 UI-02: no silent fallback in the API
+  const raises = (f, re, msg) => { let e = null; try { f(); } catch (x) { e = x; } ok(e instanceof RangeError && re.test(e.message), msg + (e ? '' : ': no error')); };
+  const z = new B.Electrolyzer();
+  raises(() => z.setFE('cat', 120), /faradaic efficiency/, 'FE 120 % refused');
+  raises(() => z.setFE('cat', 'abc'), /faradaic efficiency/, 'FE text refused');
+  raises(() => z.setFE('an', 0), /faradaic efficiency/, 'FE 0 refused');
+  ok(z.setFE('cat', 90).cell.feC === 90 && z.setFE('an', '80').cell.feA === 80, 'FE in range kept');
+  raises(() => z.addCurve({ x: [1, 2], y: [1.8, 1.9], fe: 150 }), /curve faradaic/, 'curve FE 150 refused');
+  raises(() => z.addCurve({ x: [1, 2], y: [1.8, 1.9], hfr: -1 }), /HFR/, 'negative HFR refused');
+  ok(z.cell.ds.length === 0, 'a refused curve is not added');
+  raises(() => z.setUnits({ v: 'kV' }), /voltage unit/, 'voltage unit kV refused');
+  ok(z.setUnits({ v: 'mV' }).cell.uv === 'mV', 'voltage unit mV kept');
+  raises(() => z.durability([{ x: [0, 1, 2], y: [1.8, 1.8, 1.8] }], { uv: 'kV' }), /voltage unit uv/, 'durability uv kV refused');
+  raises(() => z.durability([{ x: [0, 1, 2], y: [1.8, 1.8, 1.8] }], { ut: 'days' }), /time unit ut/, 'durability ut refused');
+  raises(() => B.stability([{ x: [0, 1, 2], y: [1, 1, 1] }], { ut: 'days' }), /time unit ut/, 'stability ut refused');
+  // review #41 UI-03: paths the earlier checks did not pin
+  rel(dur.res[0].kWhEnd, EC.kWhPerKg(dur.res[0].r.yEnd, 1, 2, 2.016), 1e-12, 'durability energy per kg at the end');
+  ok(dur.res[0].kWhEnd > dur.res[0].kWhStart, 'degradation raises the energy per kg');
+  const tc = new B.Electrolyzer('co2');
+  tc.addCurve({ ...curve({ Erev: 1.329, b: 0.2, j0: 1e-6, hfr: 0.25, jl: 0.5, jlo: 0.005, jhi: 0.4 }), fe: 95 });
+  ok(tc.cell.ds[0].fe === 95 && tc.setTarget('an').cell.ds[0].fe === null, 'new target side: curve FE cleared');
+  ok(n.cell.Uref === 1.6, 'reference voltage kept as typed');
 }
 
 // 5. Oven program and load-step program
@@ -158,6 +189,8 @@ const near = (a, b, tol, m) => ok(Number.isFinite(a) && Math.abs(a - b) <= tol, 
   const nat = M.ovenProgram({ list: '80, 40, 20', hold: '30 60', rate: 2, cool: 'natural', delay: 10 }, { series });
   ok(!nat.err && nat.natural && nat.found.length >= 1 && Math.abs(nat.found[0].dt - 900) <= 60, `cooling ramp read from R (${nat.found[0] && nat.found[0].dt} s)`);
   ok(nat.log.T.some(Number.isNaN), 'no temperature inside a natural-cooling ramp');
+  const rev = M.ovenProgram({ list: '80, 40, 20', hold: '30 60', rate: 2, cool: 'natural', delay: 10 }, { series: series.slice().reverse() });
+  ok(JSON.stringify(rev.found) === JSON.stringify(nat.found), 'series in any order: sorted by time first');
   // the same with a scatter of 0.8% around each level: inside the default limit of 1%
   const noisy = series.map((q, k) => ({ t: q.t, v: q.v * (k % 2 ? 1.008 : 0.992) }));
   const nat2 = M.ovenProgram({ list: '80, 40, 20', hold: '30 60', rate: 2, cool: 'natural', delay: 10 }, { series: noisy });
