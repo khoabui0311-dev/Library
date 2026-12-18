@@ -366,3 +366,33 @@ def test_r44_8_decimal_constant_rows_have_no_variance(rows):
     r = sp.pca(X)
     assert r["pve"] == pytest.approx([1.0, 0.0], abs=1e-15) and r["pve"][1] == 0.0
     assert np.allclose(np.abs(r["rotation"][:, 0]), [0, 1])
+
+
+def test_r44_9_bet_without_a_fit_is_not_admissible():
+    """Fix round 3, R44-9: two points or an empty window gave NaN area, admissible true and no warning."""
+    for p, v in (([.06, .1], [1, 2]), ([.5, .6, .7], [1, 2, 3]), ([], [])):
+        r = sp.bet(p, v)
+        assert not r["admissible"] and "no BET fit" in r["warnings"][0] and np.isnan(r["S_BET_m2_g"])
+
+
+@pytest.mark.parametrize("d", [",", ";", "\t"])
+def test_r44_14_extra_cell_refused_for_each_delimiter(tmp_path, d):
+    """Fix round 3, R44-14: 'x;z' over '1;2;3' was one column named 'x;z' holding the text '1;2;3'."""
+    f = tmp_path / "t.csv"
+    f.write_text(f"x{d}z\n1{d}2{d}3")
+    with pytest.raises(ValueError, match="header has 2"):
+        sp.load_table(f)
+    f.write_text(f"x{d}z\n1{d}2\n3")                         # a missing trailing value is padded
+    assert sp.load_table(f) == {"x": [1.0, 3.0], "z": [2.0, None]}
+    assert sp.load_table(f, delimiter=d) == {"x": [1.0, 3.0], "z": [2.0, None]}
+
+
+def test_r44_14_explicit_delimiter_and_ambiguous_header(tmp_path):
+    f = tmp_path / "t.csv"
+    f.write_text("x\n1;2;3")
+    with pytest.raises(ValueError, match="cannot be inferred"):
+        sp.load_table(f)
+    with pytest.raises(ValueError, match="header has 1"):
+        sp.load_table(f, delimiter=";")
+    with pytest.raises(ValueError, match="delimiter must be"):
+        sp.load_table(f, delimiter="|")

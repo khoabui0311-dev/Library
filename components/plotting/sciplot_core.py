@@ -350,13 +350,44 @@ def _to_float(v):
     return f
 
 
-def load_table(path, sheet=0, encoding=None) -> dict:
+def _unquoted(line):
+    """the characters of one line that are outside double quotes"""
+    out, q = [], False
+    for ch in line:
+        if ch == '"':
+            q = not q
+        elif not q:
+            out.append(ch)
+    return "".join(out)
+
+
+def _header_delimiter(text, name):
+    """fix round 3, R44-14: the delimiter when csv.Sniffer fails, from the header row outside quotes"""
+    lines = [l for l in text.splitlines() if l.strip()]
+    if not lines:
+        return ","
+    head = _unquoted(lines[0])
+    found = [d for d in (",", ";", "\t") if d in head]
+    if len(found) == 1:
+        return found[0]
+    body = [d for d in (",", ";", "\t") if any(d in _unquoted(l) for l in lines[1:])]
+    if found or body:
+        raise ValueError(f"{name}: the delimiter cannot be inferred (header has {found or 'none'}, rows have "
+                         f"{body or 'none'}); pass delimiter=")
+    return ","
+
+
+def load_table(path, sheet=0, encoding=None, delimiter=None) -> dict:
     """Read CSV / TSV / TXT (separator sniffed among , ; tab and space) or XLSX (openpyxl, imported only then) into
     {column: list}; numbers become floats, empty cells None. sheet: index or name for workbooks.
     Text files are decoded strictly (UTF-8 with or without BOM, or the given encoding): a file that does not decode
     raises ValueError instead of replacing characters such as the micro sign (review #34 QA-M3). Quoted cells may
     span lines. Repeated headers are renamed as pandas does (E, E.1, E.2; SP-H2). A row with more non-empty cells
-    than the header raises ValueError (QA-L1). Rows with no value are dropped from CSV and XLSX alike."""
+    than the header raises ValueError (QA-L1); a row with fewer cells is padded with None (missing trailing values).
+    Rows with no value are dropped from CSV and XLSX alike. delimiter: ',' ';' '\\t' or ' ' for a text file; by
+    default .tsv/.tab is tab-separated and other text is sniffed; when sniffing fails, the delimiter found in the
+    header row (outside quotes) is used, and a header with several candidates or none raises ValueError when the data
+    rows contain one (fix round 3, R44-14: 'x;z' over '1;2;3' was one column of text)."""
     path = Path(path)
     suf = path.suffix.lower()
     if suf in (".xlsx", ".xlsm"):
@@ -372,13 +403,17 @@ def load_table(path, sheet=0, encoding=None) -> dict:
         except UnicodeDecodeError as e:
             raise ValueError(f"{path.name}: not {encoding or 'UTF-8'} text ({e.reason} at byte {e.start}); "
                              "pass encoding=, e.g. 'cp1252' or 'latin-1'") from None
-        if suf in (".tsv", ".tab"):
+        if delimiter is not None:
+            if delimiter not in (",", ";", "\t", " "):
+                raise ValueError(f"delimiter must be ',', ';', a tab or a space, got {delimiter!r}")
+            delim = delimiter
+        elif suf in (".tsv", ".tab"):
             delim = "\t"
         else:
             try:
                 delim = csv.Sniffer().sniff(text[:20000], delimiters=",;\t ").delimiter
             except csv.Error:
-                delim = ","
+                delim = _header_delimiter(text, path.name)
         rows = [r for r in csv.reader(io.StringIO(text), delimiter=delim) if any(c.strip() for c in r)]
     if not rows:
         return {}
@@ -538,7 +573,11 @@ def bet(p, v, branch=None, bet_range=(0.05, 0.30)) -> dict:
     o = np.argsort(pp[ads])
     area, C = bet_area(pp[ads][o], vv[ads][o], *bet_range)
     warnings = []
-    if np.isfinite(C) and not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
+    lo, hi = bet_range
+    npts = int(((pp[ads] >= lo) & (pp[ads] <= hi) & (vv[ads] > 0)).sum())
+    if not (np.isfinite(C) and np.isfinite(area)):  # fix round 3, R44-9: no fit is not an admissible fit
+        warnings.append(f"no BET fit: {npts} adsorption point(s) with v > 0 in P/P0 {lo:g} to {hi:g}, at least 3 needed")
+    elif not (C > 0 and area > 0):  # review #34 SP-M2: the BET line has no physical meaning
         warnings.append(f"inadmissible BET fit (C = {C:.4g}, area = {area:.4g}): choose another P/P0 range")
     return {"S_BET_m2_g": area, "C": C, "ads": ads, "p": pp, "v": vv, "admissible": not warnings, "warnings": warnings}
 
