@@ -1,18 +1,27 @@
 # Review backlog of the toolbox port (waves 1–16)
 
-> Copied unchanged from branch `work/lib-review-backlog` at commit 1038bb4cd8fd2e40254b6746075ab9c7559edc27 (fix round 3),
-> so that the references to this file in the components and TOOLS.json resolve on every branch.
+> Copied from branch `work/lib-review-backlog` at commit 1038bb4cd8fd2e40254b6746075ab9c7559edc27 (fix round 3),
+> so that the references to this file in the components and TOOLS.json resolve on every branch. The two status
+> sections below were updated on 2026-12-18; the findings are unchanged.
 
 This list was written on 2026-12-17 from the reviews posted on PRs #24–#32: Claude Scientific QA and a
-supplementary ChatGPT review. It is kept here while the SciPlot work goes first. Every finding has a reproduction
+supplementary ChatGPT review. Every finding has a reproduction
 script in the PR comment that is cited.
 
-## Owner decisions still open
-- **How to fix defects inside the VERBATIM blocks of Thuan PHAM's code.** There are two options:
-  - (A) keep each verbatim block unchanged and add a separate `KPA PATCH` block that overrides the faulty functions,
-    with one test for each patch. This option is recommended.
-  - (B) edit the verbatim block itself and record the diff.
-- Mark EIS-01, CV-01, GCD-01, MEMBRANE-01 and INSTRUMENT-IO-01 `review` instead of `usable` until they are fixed.
+## Status (2026-12-18): closed
+This backlog is kept as the record of the findings. All items below were handled in fix rounds 1–3
+([FIX-ROUND-1](FIX-ROUND-1.md), [FIX-ROUND-2](FIX-ROUND-2.md), [FIX-ROUND-3](FIX-ROUND-3.md)), merged into `main`
+through PR #45: a finding the user cannot see or correct was fixed with a regression test; a guess the user can see
+and correct in an app is listed in the tool's `limits` in TOOLS.json.
+
+## Owner decisions (taken)
+- **Defects inside the VERBATIM blocks of Thuan PHAM's code:** option (A) was used. Each verbatim block stays
+  unchanged and a separate recorded `KPA PATCH` block overrides the faulty code, with a test per patch; the tests
+  also assert the list of patch IDs.
+- **QA-25-04:** PUB-FIGURE-01, PUB-PREFLIGHT-01, KPA-OVERLAY-01, GI-GEOMETRY-01 and GI-PICK-01 are labelled
+  `experimental`. EIS-01, CV-01, GCD-01, MEMBRANE-01 and INSTRUMENT-IO-01 stay `usable` now that their findings are
+  fixed or listed in `limits`.
+- **QA-24-05:** #20 was merged first.
 
 ## Review status
 | PR | Tool | Verdict |

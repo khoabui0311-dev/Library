@@ -1,6 +1,6 @@
 """LIB-S01 independent synthetic numerical and frozen-result contract probes.
-Four strict xfails document known semantic validation gaps; run --runxfail to
-reproduce the failures. No renderer, workspace lifecycle or browser claim.
+The four resealed-summary probes were strict xfails when written (known semantic
+validation gaps); the gaps were closed by LIB-C01-R1, so they now run as regression tests. No renderer, workspace lifecycle or browser claim.
 """
 from pathlib import Path
 import sys
@@ -124,7 +124,6 @@ def test_mixed_frozen_graph_data(monkeypatch):
             assert data_hash(v)==before and v['result_binding']['run_id']==result['run_id']
 
 # Negative regression probes: semantic integrity should survive recomputed digests.
-@pytest.mark.xfail(strict=True, reason='LIB-S01: resealed summary not checked against frozen scientific rows')
 @pytest.mark.parametrize('kind',['area','fwhm','ols_slope','ols_units'])
 def test_resealed_inconsistent_summary_rejected(kind):
     b,g,c,p,r=fixture();a=peak(b,g,r) if kind in ('area','fwhm') else run_linear(b,g,r,run_id='linear')

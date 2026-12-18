@@ -141,7 +141,8 @@ def test_frozen_result_no_solver(tmp_path,monkeypatch,view):
     q=resolve_result_pick(b,g,r,d,p,dict(kind='point',seriesId='derived',index=2,rowId=d['series'][-1]['row_ids'][2]))
     assert not q['measured'] and q['source_row_id']=='r2'
     def forbidden(*a,**kw):raise AssertionError('No solver replay')
-    monkeypatch.setattr(linear_fit,'run_linear',forbidden);monkeypatch.setattr(linear_fit,'linregress',forbidden)
+    monkeypatch.setattr(linear_fit,'run_linear',forbidden);monkeypatch.setattr(linear_fit,'_ols',forbidden)
+    monkeypatch.setattr('ols.linregress',forbidden)
     save=fe.save_exact
     def inspect(fig,*a,**kw):
         line=fig.axes[0].lines[-1];assert list(line.get_ydata())==d['series'][-1]['y']
