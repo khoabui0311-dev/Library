@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as G from '../components/electrochemistry/gcd.mjs';
 import { GCD } from '../sources/thuan-electrochemistry/modules/GCD.mjs';
 import { RFB } from '../sources/thuan-electrochemistry/modules/RFB.mjs';
+import { unpatch, patchIds } from './kpa-patch.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const read = p => readFileSync(new URL(p, ROOT), 'utf8');
@@ -19,7 +20,7 @@ const rejects = (fn, m) => { let t = false; try { fn(); } catch { t = true; } ok
   const blk = name => tool.slice(tool.indexOf('\n', tool.indexOf(`/* ---------- VERBATIM ${name}`)) + 1, tool.indexOf(`/* ---------- end VERBATIM ${name}`));
   for (const name of ['Dunn', 'GCD', 'RFB']) {
     const src = read(`sources/thuan-electrochemistry/modules/${name}.mjs`).split('\n').filter(l => !l.startsWith('export ') && !l.startsWith('import ')).join('\n');
-    same(blk(name), src.endsWith('\n') ? src : src + '\n', `verbatim ${name}`);
+    same(unpatch(blk(name)), src.endsWith('\n') ? src : src + '\n', `verbatim ${name}`);
   }
 }
 // Synthetic supercapacitor: C (F), ESR (ohm), current I (A), window 0-1 V, 1 s steps, three cycles
@@ -98,4 +99,71 @@ const cap = (C, R, I, cycles = 3) => {
   const fit = G.ocvFit(po.soc, po.V);
   rel(fit.E0, 1.2, 0.002, 'pseudo-OCV E0 of the generator');
 }
+// Review findings of PR #30 (docs/REVIEW-BACKLOG.md).
+{
+  // the reviewers' cell: 1 F + 0.5 Ω, 20 mA charge 50 s, 10 mA discharge 100 s, switch recorded on both sides
+  const t = [], V = [], Iarr = [];
+  for (let k = 0; k <= 50; k++) { t.push(k); V.push(0.02 * k + 0.01); Iarr.push(0.02); }
+  for (let k = 0; k <= 100; k++) { t.push(50 + k); V.push(1 - 0.01 * k - 0.005); Iarr.push(-0.01); }
+  const p = { t, V, I: 0.01, Iarr };
+  const r = G.gcdSeries([p], { rest: false }).rows[0];
+  rel(r.ESR, 0.5, 1e-9, 'GCD-H1: ESR from the measured step 20 -> -10 mA'); rel(r.C, 1, 1e-9, 'C unchanged'); rel(r.Q, 1, 1e-9, 'Q unchanged'); rel(r.dVir, 0.015, 1e-9, 'dVir');
+  rel(r.E, 0.495, 1e-9, 'E unchanged'); rel(G.gcdSeries([p], { rest: false }).esrFit, 0.5, 1e-9, 'esrFit on the measured step');
+  // equal currents: the step is 2 I, as before
+  const Ie = Iarr.map(v => (v > 0 ? 0.01 : -0.01)), Ve = t.map((x, k) => (k <= 50 ? 0.01 * x + 0.005 : 0.505 - 0.01 * (x - 50) - 0.01));
+  rel(G.gcdSeries([{ t, V: Ve, I: 0.01, Iarr: Ie }], { rest: false }).rows[0].ESR, 0.5, 1e-9, 'equal currents: ESR');
+  // CC-CV (R 10 Ω, C 1 F, 10 mA to 1.1 V, hold 60 s, 10 mA discharge): ESR = dVir / step from the hold tail
+  const R = 10, Cc = 1, I0 = 0.01, tc = [], vc = [], ic = [];
+  let q = 0;
+  for (let k = 0; k <= 100; k++) { tc.push(k); q = I0 * k; vc.push(q / Cc + I0 * R); ic.push(I0); }
+  const Vh = vc[vc.length - 1], q0 = q;
+  for (let k = 1; k <= 60; k++) { const i = I0 * Math.exp(-k / (R * Cc)); tc.push(100 + k); ic.push(i); vc.push(Vh); }
+  const qEnd = q0 + I0 * R * Cc * (1 - Math.exp(-60 / (R * Cc))), ih = ic[ic.length - 1];
+  tc.push(160); ic.push(-I0); vc.push(qEnd / Cc - I0 * R);
+  for (let k = 1; k <= 100; k++) { tc.push(160 + k); ic.push(-I0); vc.push((qEnd - I0 * k) / Cc - I0 * R); }
+  const cc = G.gcdSeries([{ t: tc, V: vc, I: I0, Iarr: ic }], { rest: false, battery: true }).rows[0];
+  rel(cc.ESR, (cc.dVir) / (I0 + ih), 1e-9, 'CC-CV: ESR on the step from the hold tail');
+  rel(cc.ESR, 10, 0.03, 'CC-CV: ESR near R');
+  // GCD-M4: the CC-CV tail below 2 % of the current is part of the charge
+  rel(cc.Qch, qEnd, 2e-4, 'CC-CV: Qch includes the whole hold'); rel(cc.CE, 100 * 1 / qEnd, 2e-4, 'CC-CV: CE');
+  // GCD-M1: one Qth, used everywhere; contradictory input refused
+  const b = G.rfbCycling([p], { Qth: 2, rest: false });
+  ok(b.Qth === 2 && b.rows[0].Qth === 2 && Math.abs(b.rows[0].util - 50) < 1e-6 && Math.abs(b.rows[0].FE - 50) < 1e-6, 'Qth given directly: util 50 %');
+  const qc = G.rfbTheoretical(1, 0.1, 10);
+  ok(G.rfbCycling([p], { n: 1, conc: 0.1, volCls: 10, rest: false }).rows[0].FE > 0, 'Qth from n F C V reaches FE');
+  ok(/disagree/.test(G.rfbCycling([p], { Qth: 2, n: 1, conc: 0.1, volCls: 10, rest: false }).error) && qc > 2, 'contradictory Qth refused');
+  // GCD-M2: input checks
+  rejects(() => G.gcdSeries([{ ...p, Iarr: [0.02] }], { rest: false }), 'Iarr length checked');
+  rejects(() => G.gcdSeries([{ ...p, sd: 2 }], { rest: false }), 'sd checked');
+  const tb = t.slice(); [tb[40], tb[41]] = [tb[41], tb[40]];
+  rejects(() => G.gcdSeries([{ ...p, t: tb }], { rest: false }), 'time going back refused');
+  rejects(() => G.gcdSeries([{ ...p, I: Infinity }]), 'I = Infinity refused');
+  const sv = G.gcdSeries([{ ...p, V: V.map(String) }], { rest: false });
+  rel(sv.rows[0].C, 1, 1e-9, 'numeric text read');
+  const Vn = V.slice(); Vn[30] = NaN; const In = Iarr.slice(); In[120] = null;
+  const nn = G.gcdSeries([{ ...p, V: Vn, Iarr: In }], { rest: false });
+  ok(/2 row\(s\).*row 30, 120/.test(nn.warnings.join()) && Number.isFinite(nn.rows[0].Q), 'missing samples listed, not hidden');
+  // GCD-M3: a first charge without its own switch jump is complete (2 I R / window = 0.3)
+  const tl = [], vl = [], ir = 0.15;
+  let tt = 0;
+  for (let cyc = 0; cyc < 3; cyc++) {
+    for (let k = 0; k <= 50; k++) { tl.push(tt++); vl.push(0.9 + 0.01 * k + ir); }
+    for (let k = 0; k <= 50; k++) { tl.push(tt++); vl.push(1.4 - 0.01 * k - ir); }
+  }
+  const lb = G.gcdSeries([{ t: tl, V: vl, I: 0.01, cycle: 1 }], { battery: true, rest: false });
+  ok(lb.cyc.length === 3 && lb.cyc.every(c => Number.isFinite(c.CE)), 'first cycle not marked incomplete');
+  // GCD-L1: ocvFit uses T
+  const T = 333.15, soc = Array.from({ length: 19 }, (_, k) => (k + 1) / 20), U = soc.map(x => 1.2 + 2 * 8.314462618 * T / 96485.332 * Math.log(x / (1 - x)));
+  const nf = G.ocvFit(soc, U, { T });
+  rel(nf.nFull ?? nf.n, 1, 1e-4, 'ocvFit at 333.15 K');
+  // GCD-L2: pseudoOCV charge axis from the measured current
+  const po = G.pseudoOCV(G.gcdSeries([{ t: tc, V: vc, I: I0, Iarr: ic }], { rest: false, battery: true }));
+  ok(!po.error && po.soc.length > 50, 'pseudoOCV on a CC-CV cycle');
+  rel(G.pseudoOCV(G.gcdSeries([{ t: tc, V: vc, I: I0, Iarr: ic }], { rest: false, battery: true }), qEnd).scale, 1, 2e-4, 'pseudoOCV: measured charge spans Qth');
+  // esrFit over two files with unequal currents (R 0.5 Ω): the abscissa is the measured step
+  const two = (ich, idis) => { const a = [], v = [], i = []; for (let k = 0; k <= 50; k++) { a.push(k); v.push(ich * k + ich * 0.5); i.push(ich); } for (let k = 0; k <= 100; k++) { a.push(50 + k); v.push(ich * 50 - idis * k - idis * 0.5); i.push(-idis); } return { t: a, V: v, I: idis, Iarr: i }; };
+  rel(G.gcdSeries([two(0.02, 0.01), two(0.04, 0.03)], { rest: false }).esrFit, 0.5, 1e-9, 'esrFit with unequal currents');
+}
+// the recorded patches (checked last)
+same(patchIds(read('components/electrochemistry/gcd.mjs')), ['GCD-M3', 'GCD-M3b', 'GCD-M4', 'GCD-H1'], 'patch list');
 console.log(`ok gcd: ${count} checks`);

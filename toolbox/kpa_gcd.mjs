@@ -41,7 +41,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules GCD, RFB and Dunn; GCD/RFB UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/gcd.mjs @ git blob 963c2ea326cbe3c0c05876f89badb4d0bc777e96
+ *     components/electrochemistry/gcd.mjs @ git blob 8ecf6b4273bb61586fd1eda14764d6ce3df4f868
  */
 // KPA-GCD-01: galvanostatic charge-discharge (supercapacitors, batteries) and redox-flow-battery cycling - charge and
 // discharge steps with rest and IR-drop detection, per-cycle capacity, capacitance, energy, CE/EE/VE, ESR, retention,
@@ -661,11 +661,17 @@ const GCD = (() => {
       for (let k = s.b; k > s.st; k--) if ((V[k] - V[en]) * s.dir > 0) en = k;
       s.en = en;
     }
+    /* KPA PATCH GCD-M3 { */
     const maxCov = Math.max(...S.map(s => s.cov));
+    // a charge is judged on the window without the switch jump: the first charge of a file has no jump of its own
+    const netCov = Math.max(...S.map(s => s.cov - (s.a > 0 ? Math.abs(V[s.a] - V[s.a - 1]) : 0)));
+    /* } KPA PATCH GCD-M3 was: ["    const maxCov = Math.max(...S.map(s => s.cov));"] */
     const cycles = [];
     for (let i = 0; i + 1 < S.length; i++) {
       if (S[i].dir === chDir && S[i + 1].dir === -chDir) {
-        const chFull = S[i].cov >= 0.8 * maxCov, disFull = S[i + 1].cov >= 0.8 * maxCov;
+        /* KPA PATCH GCD-M3b { */
+        const chFull = S[i].cov >= 0.8 * netCov, disFull = S[i + 1].cov >= 0.8 * maxCov;
+        /* } KPA PATCH GCD-M3b was: ["        const chFull = S[i].cov >= 0.8 * maxCov, disFull = S[i + 1].cov >= 0.8 * maxCov;"] */
         if (disFull) cycles.push({ ch: i, dis: i + 1, chFull });
         i++;
       }
@@ -686,7 +692,11 @@ const GCD = (() => {
         if (s < -thr) { if (ds < 0) { if (cs < 0) cs = k; ce = k; } }
         else if (s > thr && cs >= 0) { if (ds < 0) ds = k; de = k; }
       }
+      /* KPA PATCH GCD-M4 { */
+      // the charge step runs to the last charging sample before the discharge (a CC-CV tail below the threshold)
+      if (cs >= 0 && ds > 0) while (ce + 1 < ds && I[ce + 1] * sd < 0) ce++;
       if (cs >= 0 && ds > 0 && de > ds) { c.a0 = Math.max(lo, cs - 1); c.turn = ce; c.top = ds - 1; c.end = de; c.byI = true; }
+      /* } KPA PATCH GCD-M4 was: ["      if (cs >= 0 && ds > 0 && de > ds) { c.a0 = Math.max(lo, cs - 1); c.turn = ce; c.top = ds - 1; c.end = de; c.byI = true; }"] */
     }
     info.byI = true;
     return info;
@@ -765,7 +775,11 @@ const GCD = (() => {
       VavgDis, VavgCh, hyst: Number.isFinite(VavgCh) ? Math.abs(VavgCh - VavgDis) : NaN,
       restCh: ch.rest || 0, restDis: dis.rest || 0,
       // after a rest the current steps from 0, not from +I
-      ESR: opts.ir && I > 0 ? dVir / ((dis.rest > 0 ? 1 : 2) * I) : NaN,     // not measured when the IR detection is off
+      /* KPA PATCH GCD-H1 { */
+      // with the measured current, the step at the switch is read from it (unequal currents, CC-CV, rest)
+      dIsw: opts.Iarr ? Math.abs(opts.Iarr[top + 1] - opts.Iarr[top]) : (dis.rest > 0 ? 1 : 2) * I,
+      ESR: opts.ir && (opts.Iarr ? Math.abs(opts.Iarr[top + 1] - opts.Iarr[top]) > 0 : I > 0) ? dVir / (opts.Iarr ? Math.abs(opts.Iarr[top + 1] - opts.Iarr[top]) : (dis.rest > 0 ? 1 : 2) * I) : NaN,     // not measured when the IR detection is off
+      /* } KPA PATCH GCD-H1 was: ["      ESR: opts.ir && I > 0 ? dVir / ((dis.rest > 0 ? 1 : 2) * I) : NaN,     // not measured when the IR detection is off"] */
       i0: top, i1: end, ic0: a0, ic1: turn,
     };
   }
@@ -1006,6 +1020,26 @@ function linR2(t, V, a, b) {
 const CHOICE = c => (c === 'avg' ? { mode: 'avg' } : c === undefined || c === null || c === 'last' ? { mode: 'last' } : { mode: 'n', n: +c });
 const amax = a => a.reduce((m, x) => (x > m ? x : m), -Infinity);
 
+/* input checks of one pair (review of GCD-01, M2): t, V and Iarr of the same length, numbers (numeric text read),
+   time never going back (a repeated time is the switch), I finite > 0, sd = ±1. Rows with a missing value are left
+   out and listed in `warnings`; they are never read as 0. Returns a cleaned copy. */
+function checkPair(d, k, warnings) {
+  if (!(Number.isFinite(d.I) && d.I > 0)) throw new TypeError(`pair ${k}: applied current I (A) must be finite and > 0`);
+  if (!d.t || !d.V || d.t.length !== d.V.length) throw new TypeError(`pair ${k}: t and V must have the same length`);
+  if (d.Iarr && d.Iarr.length !== d.t.length) throw new TypeError(`pair ${k}: Iarr has ${d.Iarr.length} values for ${d.t.length} times`);
+  if (d.sd !== undefined && d.sd !== 1 && d.sd !== -1) throw new TypeError(`pair ${k}: sd must be 1 or -1`);
+  const num = v => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : NaN);
+  const t = [], V = [], I = d.Iarr ? [] : null, miss = [];
+  for (let i = 0; i < d.t.length; i++) {
+    const a = num(d.t[i]), b = num(d.V[i]), c = d.Iarr ? num(d.Iarr[i]) : 0;
+    if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c)) { miss.push(i); continue; }
+    if (t.length && a < t[t.length - 1]) throw new TypeError(`pair ${k}: time goes back at row ${i} (${t[t.length - 1]} -> ${a} s)`);
+    t.push(a); V.push(b); if (I) I.push(c);
+  }
+  if (miss.length) warnings.push(`${d.label ?? `pair ${k + 1}`}: ${miss.length} row(s) with a missing or non-numeric value left out (row ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? '…' : ''})`);
+  return { ...d, t, V, ...(I ? { Iarr: I } : {}) };
+}
+
 /* Galvanostatic analysis of one or more files at different currents (gcdCompute of the V3 app).
    pairs: [{t (s), V (V), I (A, applied current magnitude), Iarr? (measured current, A), sd? (sign of the discharge
    current, default -1), label?, cycle?: 'last'|'avg'|n}]
@@ -1016,10 +1050,9 @@ const amax = a => a.reduce((m, x) => (x > m ? x : m), -Infinity);
        r2 (linearity of the lowest-current discharge), noCyc, pairs, main} or {error} */
 function gcdSeries(pairs, opts = {}) {
   const o = { chargeDir: 1, rest: true, ir: true, battery: false, twoElectrode: true, capacitance: 'slope', energy: 'int', retentionRef: 'first', ...opts };
-  const two = o.twoElectrode, bat = o.battery, noCyc = [];
-  const ps = pairs.map((d, k) => {
-    if (!(d.I > 0)) throw new TypeError(`pair ${k}: applied current I (A) must be > 0`);
-    if (!d.t || !d.V || d.t.length !== d.V.length) throw new TypeError(`pair ${k}: t and V must have the same length`);
+  const two = o.twoElectrode, bat = o.battery, noCyc = [], warnings = [];
+  const ps = pairs.map((d0, k) => {
+    const d = checkPair(d0, k, warnings);
     const label = d.label ?? `pair ${k + 1}`;
     const info = GCD.build(d.t, d.V, o.chargeDir, { rest: o.rest });
     if (d.Iarr) GCD.refineByCurrent(info, d.Iarr, d.sd ?? -1);
@@ -1033,7 +1066,7 @@ function gcdSeries(pairs, opts = {}) {
   const derive = (m, I) => {
     const r = {
       I, C: bat ? NaN : capOf(m), Q: m.Qdis, Qch: m.Qch, CE: m.CE, EE: two ? m.EE : NaN, ESR: m.ESR, dVir: m.dVir, dV: m.dV, tIR: m.tIR,
-      tch: m.tch, tdis: m.tdis, Vtop: m.Vtop, Vend: m.Vend, VavgCh: m.VavgCh, VavgDis: m.VavgDis, hyst: m.hyst, restCh: m.restCh, restDis: m.restDis,
+      dIsw: m.dIsw, tch: m.tch, tdis: m.tdis, Vtop: m.Vtop, Vend: m.Vend, VavgCh: m.VavgCh, VavgDis: m.VavgDis, hyst: m.hyst, restCh: m.restCh, restDis: m.restDis,
     };
     r.Qth = o.Qth > 0 ? o.Qth : NaN;
     r.FE = r.Qth > 0 ? 100 * m.Qdis / r.Qth : NaN;
@@ -1047,7 +1080,8 @@ function gcdSeries(pairs, opts = {}) {
   let esrFit = NaN;
   {
     let sxy = 0, sxx = 0;
-    rows.forEach(r => { if (Number.isFinite(r.dVir)) { const x = (r.restDis > 0 ? 1 : 2) * r.I; sxy += x * r.dVir; sxx += x * x; } });
+    // the current step at the switch: measured (Iarr) when given, else 2 I (I after a rest)
+    rows.forEach(r => { if (Number.isFinite(r.dVir)) { const x = Number.isFinite(r.dIsw) ? r.dIsw : (r.restDis > 0 ? 1 : 2) * r.I; sxy += x * r.dVir; sxx += x * x; } });
     esrFit = rows.length >= 2 && sxx > 0 ? sxy / sxx : rows[0].ESR;
   }
   const cp = Number.isInteger(o.cyclingPair) && ps.some(p => p.d.index === o.cyclingPair) ? ps.find(p => p.d.index === o.cyclingPair) : ps.reduce((a, p) => (p.all.length > a.all.length ? p : a), ps[0]);
@@ -1059,7 +1093,7 @@ function gcdSeries(pairs, opts = {}) {
   const p0 = ps[0], m0 = p0.all[p0.pk.idx[p0.pk.idx.length - 1]];
   const r2 = linR2(p0.d.t, p0.d.V, Math.min(m0.i0 + 1, m0.i1), m0.i1);
   const nRest = ps.reduce((a, p) => a + (p.d.gInfo.nRest || 0), 0);
-  return { rows, pairs: ps, cyc, cp, two, bat, esrFit, noCyc, r2, nRest, main };
+  return { rows, pairs: ps, cyc, cp, two, bat, esrFit, noCyc, r2, nRest, main, warnings };
 }
 
 /* theoretical capacity of a flow cell: n F C V (C), with C in mol/L and V in mL (rfbQth of the V3 app) */
@@ -1069,9 +1103,13 @@ const rfbTheoretical = (n, conc, volMl) => (n > 0 && conc > 0 && volMl > 0 ? n *
    side), volOther (mL; default volCls), flow (mL/min), fadeFrom=1}. Adds VE, j (mA cm⁻²), Qvol (Ah L⁻¹), util (%),
    Evol (Wh L⁻¹), Pd (mW cm⁻²), lambda (stoichiometric flow factor) to every row and cycle, and the capacity fade. */
 function rfbCycling(pairs, opts = {}) {
-  const o = gcdSeries(pairs, { battery: true, twoElectrode: true, ...opts });
+  // theoretical capacity (review of GCD-01, M1): Qth given directly, or n F C V; both given must agree within 1 %
+  const Qchem = rfbTheoretical(opts.n, opts.conc, opts.volCls), Qgiven = opts.Qth > 0 ? opts.Qth : null;
+  if (Qgiven && Qchem && Math.abs(Qgiven / Qchem - 1) > 0.01) return { error: `Qth ${Qgiven} C and n F C V = ${Qchem.toPrecision(6)} C disagree: give one of them` };
+  const Qth = Qgiven ?? Qchem;
+  const o = gcdSeries(pairs, { battery: true, twoElectrode: true, ...opts, Qth: Qth ?? undefined });
   if (!o || o.error) return o;
-  const A = opts.area > 0 ? opts.area : null, Qth = rfbTheoretical(opts.n, opts.conc, opts.volCls);
+  const A = opts.area > 0 ? opts.area : null;
   const Vc = opts.volCls > 0 ? opts.volCls / 1000 : null, Vt = opts.volCls > 0 ? (opts.volCls + (opts.volOther > 0 ? opts.volOther : opts.volCls)) / 1000 : null;
   const flow = opts.flow > 0 ? opts.flow : null;
   const add = r => {
@@ -1111,10 +1149,12 @@ function pseudoOCV(o, Qth = null) {
   if (!o || o.error) return { error: (o && o.error) || 'no cycling result' };
   const p = o.pairs[0], m = p.all[p.pk.idx[p.pk.idx.length - 1]];
   if (!Number.isFinite(m.tch)) return { error: 'The cycle used at the lowest current has no complete charge step.' };
-  const t = p.d.t, V = p.d.V, I = p.I;
+  const t = p.d.t, V = p.d.V, I = p.I, A = p.d.Iarr, sd = p.d.sd ?? -1;
   const qc = [], vc = [], qd = [], vd = [];
-  for (let i = m.ic0; i <= m.ic1; i++) { qc.push(I * (t[i] - t[m.ic0])); vc.push(V[i]); }
-  for (let i = m.i0; i <= m.i1; i++) { qd.push(I * (t[i] - t[m.i0])); vd.push(V[i]); }
+  // the charge axis: the measured current integrated when Iarr is given (CC-CV, unequal currents), else I·Δt
+  const acc = (a, b, dir, q, v) => { let s = 0; for (let i = a; i <= b; i++) { if (i > a) s += A ? Math.max(0, dir * sd * (A[i] + A[i - 1]) / 2) * (t[i] - t[i - 1]) : I * (t[i] - t[i - 1]); q.push(s); v.push(V[i]); } };
+  acc(m.ic0, m.ic1, -1, qc, vc);
+  acc(m.i0, m.i1, 1, qd, vd);
   const Qc = qc[qc.length - 1], Qd = qd[qd.length - 1];
   const scale = Qth ? Qc / Qth : 1;
   const s = [], ocv = [], vch = [], vdis = [];
@@ -1124,9 +1164,10 @@ function pseudoOCV(o, Qth = null) {
   }
   return { soc: s, V: ocv, vch, vdis, scale, offset: !!Qth && scale < 0.995, hasQth: !!Qth };
 }
-/* Nernst fit of OCV vs SOC (ocvCompute): soc as fractions 0-1, V in V; opts {lo=0.1, hi=0.9 (fractions), offset} */
+/* Nernst fit of OCV vs SOC (ocvCompute): soc as fractions 0-1, V in V; opts {lo=0.1, hi=0.9 (fractions), offset, T (K)} */
 function ocvFit(soc, V, opts = {}) {
-  return RFB.nernst(soc, V, { lo: opts.lo ?? 0.1, hi: opts.hi ?? 0.9, offset: !!opts.offset });
+  // opts.T (K, default 298.15) is passed on (review of GCD-01, L1)
+  return RFB.nernst(soc, V, { lo: opts.lo ?? 0.1, hi: opts.hi ?? 0.9, offset: !!opts.offset, ...(opts.T > 0 ? { T: opts.T } : {}) });
 }
 /* self-discharge tests (sdCompute): tests [{t (s), V (V), label?}], opts {soc0 (% at the start), Qth (C), area (cm²), n}.
    With Qth: crossover current Ix (A), jx (A cm⁻²), flux (mol cm⁻² s⁻¹) and capacity loss per day (%). */
