@@ -38,7 +38,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Instr, Mpr, XLSXIO and Dunn; file-reading UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/data-io/instrument-io.mjs @ git blob 2f81cac2d3bb1471386e9737948814e4b202f394
+ *     components/data-io/instrument-io.mjs @ git blob fd05cee5509ce13c0a4b63a55caf888795d9168e
  */
 // KPA-INSTRUMENT-IO-01: reading electrochemistry instrument files and writing workbooks - BioLogic EC-Lab binary
 // .mpr, text exports (EC-Lab .mpt, Gamry .DTA, CH Instruments, Arbin, Neware, Autolab NOVA, any labelled table),
@@ -670,8 +670,27 @@ const Instr = (() => {
     return best;
   }
   /* unit of a header ("Ewe/V", "Current (mA)", "Test_Time(s)", "I/µA") → factor to s, V or A */
+  /* KPA PATCH IO-H2 { */
+  const UNITS = {
+    t: { s: 1, sec: 1, secs: 1, second: 1, seconds: 1, ms: 1e-3, min: 60, mins: 60, minute: 60, minutes: 60, h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, d: 86400, day: 86400, days: 86400 },
+    E: { V: 1, mV: 1e-3, 'µV': 1e-6, 'μV': 1e-6, uV: 1e-6, nV: 1e-9, kV: 1e3, v: 1, mv: 1e-3, uv: 1e-6 },
+    I: { A: 1, mA: 1e-3, 'µA': 1e-6, 'μA': 1e-6, uA: 1e-6, nA: 1e-9, pA: 1e-12, fA: 1e-15, kA: 1e3, a: 1, ma: 1e-3, ua: 1e-6, na: 1e-9, pa: 1e-12 },
+  };
+  // the unit token of a header: the last (…) or […], else what follows the last "/"; for a unit row its first word
+  function unitToken(h, unitRow) {
+    const u = String(unitRow || '').trim();
+    if (u) return u.split(/\s+/)[0];
+    const s = String(h || '').trim();
+    const m = s.match(/[([]\s*([^()[\]]*?)\s*[)\]]\s*$/) || s.match(/\/\s*([^/\s]+)\s*$/);
+    return m ? m[1] : '';
+  }
   function unitFactor(role, h, unitRow) {
+    if (UNITS[role]) {
+      const tok = unitToken(h, unitRow);
+      if (tok && /^[A-Za-zµμ]+$/.test(tok)) return Object.prototype.hasOwnProperty.call(UNITS[role], tok) ? UNITS[role][tok] : NaN;
+    }
     const s = String(h || '') + ' ' + String(unitRow || '');
+  /* } KPA PATCH IO-H2 was: ["  function unitFactor(role, h, unitRow) {", "    const s = String(h || '') + ' ' + String(unitRow || '');"] */
     if (role === 't') {
       if (/(\/|\(|\[)\s*(min|minutes?)\b/i.test(s)) return 60;
       if (/(\/|\(|\[)\s*(h|hr|hours?)\s*[)\]]?/i.test(s)) return 3600;
@@ -688,13 +707,31 @@ const Instr = (() => {
   }
 
   /* ---------- text formats ---------- */
-  function splitLine(l, sep) { return sep === 'ws' ? l.trim().split(/\s+/) : l.split(sep); }
+  /* KPA PATCH IO-M2 { */
+  function splitLine(l, sep) {
+    if (sep === 'ws') return l.trim().split(/\s+/);
+    if (!l.includes('"')) return l.split(sep);
+    const out = [];
+    let f = '', q = false;
+    for (let i = 0; i < l.length; i++) {
+      const ch = l[i];
+      if (q) { if (ch === '"') { if (l[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+      else if (ch === '"' && !f.trim()) { f = ''; q = true; }
+      else if (ch === sep) { out.push(f); f = ''; }
+      else f += ch;
+    }
+    out.push(f);
+    return out;
+  }
+  /* } KPA PATCH IO-M2 was: ["  function splitLine(l, sep) { return sep === 'ws' ? l.trim().split(/\\s+/) : l.split(sep); }"] */
   function guessSep(lines) {
     const cand = ['\t', ';', ','];
     let best = 'ws', bc = 0;
     for (const sep of cand) {
       let c = 0;
-      for (const l of lines) { const p = l.split(sep); if (p.length >= 2 && p.filter(x => Number.isFinite(num(x)) || Number.isFinite(hms(x))).length >= 2) c++; }
+      /* KPA PATCH IO-M2b { */
+      for (const l of lines) { const p = splitLine(l, sep); if (p.length >= 2 && p.filter(x => Number.isFinite(num(x)) || Number.isFinite(hms(x))).length >= 2) c++; }
+      /* } KPA PATCH IO-M2b was: ["      for (const l of lines) { const p = l.split(sep); if (p.length >= 2 && p.filter(x => Number.isFinite(num(x)) || Number.isFinite(hms(x))).length >= 2) c++; }"] */
       if (c > bc) { bc = c; best = sep; }
     }
     return best;
@@ -707,7 +744,17 @@ const Instr = (() => {
       const l = lines[k];
       if (!l.trim()) continue;
       const p = splitLine(l, sep);
-      if (p.filter(x => Number.isFinite(num(x))).length < 2) { if (rows.length > 5) break; else continue; }
+      /* KPA PATCH IO-H1 { */
+      if (p.filter(x => Number.isFinite(num(x))).length < 2) {
+        if (rows.length <= 5) continue;
+        // a row with missing cells inside the block: kept when the next non-empty line is a data row of the same width
+        let k2 = k + 1;
+        while (k2 < lines.length && !lines[k2].trim()) k2++;
+        const nx = k2 < lines.length ? splitLine(lines[k2], sep) : null;
+        if (nx && nx.filter(x => Number.isFinite(num(x))).length >= 2 && nx.length === rows[rows.length - 1].length) { rows.push(p); continue; }
+        break;
+      }
+      /* } KPA PATCH IO-H1 was: ["      if (p.filter(x => Number.isFinite(num(x))).length < 2) { if (rows.length > 5) break; else continue; }"] */
       rows.push(p);
     }
     return { header, rows };
@@ -819,7 +866,12 @@ const Instr = (() => {
       roles.forEach((r, k) => { if (r && r.role === role && (best < 0 || r.pr > roles[best].pr)) best = k; });
       return best;
     };
+    /* KPA PATCH IO-H2b { */
     const iE = pick('E'), iI = pick('I'), iT = pick('t'), iC = pick('cyc');
+    // a column whose unit is not one of its role (pA is read, "Current (mmA)" is not) refuses the table
+    const badU = [['t', iT], ['E', iE], ['I', iI]].filter(([r, k]) => k >= 0 && !Number.isFinite(unitFactor(r, header[k], unitRow ? unitRow[k] : '')));
+    if (badU.length) return { unitError: badU.map(([r, k]) => `${header[k]}${unitRow && unitRow[k] ? ` (${unitRow[k]})` : ''}`).join(', '), format: format || 'labelled table', header, technique: meta.technique || '', cols: {}, names: {}, n: rows.length };
+    /* } KPA PATCH IO-H2b was: ["    const iE = pick('E'), iI = pick('I'), iT = pick('t'), iC = pick('cyc');"] */
     // repeated potential headers mean "pairs of columns" (several curves side by side): not an instrument table
     const same = (role, i) => roles.filter(r => r && r.role === role && i >= 0 && r.pr === roles[i].pr).length;
     if (!format && (iE < 0 || same('E', iE) > 1 || same('I', iI) > 1 || same('t', iT) > 1 || (iI < 0 && iT < 0))) return null;
@@ -832,8 +884,10 @@ const Instr = (() => {
       for (let i = 0; i < rows.length; i++) {
         const c = rows[i][k];
         let v = num(c);
-        if (!Number.isFinite(v) && role === 't') v = hms(c);
+        /* KPA PATCH IO-M1 { */
+        if (!Number.isFinite(v) && role === 't') { out[i] = hms(c); continue; }
         out[i] = v * f;
+        /* } KPA PATCH IO-M1 was: ["        if (!Number.isFinite(v) && role === 't') v = hms(c);", "        out[i] = v * f;"] */
       }
       return out;
     };
@@ -848,7 +902,11 @@ const Instr = (() => {
     const keep = [];
     for (let i = 0; i < tab.n; i++) if ((!tab.cols.E || Number.isFinite(tab.cols.E[i])) && (!tab.cols.I || Number.isFinite(tab.cols.I[i])) && (!tab.cols.t || Number.isFinite(tab.cols.t[i]))) keep.push(i);
     if (keep.length < 5) return null;
+    /* KPA PATCH IO-L1 { */
+    tab.dropped = [];
+    if (keep.length < tab.n) { let j = 0; for (let i = 0; i < tab.n; i++) { if (keep[j] === i) j++; else tab.dropped.push(i); } }
     if (keep.length < tab.n) for (const k of Object.keys(tab.cols)) if (tab.cols[k]) tab.cols[k] = Float64Array.from(keep, i => tab.cols[k][i]);
+    /* } KPA PATCH IO-L1 was: ["    if (keep.length < tab.n) for (const k of Object.keys(tab.cols)) if (tab.cols[k]) tab.cols[k] = Float64Array.from(keep, i => tab.cols[k][i]);"] */
     tab.n = keep.length;
     return tab;
   }
@@ -1123,11 +1181,17 @@ const Mpr = (() => {
       const KNOWN = [1007, 406, 405, 100];
       if (!unk.length && known > 0) {
         const R = known;
-        if (L - n0 * R >= h) cands.push({ s: L - n0 * R, n: n0, R });
+        /* KPA PATCH IO-H4 { */
+        // aligned on the end of the module, unless that start lies in the zero padding before a known start (a cut file)
+        const se = L - n0 * R, pad = k => { for (let q = se; q < k; q++) if (u8[m.a + q] !== 0) return false; return true; };
+        if (se >= h && (KNOWN.includes(se) || !KNOWN.some(k => k >= h && k > se && k < L && pad(k)))) cands.push({ s: se, n: n0, R });
+        /* } KPA PATCH IO-H4 was: ["        if (L - n0 * R >= h) cands.push({ s: L - n0 * R, n: n0, R });"] */
         for (const s of KNOWN) if (s >= h && s < L) {
           if (s + n0 * R <= L) cands.push({ s, n: n0, R });
           const n1 = Math.floor((L - s) / R);
-          if (n1 > 0 && n1 !== n0 && (L - s) % R === 0) cands.push({ s, n: n1, R });
+          /* KPA PATCH IO-H4b { */
+          if (n1 > 0 && n1 !== n0 && ((L - s) % R === 0 || n1 < n0)) cands.push({ s, n: n1, R });
+          /* } KPA PATCH IO-H4b was: ["          if (n1 > 0 && n1 !== n0 && (L - s) % R === 0) cands.push({ s, n: n1, R });"] */
         }
       } else if (unk.length === 1) {
         // one code that is not in the list: its width is what is left of the record, at a known start of the records
@@ -1144,7 +1208,9 @@ const Mpr = (() => {
         const score = (c.s + c.n * c.R === L ? 2 : 0) + (zero ? 2 : 0) + (KNOWN.includes(c.s) ? 1 : 0) + (c.n === n0 ? 1 : 0);
         if (best && best.score >= score) continue;
         const cols = decode(dv, c.s, c.n, c.R, its);
-        if (sane(cols)) best = { ...c, w, o, ids, cols, score, guessed: c.unkType ? unk[0].id : null };
+        /* KPA PATCH IO-H4c { */
+        if (sane(cols)) best = { ...c, w, o, ids, cols, score, guessed: c.unkType ? unk[0].id : null, n0, rest: L - c.s - c.n * c.R };
+        /* } KPA PATCH IO-H4c was: ["        if (sane(cols)) best = { ...c, w, o, ids, cols, score, guessed: c.unkType ? unk[0].id : null };"] */
       }
     }
     if (!best) {
@@ -1215,7 +1281,11 @@ const Mpr = (() => {
     const header = D.cols.map(c => c.name), n = D.n, rows = new Array(n);
     for (let j = 0; j < n; j++) { const r = new Array(D.cols.length); for (let k = 0; k < D.cols.length; k++) r[k] = D.cols[k].data[j]; rows[j] = r; }
     const notes = [];
+    /* KPA PATCH IO-H4d { */
     if (D.guessed !== null) notes.push(`column code ${D.guessed} is not known; its width was read from the file and it is named “column ${D.guessed}”`);
+    if (D.n < D.n0) notes.push(`the file is incomplete: it holds ${D.n} of the ${D.n0} points its header announces${D.rest > 0 ? ' (the last record is cut)' : ''}; the points present are read`);
+    else if (D.n > D.n0) notes.push(`the file holds ${D.n} points, more than the ${D.n0} its header announces`);
+    /* } KPA PATCH IO-H4d was: ["    if (D.guessed !== null) notes.push(`column code ${D.guessed} is not known; its width was read from the file and it is named “column ${D.guessed}”`);"] */
     if (mods.some(m => /^VMP ExtDev/i.test(m.name)) && header.some(h => /^Analog IN/.test(h))) notes.push('the analog inputs are read in volts (the conversion of the external device set in EC-Lab is not applied): give the calibration in step 2');
     return { format: 'BioLogic EC-Lab (.mpr)', header, rows, units: null, meta: { sr: null, technique: techniqueOf(u8, mods, D.cols), start: startOf(u8, mods), note: notes.join('; ') } };
   }
@@ -1426,7 +1496,18 @@ const XLSXIO = (() => {
     return new Blob([...parts, ...central, end], { type: type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
   function write(sheets) {
-    const safe = (n, i) => (String(n).replace(/[\[\]:*?\/\\]/g, '_').slice(0, 31) || ('Sheet' + (i + 1)));
+    /* KPA PATCH IO-L2 { */
+    // sheet names: Excel's forbidden characters replaced, no quote at either end, not "History", unique (case-insensitive)
+    const taken = [];
+    const safe = (n, i) => {
+      if (taken[i] !== undefined) return taken[i];
+      let b = String(n).replace(/[\[\]:*?\/\\]/g, '_').replace(/^'+|'+$/g, '').slice(0, 31) || ('Sheet' + (i + 1));
+      if (/^history$/i.test(b)) b += '_';
+      let x = b;
+      for (let k = 2; taken.some(m => m !== undefined && m.toLowerCase() === x.toLowerCase()); k++) x = b.slice(0, 31 - String(k).length - 1) + '~' + k;
+      return (taken[i] = x);
+    };
+    /* } KPA PATCH IO-L2 was: ["    const safe = (n, i) => (String(n).replace(/[\\[\\]:*?\\/\\\\]/g, '_').slice(0, 31) || ('Sheet' + (i + 1)));"] */
     const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
       + sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
       + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
@@ -1491,6 +1572,7 @@ const tableOf = (sh, file) => (sh.mpr ? Instr.fromParsed(sh.mpr) : sh.text !== u
    scan rate (d.sr, mV/s); mode 'gcd' -> d.E = time (s from the block start), d.Iraw = potential (V), one per discharge
    current, with d.IarrA = measured current (A), d.sdis = sign of the discharge current, d.curA = its level (A) */
 function datasetsOf(tab, mode, label, file = label, sheet = null) {
+  if (tab.unitError) return { error: `${label}: the unit of ${tab.unitError} is not one this reader knows; no value was converted. Use V or mV for potentials, A, mA, µA, nA or pA for currents, s, ms, min or h for times.` };
   const conv = Instr.toSheet(tab, mode === 'gcd' ? 'gcd' : 'cv', label);
   if (conv.error) return { error: conv.error };
   const r = Dunn.analyzeSheet(conv.rows, { file, sheet, label });
@@ -1520,10 +1602,25 @@ async function readInstrumentFile(name, bytes, opts = {}) {
       if (r.error) { tables.push({ label, tab, error: r.error }); messages.push({ kind: 'crit', text: r.error }); return; }
       tables.push({ label, tab, readAs: Instr.readAs(tab), ...r });
       messages.push({ kind: 'info', text: `${label}: ${Instr.readAs(tab)}; columns used: ${[tab.names.E, tab.names.I, mode === 'gcd' ? tab.names.t : null].filter(Boolean).join(', ')}.` });
+      if (sh.mpr && sh.mpr.meta && sh.mpr.meta.note) messages.push({ kind: /incomplete|more than/.test(sh.mpr.meta.note) ? 'warn' : 'info', text: `${label}: ${sh.mpr.meta.note}.` });
+      if (tab.dropped && tab.dropped.length) messages.push({ kind: 'warn', text: `${label}: ${tab.dropped.length} row${tab.dropped.length > 1 ? 's' : ''} without a number in the potential, current or time column ${tab.dropped.length > 1 ? 'were' : 'was'} left out (data row${tab.dropped.length > 1 ? 's' : ''} ${tab.dropped.slice(0, 8).map(i => i + 1).join(', ')}${tab.dropped.length > 8 ? ', …' : ''}).` });
       r.notes.forEach(n => messages.push({ kind: 'info', text: n }));
       r.warns.forEach(n => messages.push({ kind: 'warn', text: n }));
     });
     if (!tables.some(t => t.datasets && t.datasets.length)) messages.push({ kind: 'crit', text: `${name}: no usable curve was found.` });
+    return { tables, plain, messages };
+  }
+  // an impedance table (EC-Lab impedance technique, or frequency with Re/Im/|Z|/phase columns) is never read as E/I pairs
+  const eisOf = sh => {
+    if (sh.text !== undefined && /EC-Lab ASCII FILE/i.test(sh.text.slice(0, 40)) && /impedance/i.test(sh.text.split(/\r?\n/).slice(1, 8).join('\n'))) return true;
+    return (sh.rows || []).slice(0, 300).some(r => {
+      const c = (r || []).map(x => String(x === null || x === undefined ? '' : x).trim().toLowerCase());
+      return c.some(x => /^(freq(uency)?\b|freq\/hz|f\s*[(/[]\s*hz)/.test(x)) && c.some(x => /^(-?re\s*\(?\s*z|-?im\s*\(?\s*z|z'|-?z''|zre|zim|z_?real|z_?imag|\|z\||phase)/.test(x));
+    });
+  };
+  const eis = sheets.filter(eisOf);
+  if (eis.length) {
+    eis.forEach(sh => messages.push({ kind: 'crit', text: Instr.eisMsg(sh.name && sheets.length > 1 ? `${name} › ${sh.name}` : name) }));
     return { tables, plain, messages };
   }
   const warns = [];

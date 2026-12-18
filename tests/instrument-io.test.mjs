@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import * as IO from '../components/data-io/instrument-io.mjs';
+import { unpatch, patchIds } from './kpa-patch.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let n = 0;
@@ -20,7 +21,7 @@ for (const m of ['Dunn', 'Instr', 'Mpr', 'XLSXIO']) {
   const a = tool.indexOf(`/* ---------- VERBATIM ${m} ---------- */\n`), b = tool.indexOf(`/* ---------- end VERBATIM ${m} ---------- */`);
   ok(a >= 0 && b > a, `${m} block present`);
   const block = tool.slice(a + `/* ---------- VERBATIM ${m} ---------- */\n`.length, b);
-  ok(block.replace(/\n$/, '') === src.replace(/\n$/, ''), `${m} block identical to the module`);
+  ok(unpatch(block).replace(/\n$/, '') === src.replace(/\n$/, ''), `${m} block identical to the module once the recorded patches are undone`);
 }
 ok(!/^import /m.test(tool), 'no import line (copy-paste single file)');
 
@@ -157,13 +158,13 @@ await throwsAsync(() => IO.readSheets('book.xlsx', new Uint8Array(8)), /needs DO
 /* ---------- synthetic BioLogic .mpr ---------- */
 // layout as the reader decodes it: magic, modules "MODULE" + name (10) + text, then (before EC-Lab 11.50) length u32 at +41,
 // version u32 at +45, date (8 characters) at +49, data from +57; data module: n u32, column count u8, codes u8, records at 100
-function mprFile({ ids, rows, setText = '', log = null, date = '12/17/26' }) {
+function mprFile({ ids, rows, setText = '', log = null, date = '12/17/26', start = 100 }) {
   const SZ = { 1: 1, 4: 8, 6: 4, 8: 4, 19: 4, 20: 4, 24: 8, 76: 4 }, F8 = new Set([4, 24]), FL = new Set([1]);
   const R = ids.reduce((s, id) => s + SZ[id], 0);
-  const data = new Uint8Array(100 + rows.length * R), dv = new DataView(data.buffer);
+  const data = new Uint8Array(start + rows.length * R), dv = new DataView(data.buffer);
   dv.setUint32(0, rows.length, true); dv.setUint8(4, ids.length); ids.forEach((id, k) => dv.setUint8(5 + k, id));
   rows.forEach((r, j) => {
-    let o = 100 + j * R;
+    let o = start + j * R;
     ids.forEach((id, k) => {
       if (FL.has(id)) dv.setUint8(o, r[k]); else if (F8.has(id)) dv.setFloat64(o, r[k], true); else dv.setFloat32(o, r[k], true);
       o += SZ[id];
@@ -209,14 +210,99 @@ function mprFile({ ids, rows, setText = '', log = null, date = '12/17/26' }) {
   await throwsAsync(() => IO.readInstrumentFile('x.mpr', bad), /not a BioLogic EC-Lab \.mpr/, 'wrong magic refused');
 }
 
+/* ---------- review fixes (docs/REVIEW-BACKLOG.md, PR #32 reviews): each case as the reviewers wrote it ---------- */
+{
+  const rows = Array.from({ length: 41 }, (_, k) => [+(k * 0.1).toFixed(1), +(k <= 20 ? k * 0.01 : (40 - k) * 0.01).toFixed(2), k <= 20 ? 1 : -1]);
+  const txt = (h, data, pre = '') => pre + h + '\n' + data.map(r => r.join('\t')).join('\n');
+  const H = 'Time (s)\tPotential (V)\tCurrent (mA)';
+  const one = async (name, text, mode) => { const o = await IO.readInstrumentFile(name, text, { mode }); return { o, t: o.tables[0], d: o.tables[0] && o.tables[0].datasets && o.tables[0].datasets[0] }; };
+  let r = await one('control.txt', txt(H, rows));
+  ok(r.d.E.length === 41 && r.d.sr === 100 && r.d.unit.label === 'mA', 'control file: 41 points, 100 mV/s, mA');
+  // IO-H1: a row with blank potential and current in the middle no longer cuts the file; the row is reported
+  const gap = rows.map((x, i) => (i === 15 ? [x[0], '', ''] : x));
+  r = await one('gap.txt', txt(H, gap));
+  ok(r.t.tab.n === 40 && r.d.E.length === 40 && Math.abs(r.d.E[39] - 0) < 1e-12, 'IO-H1 gap: 40 rows kept, reverse sweep present');
+  ok(r.o.messages.some(m => m.kind === 'warn' && /1 row without a number .*\(data row 16\)/.test(m.text)), 'IO-H1 gap reported with its row');
+  r = await one('gap.mpt', txt('time/s\tEwe/V\t<I>/mA', gap, 'EC-Lab ASCII FILE\nNb header lines : 4\nCyclic Voltammetry\n'));
+  ok(r.t.tab.n === 40 && r.o.messages.some(m => m.kind === 'warn' && /left out/.test(m.text)), 'IO-H1 gap in an EC-Lab .mpt');
+  r = await one('nan.txt', txt(H, rows.map((x, i) => (i === 15 ? [x[0], 'NaN', 'NaN'] : x))));
+  ok(r.t.tab.n === 40, 'IO-H1 NaN text cells in the middle');
+  // IO-L1: a blank current alone is reported too
+  r = await one('blankI.txt', txt(H, rows.map((x, i) => (i === 15 ? [x[0], x[1], ''] : x))));
+  ok(r.t.tab.n === 40 && r.o.messages.some(m => m.kind === 'warn' && /data row 16\)/.test(m.text)), 'IO-L1 dropped row reported');
+  // a footer after the data still ends the table
+  r = await one('footer.txt', txt(H, rows) + '\nEnd of file\nOperator\tsomeone\n');
+  ok(r.t.tab.n === 41 && !r.o.messages.some(m => m.kind === 'warn'), 'footer lines end the table without a warning');
+  // IO-H2: prefixes; an unknown unit is refused
+  r = await one('pico.txt', txt('Time (s)\tPotential (V)\tCurrent (pA)', rows));
+  near(r.t.tab.cols.I[0], 1e-12, 1e-24, 'IO-H2 pA read as 1e-12 A');
+  r = await one('microvolt.txt', txt('Time (s)\tPotential (µV)\tCurrent (mA)', rows.map(([t, e, i]) => [t, e * 1e6, i])));
+  near(r.t.tab.cols.E[1], 0.01, 1e-12, 'IO-H2 µV read in V'); ok(r.d.sr === 100, 'IO-H2 µV scan rate 100 mV/s: ' + r.d.sr);
+  r = await one('nano.txt', txt('Time (s)\tPotential (mV)\tCurrent (nA)', rows.map(([t, e, i]) => [t, (e * 1e3).toExponential(3), i])));
+  near(r.t.tab.cols.E[1], 0.01, 1e-12, 'mV in scientific notation'); near(r.t.tab.cols.I[0], 1e-9, 1e-21, 'nA');
+  for (const h of ['Current (mmA)', 'Current (MA)']) {
+    r = await one('unknown.txt', txt(`Time (s)\tPotential (V)\t${h}`, rows));
+    ok(r.t && r.t.error && /unit of Current/.test(r.t.error) && r.o.messages.some(m => m.kind === 'crit') && !r.o.plain.length, `IO-H2 unknown unit refused: ${h}`);
+  }
+  r = await one('mins.txt', txt('Time (min)\tPotential (V)\tCurrent (mA)', rows.map(([t, e, i]) => [t / 60, e, i])));
+  ok(r.d.sr === 100, 'min header');
+  // IO-H3: impedance tables are refused in both modes, never read as E/I pairs
+  const z = Array.from({ length: 25 }, (_, k) => [1000 * 10 ** (-k / 5), 10 + k, 25 - k]);
+  for (const mode of ['cv', 'gcd']) {
+    r = await one('eis.mpt', txt('freq/Hz\tRe(Z)/Ohm\t-Im(Z)/Ohm', z, 'EC-Lab ASCII FILE\nNb header lines : 4\nPotentio Electrochemical Impedance Spectroscopy\n'), mode);
+    ok(!r.o.plain.length && r.o.messages.some(m => m.kind === 'crit' && /impedance \(EIS\) file/.test(m.text)), 'IO-H3 EC-Lab EIS refused ' + mode);
+    r = await one('eis.txt', txt('Frequency (Hz)\tRe(Z) (Ohm)\tIm(Z) (Ohm)', z), mode);
+    ok(!r.o.plain.length && r.o.messages.some(m => m.kind === 'crit' && /impedance/.test(m.text)), 'IO-H3 generic EIS refused ' + mode);
+    r = await one('eis.csv', ["Freq/Hz,Z'/ohm,Z''/ohm", ...z.map(x => x.join(','))].join('\n'), mode);
+    ok(!r.o.plain.length && r.o.messages.some(m => m.kind === 'crit'), 'IO-H3 CHI-style EIS refused ' + mode);
+  }
+  // IO-M1: clock times under an (h) header are seconds already
+  r = await one('clock.txt', txt('Time (h)\tPotential (V)\tCurrent (mA)', rows.map(([t, e, i], k) => ['00:00:' + String(k).padStart(2, '0'), e, i])));
+  ok(r.t.tab.cols.t[1] === 1 && r.d.sr === 10, 'IO-M1 hh:mm:ss under (h): 1 s, 10 mV/s: ' + r.d.sr);
+  r = await one('hours.txt', txt('Time (h)\tPotential (V)\tCurrent (mA)', rows.map(([t, e, i]) => [t / 3600, e, i])));
+  ok(r.d.sr === 100, 'numeric hours still scaled by 3600');
+  // IO-M2: every field quoted, an escaped quote in a metadata line, CRLF and BOM
+  const q = c => '"' + c + '"';
+  const csv = '\uFEFF"Sample ""A"", run 1"\r\n' + [['Time (s)', 'Potential (V)', 'Current (mA)'], ...rows].map(x => x.map(q).join(',')).join('\r\n');
+  r = await one('quoted.csv', csv);
+  ok(r.t && r.t.tab.n === 41 && r.d.sr === 100 && r.d.unit.label === 'mA', 'IO-M2 all-quoted CSV read with roles and units');
+  r = await one('quotedhead.csv', [['Time (s)', 'Potential (V)', 'Current (mA)'].map(q).join(','), ...rows.map(x => x.join(','))].join('\n'));
+  ok(r.t && r.t.tab.n === 41 && r.d.sr === 100, 'IO-M2 quoted header with plain numbers keeps roles');
+}
+{
+  // IO-H4: a .mpr cut by k records reads the n0 - k records present (no made-up zero rows) and says so
+  const rows = R.map(r => [2, r.t, r.E, r.E, r.I]), ids = [1, 4, 19, 6, 8], Rb = 21;
+  for (const start of [100, 405, 406]) {
+    const full = mprFile({ ids, rows, start });
+    ok(IO.Mpr.parse(full).rows.length === rows.length && !IO.Mpr.parse(full).meta.note, `complete .mpr at ${start}: no note`);
+    for (const k of [1, 2, 4]) {
+      const cut = full.slice(0, full.length - k * Rb), p = IO.Mpr.parse(cut);
+      ok(p.rows.length === rows.length - k && p.rows[0][1] === rows[0][1] && p.rows.at(-1)[1] === rows[rows.length - k - 1][1], `IO-H4 cut by ${k} at ${start}: first and last real points`);
+      ok(!p.rows.some(x => x.every(v => v === 0)) && /incomplete: it holds \d+ of the \d+ points/.test(p.meta.note), `IO-H4 cut by ${k} at ${start}: no zero row, note`);
+    }
+    const mid = full.slice(0, full.length - 2 * Rb - 7), pm = IO.Mpr.parse(mid);
+    ok(pm.rows.length === rows.length - 3 && /last record is cut/.test(pm.meta.note), `IO-H4 cut inside a record at ${start}`);
+  }
+  const o = await IO.readInstrumentFile('cut.mpr', mprFile({ ids, rows }).slice(0, -2 * Rb));
+  ok(o.messages.some(m => m.kind === 'warn' && /incomplete/.test(m.text)), 'IO-H4 the reader shows the note as a warning');
+}
+
 /* ---------- workbook writer and CSV ---------- */
 {
   const x = await IO.writeXlsx([{ name: 'CV 1', rows: [['E (V)', 'I (mA)'], [0.1, 1.5], [0.2, -2e-7], ['note & <x>', null]] }, { name: 'Info', rows: [['a']] }]);
   ok(x[0] === 0x50 && x[1] === 0x4b && x[2] === 3 && x[3] === 4, 'zip local header');
   const s = new TextDecoder('latin1').decode(x);
   ok(['[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml'].every(f => s.includes(f)), 'workbook parts');
+  // IO-L2: sheet names made unique after the clean-up (Excel refuses duplicates), quotes at the ends and History avoided
+  const long = 'A'.repeat(31);
+  const y = await IO.writeXlsx(['CV', 'cv', '1/2', '1:2', long + 'x', long + 'y', "'q'", 'History'].map(name => ({ name, rows: [[1]] })));
+  const names = [...new TextDecoder('latin1').decode(y).matchAll(/<sheet name="([^"]*)"/g)].map(m => m[1]);
+  ok(JSON.stringify(names) === JSON.stringify(['CV', 'cv~2', '1_2', '1_2~2', long, 'A'.repeat(29) + '~2', 'q', 'History_']), 'IO-L2 sheet names: ' + names.join('|'));
+  ok(new Set(names.map(x => x.toLowerCase())).size === names.length && names.every(x => x.length <= 31), 'IO-L2 unique, at most 31 characters');
   ok(IO.toCsv({ rows: [['E', 'I'], [0.5, 1.25]] }, ';') === '\uFEFFE;I\r\n0,5;1,25\r\n', 'CSV with BOM, CRLF and decimal comma for ;');
   ok(IO.toCsv({ rows: [['E', 'I'], [0.5, 1.25]] }, ',') === '\uFEFFE,I\r\n0.5,1.25\r\n', 'CSV with decimal point for ,');
 }
 
+// last, so that a test run with one patch removed reaches the behaviour checks first
+ok(JSON.stringify(patchIds(tool)) === JSON.stringify(['IO-H2', 'IO-M2', 'IO-M2b', 'IO-H1', 'IO-H2b', 'IO-M1', 'IO-L1', 'IO-H4', 'IO-H4b', 'IO-H4c', 'IO-H4d', 'IO-L2']), 'recorded patches: ' + patchIds(tool).join(' '));
 console.log(`ok instrument-io: ${n} checks`);
