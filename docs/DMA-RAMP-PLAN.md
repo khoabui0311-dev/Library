@@ -1,6 +1,6 @@
 # Plan — DMA temperature ramp: phân tích + figure chuẩn paper
 
-Trạng thái: **PROPOSED** (2026-12-19), chờ owner duyệt các quyết định ở mục 8. Chưa có code.
+Trạng thái: **APPROVED SCOPE** (2026-12-19). Owner đã chốt các quyết định ở mục 8. Chưa có code.
 Mục tiêu: phân tích DMA temperature ramp (E′, E″, tan δ theo T) và xuất figure đạt yêu cầu tạp chí.
 Chạy được như **app riêng**; phần tính toán là tool trong Library để VitriFit (dòng `vitrifit2`, Codex, WP5)
 copy vào sau mà không phải viết lại.
@@ -52,14 +52,16 @@ Kết quả không hợp lệ thì trả `valid=false` kèm lý do và **không 
 |---|---|---|---|
 | 1 | Chuẩn hóa dữ liệu | `dma_ramp_table_v1` | T (°C, nhận K nếu người dùng khai báo), E′/E″ → Pa, tan δ đo được hoặc E″/E′. Cảnh báo khi tan δ đo được lệch so với E″/E′ |
 | 2 | Tách đoạn heating/cooling | `turning_point_hysteresis_v1` | Chỉ đề xuất từ cột T, ngưỡng khai báo rõ; người dùng xác nhận. Cùng định nghĩa với TH-01 |
-| 3 | Tα = đỉnh tan δ | `dma_tan_delta_peak_v1` | Giá trị lớn nhất **quan sát được**, duy nhất, nằm trong cửa sổ (không ở mép). Cùng định nghĩa với VitriFit TH-01 để kết quả hai bên khớp nhau |
-| 3b | (tùy chọn) Tα nội suy | `dma_tan_delta_peak_parabola_v1` | Đỉnh parabol qua 3 điểm quanh max, ghi riêng, không thay giá trị #3 |
+| 3a | Đề xuất các đỉnh tan δ | `dma_tan_delta_peak_candidates_v1` | Liệt kê **mọi** cực đại cục bộ quan sát được, kèm độ nổi (prominence) và dòng nguồn. Chỉ là đề xuất, không tự chọn |
+| 3 | Tα = đỉnh tan δ | `dma_tan_delta_peak_v1` | **Người dùng chọn** từng đỉnh, mỗi đỉnh một cửa sổ (Tα1, Tα2, …). Trong mỗi cửa sổ: giá trị lớn nhất quan sát được, duy nhất, không nằm ở mép. Cùng định nghĩa với VitriFit TH-01 để kết quả hai bên khớp nhau. Không có Tα nội suy |
 | 4 | Đỉnh E″ | `dma_loss_modulus_peak_v1` | Cùng quy tắc với #3 |
 | 5 | Onset của E′ | `storage_modulus_tangent_intersection_v1` | Hai đường OLS của log10(E′) theo T (vùng glassy và vùng chuyển pha) cắt nhau. Cùng điều kiện hợp lệ với TH-01 |
 | 6 | Chiều cao, FWHM của đỉnh tan δ | `dma_tan_delta_peak_shape_v1` | Dùng `measure_window`; người dùng chọn baseline |
-| 7 | E′ glassy, E′ cao su | `dma_modulus_at_temperature_v1` | Nội suy tuyến tính tại T người dùng chọn, hoặc trung bình trong cửa sổ có báo SD và độ dốc. Cảnh báo khi "plateau" không phẳng (quan trọng với vitrimer) |
-| 8 | Mật độ liên kết ngang ν, Mc | `rubber_elasticity_affine_v1` | ν = E′/(3RT) với T tính bằng K (nếu là G′/shear thì ν = G′/(RT)); Mc = ρ/ν khi người dùng nhập ρ. Ghi rõ giả định: mạng affine, không nén được, plateau ở trạng thái cân bằng. Đây là **ước tính** |
+| 7 | E′ glassy, E′ cao su | `dma_modulus_at_temperature_v1` | **Người dùng tự chọn** T (nội suy tuyến tính) hoặc cửa sổ (trung bình, có báo SD và độ dốc). Không có giá trị mặc định kiểu Tα + x °C. Cảnh báo khi "plateau" không phẳng (quan trọng với vitrimer) |
+| 8 | Mật độ liên kết ngang ν, Mc | `rubber_elasticity_affine_v1` | Kiểu đo **tensile**: ν = E′/(3RT) với T tính bằng K (shear/G′ không làm trong P1–P4); Mc = ρ/ν khi người dùng nhập ρ. Ghi rõ giả định: mạng affine, không nén được, plateau ở trạng thái cân bằng. Đây là **ước tính** |
 | 9 | Điều kiện đo | `dma_conditions_v1` | Tần số, biên độ biến dạng, kiểu đo (người dùng nhập); tốc độ gia nhiệt tính được nếu có cột thời gian |
+
+| 10 | Trung bình replicate | `dma_replicate_summary_v1` | **Chỉ khi người dùng bật** và tự chọn các mẫu cần gộp: mean, SD, n cho từng đại lượng. Bảng riêng từng mẫu vẫn giữ nguyên |
 
 **Test:** dữ liệu tổng hợp có đáp án biết trước (E′ dạng sigmoid, đỉnh tan δ Gaussian/Lorentz) cộng các
 trường hợp biên: nhiễu, hai đỉnh tan δ, đỉnh nằm ở mép cửa sổ, đoạn làm nguội, dữ liệu theo Kelvin,
@@ -74,14 +76,19 @@ Hình hiển thị trên màn hình và file xuất dùng **cùng một renderer
 - **F1:** một mẫu. E′ (log, trục trái) và tan δ (trục phải). Có thể đánh dấu Tα và onset.
 - **F2:** so sánh nhiều mẫu. Hai panel xếp chồng, chung trục T: E′ (log) ở trên, tan δ ở dưới. Nhãn (a)/(b).
 - **F3:** E′, E″ (log, trục trái) và tan δ (trục phải).
-- **F4:** tóm tắt Tα và ν theo mẫu. Hiển thị từng replicate dạng điểm; nếu owner chọn thì thêm mean ± SD.
+- **F4:** tóm tắt Tα và ν theo mẫu. Hiển thị từng replicate dạng điểm; thêm mean ± SD chỉ khi người dùng bật tính trung bình.
+
+Có thể đánh dấu nhiều Tα (Tα1, Tα2, …) trên F1–F3.
 
 **Thông số xuất:**
 - Rộng 85 mm (1 cột), 120 mm (1.5 cột), 178 mm (2 cột); chiều cao tùy chỉnh. Dùng `save_exact`.
 - Font sans 7–8 pt, nét 0.75–1 pt, tick hướng vào trong, palette an toàn cho người mù màu.
 - Nhãn đúng ký hiệu: `E′ (MPa)`, `tan δ`, `Temperature (°C)`.
 - Định dạng: SVG/PDF dạng vector (font TrueType nhúng, `fonttype 42`), TIFF 600 dpi (LZW), PNG 300/600 dpi.
-- Chạy preflight theo profile ACS có sẵn; tạp chí khác trả `UNKNOWN`. Thêm profile mới là việc riêng.
+- Chạy preflight theo profile ACS có sẵn (owner: chỉ cần ACS). Preflight chỉ **cảnh báo**, không chặn xuất file.
+- **Advanced settings** trong Figure: người dùng đổi được kích thước (mm), font và cỡ chữ, độ dày nét, kích thước marker,
+  màu từng đường, giới hạn trục và tick (đều/log, hướng, độ dài), nhãn trục, legend (vị trí, khung, cột), nhãn panel,
+  DPI và định dạng xuất. Thay đổi lưu trong project và lưu được thành format dùng lại.
 - Seal bằng `figure_bundle` (hash dữ liệu + spec + phiên bản) và xuất kèm CSV đúng dữ liệu đã vẽ.
 - Lưu và áp lại định dạng hình (giống `.vstyle`) qua template registry.
 
@@ -130,11 +137,13 @@ Sửa luôn các điểm từ review ngày 2026-12-19:
 - **ν của vitrimer:** plateau có thể không cân bằng do trao đổi liên kết. Engine phải cảnh báo theo độ dốc
   của plateau, không đưa ra số mà không kèm điều kiện.
 
-## 8. Cần owner quyết trước PR1
+## 8. Quyết định của owner
 
-1. **T cho plateau cao su mặc định:** Tα + 30 °C, Tα + 50 °C, hay luôn để người dùng tự chọn?
-2. **Tα:** chỉ dùng đỉnh quan sát (giống TH-01), hay thêm Tα nội suy parabol làm giá trị phụ?
-3. **Replicate:** chỉ hiển thị riêng từng mẫu, hay cho phép bảng mean ± SD khi người dùng tự bật?
-4. **Tạp chí đích** cho preflight ngoài ACS (ví dụ Polymer Chemistry, Macromolecules…)?
-5. **Kiểu đo chính:** tensile/film (E′) hay shear (G′)? Điều này quyết định hệ số 3 trong công thức ν.
-6. **File mẫu:** cấu trúc cột từ máy DMA đang dùng (số liệu có thể là giả).
+Owner đã chốt ngày 2026-12-19:
+
+1. **T của plateau cao su:** người dùng tự chọn, không có mặc định.
+2. **Tα:** lấy đỉnh tan δ quan sát được; có thể có nhiều đỉnh, người dùng chọn đỉnh nào (Tα1, Tα2, …).
+3. **Replicate:** có bảng mean ± SD, nhưng chỉ khi người dùng chọn tính trung bình.
+4. **Tạp chí:** chỉ ACS. Figure có Advanced settings để người dùng tự đổi định dạng.
+5. **Kiểu đo:** tensile, E′ → ν = E′/(3RT).
+6. **File mẫu:** để sau. P1 dùng ánh xạ cột thủ công cho CSV/XLSX.
