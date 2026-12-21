@@ -9,9 +9,13 @@ from rel_inputs import kinetic_inputs, require_unique_curves, eligibility_for_sa
 
 def fit_observed_window(rows, lo, hi, index):
     """Regress observed intervals in one inclusive Celsius window, retaining membership."""
+    if not (math.isfinite(lo) and math.isfinite(hi) and lo <= hi):
+        raise ValueError("Expected a finite ordered temperature window")
     membership=[]
     points=[]
     for r in rows:
+        if not math.isfinite(r["temperature_c"]) or r["temperature_c"] <= -273.15:
+            raise ValueError("Temperatures must be finite and above absolute zero")
         if r["parent_excluded"]:
             reason="outside_parent_window"
         elif not lo<=r["temperature_c"]<=hi:
@@ -20,6 +24,8 @@ def fit_observed_window(rows, lo, hi, index):
             reason=r["observed"]["status"]
         else:
             reason=None
+            if not math.isfinite(r["reference_time_s"]) or r["reference_time_s"] < 0:
+                raise ValueError("Invalid reference time")
             points.append(r)
         membership.append({"run_id":r["run_id"],"revision_id":r["revision_id"],
                            "included":reason is None,"reason":reason})
@@ -85,6 +91,8 @@ def fit_observed_window(rows, lo, hi, index):
         warnings.append("Two-temperature slope only; R² and conditional Ea uncertainty withheld.")
         return result
     sst=math.fsum(v*v for v in dy)
+    if any(not math.isfinite(p[key]) for p in points for key in ("ln_interval", "x_1000_per_k")):
+        raise ValueError("Invalid transformed observation")
     raw_y=[p["ln_interval"] for p in points]
     ym=math.fsum(raw_y)/len(raw_y)
     obs_sst=math.fsum((y-ym)**2 for y in raw_y)

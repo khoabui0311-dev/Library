@@ -6,18 +6,30 @@ from scipy.optimize import curve_fit
 R_GAS = 8.314462  # J/mol*K
 
 
-def _validated_inputs(temps_C, values, minimum):
-    """Require finite physical arrays and enough distinct temperatures."""
+def physical_pairs(temps_C, values):
+    """Validate before grouping, pairing or converting to Kelvin."""
     try:
         temperatures = np.asarray(temps_C, dtype=float)
         values = np.asarray(values, dtype=float)
-    except (TypeError, ValueError):
-        return None
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Expected numeric temperature and relaxation time vectors") from exc
     if (temperatures.ndim != 1 or values.ndim != 1
-            or temperatures.shape != values.shape or len(values) < minimum
-            or not np.all(np.isfinite(temperatures)) or not np.all(np.isfinite(values))
-            or np.any(temperatures <= -273.15) or np.any(values <= 0)
-            or np.unique(temperatures).size < minimum):
+            or temperatures.shape != values.shape):
+        raise ValueError("Temperature and relaxation time must be matching vectors")
+    if not np.all(np.isfinite(temperatures)) or np.any(temperatures <= -273.15):
+        raise ValueError("Temperatures must be finite and above absolute zero")
+    if not np.all(np.isfinite(values)) or np.any(values <= 0):
+        raise ValueError("Relaxation times must be finite and positive")
+    return temperatures, values
+
+
+def _validated_inputs(temps_C, values, minimum):
+    """Keep the original engine's None result on invalid or insufficient data."""
+    try:
+        temperatures, values = physical_pairs(temps_C, values)
+    except ValueError:
+        return None
+    if np.unique(temperatures).size < minimum:
         return None
     return temperatures + 273.15, values
 

@@ -37,10 +37,24 @@ def retained(revision):
             or not all(_finite(v) and v > 0 for v in g)
             or any(b <= a for a,b in zip(t,t[1:]))):
         raise ValueError("Retained time must be finite, nonnegative and increasing; modulus finite and positive")
+    # Compressed imports may have removed excluded workbook rows already.
+    if "raw_indices" in revision:
+        validate_indices(revision["raw_indices"], len(time))
+        indices = [int(revision["raw_indices"][i]) for i in indices]
     return indices, t, g
 
 
+def validate_indices(indices, count):
+    if (len(indices) != count or count < 2
+            or any(isinstance(i, bool) or not isinstance(i, (int, np.integer)) or i < 0 for i in indices)
+            or any(b <= a for a, b in zip(indices, indices[1:]))):
+        raise ValueError("Expected matching, strictly increasing original row indices")
+
+
 def observed_crossing(indices, t, g, fraction):
+    validate_indices(indices, len(t))
+    if len(g) != len(t):
+        raise ValueError("Time and modulus must be matching vectors")
     target = g[0]*fraction
     if not math.isfinite(target) or not 0 < target < g[0]:
         return _blank("invalid_observations", "Threshold outside numeric range")

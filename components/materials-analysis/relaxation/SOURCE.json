@@ -110,6 +110,8 @@
     "Array columns instead of requiring a DataFrame. Duplicate groupby mean remains in the legacy VitriFit subclass. Explicit selections mark preprocessing as manual.",
     "Injectable SciPy optimizer bindings and spectrum thread context preserve application runtime controls. No sklearn or alternate spectrum solver.",
     "Only Arrhenius and VFT methods extracted from KineticsEngine. Optional ANA-OLS-01 for compatible mean regressions.",
-    "Isolate bounded crossing root after fit verification, observed-window regression and TTS overlap from storage, provenance checks and exports."
+    "Isolate bounded crossing root after fit verification, observed-window regression and TTS overlap from storage, provenance checks and exports.",
+    "Validate matching physical observations before pairing, fitting and diagnostics. Preserve the core KineticsEngine invalid-input contract.",
+    "Allow an injected crossing diagnostic before downsampling and original row indices on compressed revisions."
   ]
 }

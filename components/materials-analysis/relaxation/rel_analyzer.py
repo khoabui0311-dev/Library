@@ -9,6 +9,13 @@ from rel_processing import DataProcessor
 from rel_quality import AutoEngine
 from rel_optimization import fit_prony_multistart, residual_diagnostics
 
+
+def validate_temperature(temp, Tg=None):
+    for value in (temp,) if Tg is None else (temp, Tg):
+        if not np.isscalar(value) or not np.isfinite(value) or value <= -273.15:
+            raise ValueError("Temperatures must be finite and above absolute zero")
+
+
 class CurveAnalyzer:
     processor_type = DataProcessor
     _curve_fit = staticmethod(curve_fit)
@@ -50,6 +57,13 @@ class CurveAnalyzer:
             raise ValueError('Plateau fitting requires Maxwell, Single_KWW or Two-Maxwell (Prony)')
         if plateau_mode == 'Fixed' and (not np.isfinite(fixed_plateau) or fixed_plateau < 0):
             raise ValueError('Fixed plateau must be finite and nonnegative (MPa)')
+        validate_temperature(temp, Tg)
+        t_raw = np.asarray(df_raw['Time'], dtype=float)
+        g_raw = np.asarray(df_raw['Modulus'], dtype=float)
+        if t_raw.ndim != 1 or t_raw.shape != g_raw.shape:
+            raise ValueError("Time and modulus must be matching vectors")
+        if not np.all(np.isfinite(t_raw)) or not np.all(np.isfinite(g_raw)):
+            raise ValueError("Time and modulus must be finite")
         # --- PHYSICS BARRIER CHECK ---
         if Tg is not None:
             if temp < Tg:
@@ -59,9 +73,6 @@ class CurveAnalyzer:
                     'Reason': 'GLASSY / FROZEN (Below Tg)',
                     'Auto_Explanation': f"Temperature ({temp}°C) is below Tg ({Tg}°C). Excluded by the selected below-Tg analysis policy."
                 }
-
-        t_raw = np.asarray(df_raw['Time'])
-        g_raw = np.asarray(df_raw['Modulus'])
 
         # 1. Processing
         t_full, g_full, G0 = self.processor.trim_curve(t_raw, g_raw, max_points=None)
@@ -83,6 +94,7 @@ class CurveAnalyzer:
         The first observation must be the original retained reference. This path is
         used for controlled sampling/window sensitivity, preserving loading time.
         """
+        validate_temperature(temp, Tg)
         t, g = np.asarray(t, dtype=float), np.asarray(g, dtype=float)
         if (t.ndim != 1 or t.shape != g.shape or len(t) < 8 or
                 not np.all(np.isfinite(t)) or not np.all(np.isfinite(g)) or

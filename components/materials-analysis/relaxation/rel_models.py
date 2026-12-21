@@ -1,6 +1,6 @@
 # VitriFit © 2025 Vo Khoa Bui. Academic and Research License. See LICENSE and SOURCE.json.
 import numpy as np
-from rel_decay import prony_log_decay
+from rel_decay import prony_log_decay, require_taus
 
 class TwoMaxwell:
     """Two parallel Maxwell arms; fraction is of relaxing modulus at loading."""
@@ -26,6 +26,7 @@ class TwoMaxwell:
 class Maxwell:
     def func(self, t, tau):
         # Safety: Prevent division by zero
+        require_taus(tau)
         tau = max(tau, 1e-12)
         # Data is pre-normalized, so G0=1.0
         return np.exp(-(t / tau))
@@ -44,6 +45,7 @@ class SingleKWW:
     def func(self, t, tau, beta):
         # Safety: Take abs(t) to prevent negative power errors during fitting
         t_safe = np.abs(t)
+        require_taus(tau)
         tau = max(tau, 1e-12)
         # Data is pre-normalized, so G0=1.0
         return np.exp(-((t_safe / tau) ** beta))
@@ -59,6 +61,7 @@ class SingleKWW:
 class DualKWW:
     def func(self, t, A, tau1, beta1, tau2, beta2):
         t_safe = np.abs(t)
+        require_taus(tau1, tau2)
         tau1 = max(tau1, 1e-12)
         tau2 = max(tau2, 1e-12)
 

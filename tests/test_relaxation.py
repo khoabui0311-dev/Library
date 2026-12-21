@@ -130,3 +130,60 @@ def test_spectrum_single_mode_and_tail():
     assert sum(result['weights']) == pytest.approx(2., rel=.02)
     flat = spectrum.solve_spectrum(t, np.ones_like(g), 10, .1, True)
     assert flat['tail_provenance']['status'] == 'ignored_above_90_percent'
+
+
+@pytest.mark.parametrize("temps, times", [
+    ([10, 20], [4, 3, 2]), ([10, 20, 30], [4, 3]), ([[10], [20]], [[4], [3]]),
+    ([-273.15, 20], [3, 2]), ([-274, 20], [3, 2]), ([10, np.nan], [3, 2]),
+    ([10, np.inf], [3, 2]), ([10, 20], [3, np.nan]), ([10, 20], [3, np.inf]),
+    ([10, 20], [3, 0]), ([10, 20], [3, -1]),
+])
+def test_reject_invalid_kinetic_observations_before_pairing(temps, times):
+    for policy in (kin.MEAN_POLICY, kin.LEGACY_POLICY):
+        with pytest.raises(ValueError):
+            kin.fit_arrhenius(temps, times, policy)
+        with pytest.raises(ValueError):
+            kin.r2_diagnostics(None, temps, times, policy)
+    with pytest.raises(ValueError):
+        kin.temperature_means(temps, times)
+    assert kin.KineticsEngine().fit_arrhenius(temps, times) is None
+    assert kin.KineticsEngine().fit_vft(temps, times) is None
+
+
+@pytest.mark.parametrize("bad", [-273.15, -300., np.inf, np.nan])
+def test_reject_impossible_temperature_at_all_fit_boundaries(bad, trimmed):
+    t, g = trimmed
+    with pytest.raises(ValueError, match="absolute zero"):
+        fit.analyze_selected(t, g, bad)
+    with pytest.raises(ValueError, match="absolute zero"):
+        fit.CurveAnalyzer().fit_retained(bad, t, g/g[0], g[0], "Maxwell")
+    with pytest.raises(ValueError, match="absolute zero"):
+        fit.CurveAnalyzer().fit_one_temp(90, dict(Time=t, Modulus=g), Tg=bad)
+
+
+def test_no_implicit_dropping_or_invalid_model_times(trimmed):
+    t, g = trimmed
+    for invalid in (g[:-1], np.r_[np.nan, g[1:]], np.r_[g[1:], np.inf]):
+        with pytest.raises(ValueError):
+            fit.analyze_selected(t, invalid, 90)
+        with pytest.raises(ValueError):
+            fit.CurveAnalyzer().fit_one_temp(90, dict(Time=t, Modulus=invalid))
+    for invalid in (0, -1, np.inf, np.nan):
+        with pytest.raises(ValueError):
+            fit.conditional_relaxation(fit.PRONY, t, [.5, 1, invalid], t[0])
+    assert kin.fit_arrhenius([], []) is None
+
+
+def test_compressed_rows_and_mask_before_fit_sampling():
+    t = np.arange(12.)
+    g = np.exp(-t/4.5)
+    revision = dict(time_s=t.tolist(), modulus_mpa=g.tolist(), mask=[False]+[True]*11,
+                    raw_indices=[i if i < 6 else i+3 for i in range(12)])
+    ids, time, modulus = cross.retained(revision)
+    _, tau, raw, _ = fit.analyze_selected(time, modulus, 70., "Maxwell",
+        crossing=lambda x, y: cross.observed_crossing(ids, x, y, 1/math.e))
+    assert tau == pytest.approx(4.5)
+    assert raw["status"] == "masked_bracket" and raw["bracket_raw_indices"] == [5, 9]
+    assert raw["elapsed_interval_s"] is None
+    with pytest.raises(ValueError):
+        cross.retained({**revision, "raw_indices": ids})

@@ -7,7 +7,7 @@ from collections import defaultdict
 import numpy as np
 from scipy.stats import linregress
 
-from rel_kinetics import KineticsEngine, R_GAS
+from rel_kinetics import KineticsEngine, R_GAS, physical_pairs
 
 MEAN_POLICY = "equal_temperature_mean_ln_tau_v1"
 LEGACY_POLICY = "legacy_all_observations_v0"
@@ -33,6 +33,7 @@ def policy_settings(settings, *, historical=False):
 
 def temperature_means(temps, taus):
     """Exact measured-temperature groups; no interpolation or rounding."""
+    temps, taus = physical_pairs(temps, taus)
     groups = defaultdict(list)
     for temp, tau in zip(temps, taus):
         groups[float(temp)].append(math.log(float(tau)))
@@ -45,7 +46,7 @@ def fit_arrhenius(temps, taus, policy=MEAN_POLICY, *, ols=None):
     """Fit equal-weight mean log-tau per temperature, or reproduce legacy fit."""
     validate_policy(policy)
     if policy == LEGACY_POLICY:
-        return KineticsEngine().fit_arrhenius(temps, taus)
+        return KineticsEngine().fit_arrhenius(*physical_pairs(temps, taus))
     means = temperature_means(temps, taus)
     if len(means) < 2:
         return None
@@ -79,6 +80,7 @@ def r2_diagnostics(fit, temps, taus, policy):
     not a second fitted model. It can be negative. For <=2 distinct
     temperatures, neither diagnostic is reported.
     """
+    temps, taus = physical_pairs(temps, taus)
     basis = "temperature_means" if policy == MEAN_POLICY else "individual_observations"
     result = {"r2_basis": basis, "r2_regression": None, "r2_observations": None}
     if fit is None or len(set(temps)) <= 2:
