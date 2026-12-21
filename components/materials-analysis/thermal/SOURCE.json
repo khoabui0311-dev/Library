@@ -1,0 +1,61 @@
+{
+  "repository": "khoabui0311-dev/K-Vitrimer-Analysis",
+  "commit": "ab7d22a4de64b418031352cc420308f125e0709e",
+  "license": "Academic and Research License (LICENSE)",
+  "license_git_blob_sha": "13d34db5932230b9ed4e6c7e9afab26558d7862c",
+  "authorization": "Owner task TH-01 to TH-06 (TGA and DSC), 2026-12-21",
+  "components": {
+    "tga_exact.py": {
+      "from": "vitrifit2/tga_onset_core.py",
+      "git_blob_sha": "d696c5d4d2dec729ced05bf627cf1327d8380ad6",
+      "changes": "Unique-minimum and tie-tolerance checks moved into shared helpers. Same results and refusal codes."
+    },
+    "tga_maxdtg.py": {
+      "from": "vitrifit2/tga_maxdtg_onset.py",
+      "git_blob_sha": "7ecea4b1bfbbbb0734c9f37ea64656190658ac82",
+      "changes": "Module constants renamed. The duplicate minimum search now uses the shared helper."
+    },
+    "tga_steps.py": {
+      "from": "vitrifit2/tga_mass_loss_steps.py",
+      "git_blob_sha": "798431cb61963fb6bd14404a00b7eed3c7c911ff",
+      "changes": "Module constants and private helpers renamed."
+    },
+    "tga_tools.py": {
+      "from": "vitrifit2/numeric_tga.py",
+      "commit": "246185fb4c0ddfe42abae657d85e7584a12fdc1a",
+      "git_blob_sha": "e5c763a05c2d777b2924dca45a807c88c4e28506",
+      "changes": "New reusable functions. Threshold, dm/dt and supplied-DTG policies follow archived TH-02 (tag archive/2026-12/feature/th-02-tga-ftir), recomputed in exact arithmetic. Residue at a temperature is new."
+    },
+    "thermal_segments.py": {
+      "from": "vitrifit2/thermal_analysis.py",
+      "git_blob_sha": "3fc19a1ac8039640b5e5e330d08d5d647c0e8626",
+      "lines": {
+        "_threshold": "104-108",
+        "_row_int": "111-114",
+        "propose_segments": "117-160",
+        "_window_slice": "163-182",
+        "_fit_line": "185-196"
+      },
+      "changes": "Functions verbatim."
+    },
+    "dsc_midpoint.py": {
+      "from": "vitrifit2/thermal_analysis.py",
+      "git_blob_sha": "3fc19a1ac8039640b5e5e330d08d5d647c0e8626",
+      "lines": {
+        "_midpoint": "306-378",
+        "analyze_dsc_window": "381-428"
+      },
+      "changes": "Functions verbatim."
+    },
+    "thermal_linear_peak.py": {
+      "from": "vitrifit2/linear_peak.py",
+      "git_blob_sha": "a9c29e5f7f6fc8248d9a7084272b7f304143ca7e",
+      "changes": "Function verbatim."
+    },
+    "dsc_tools.py": {
+      "from": "vitrifit2/numeric_thermal.py",
+      "git_blob_sha": "65c33d81333b3a459ab74268c41346a1df577851",
+      "changes": "Event, enthalpy and apparent heat-capacity arithmetic extracted from the workbook adapter. Onset, endset and cycle numbering are new."
+    }
+  }
+}
