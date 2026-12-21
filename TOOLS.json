@@ -598,6 +598,130 @@
         "sources/phong-sciplot/original/sciplot/LICENSE"
       ],
       "example": "import json\nimport kpa_sciplot_project as spj\np = spj.Project(locale_dec=\",\")                     # add engine=kpa_sciplot_studio to draw\nbook = p.paste_new_book(\"Time\\tI\\tSD\\ns\\tmA\\t\\n0\\t1,5\\t0,1\\n1\\t2,5\\t0,2\\n2\\t3,5\\t0,1\\n\")\ng = p.plot(\"linesymbol\", book[\"id\"], name=\"Calibration\")\np.set_axes(g[\"id\"], y_min=0, y_label=\"I (mA)\")\np.set_legend(g[\"id\"], pos=\"upper left\", frame=True)\np.apply_template(g[\"id\"], \"Bài báo 1 cột (3.3 × 2.6 in, sans 8)\")\nsaved = p.to_json()                                  # the web app's .sciplot.json\np.undo()\nq = spj.Project(); q.load(saved)\nif q.P[\"graphs\"][0][\"series\"] != [{\"x\": \"A\", \"y\": \"B\", \"yerr\": \"C\"}] or q.P[\"graphs\"][0][\"size\"] != [3.3, 2.6]: raise SystemExit(\"project\")\npd = p.plot_details(g[\"id\"])                        # the Plot Details dialog as a session\npd.edit(marker=\"square\", fit=\"linear\")\npd.ok()\nif p.by_id(g[\"id\"])[\"series\"][0].get(\"marker\") != \"square\" or p.by_id(g[\"id\"])[\"series\"][0].get(\"fit\") != \"linear\": raise SystemExit(\"plot details\")\nprint(\"ok\", p.project_filename(), \"graphs\", [x[\"name\"] for x in q.P[\"graphs\"]], \"undo steps\", len(p.undo_stack))\n"
+    },
+    {
+      "id": "REL-FIT-01",
+      "file": "toolbox/kpa_rel_fit.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "Fit Maxwell, single or dual KWW and two-Maxwell Prony curves with retained loading time.",
+      "module": "components/materials-analysis/relaxation/rel_fit.py",
+      "entry_points": [
+        "analyze_selected(t, g, temperature_c, model=\"Single_KWW\", plateau_mode=\"Zero\", fixed_plateau_mpa=0, component=\"characteristic\")",
+        "conditional_relaxation(name, t, params, reference_time)",
+        "CurveAnalyzer().fit_retained(temp, t, g, G0, fit_model, plateau_mode=\"Zero\", fixed_plateau=0., Tg=None)",
+        "CurveAnalyzer().fit_one_temp(temp, df_raw, Tg=None, fit_model=None, plateau_mode=\"Zero\", fixed_plateau=0.)",
+        "relaxation_crossing(t, g)"
+      ],
+      "returns": "Selected fit gives (definition, tau_s, raw_1e, analysis). Analysis includes Raw, Fits, Preprocessing, flags, covariance and optimizer diagnostics. Conditional prediction is a ratio.",
+      "third_party": [
+        "numpy",
+        "scipy"
+      ],
+      "limits": "Selected input requires >=8 ordered times (s), positive modulus (MPa), °C. Choose fast/slow for dual modes. Dual_KWW only supports Zero. Automatic trim requires unique timestamps or a host group_duplicate_times override. The raw first-reference 1/e interval does not check masked gaps.",
+      "validation": "Pending qualification. Synthetic cases in tests/test_relaxation.py. Independent scientific review deferred.",
+      "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@7db03ece91e1172284259defcbaa5ffbc7af36f7 (see components/materials-analysis/relaxation/SOURCE.json).",
+      "license_files": [
+        "components/materials-analysis/relaxation/LICENSE"
+      ],
+      "example": "import numpy as np\nfrom kpa_rel_fit import analyze_selected\nt = np.arange(20.)\ndefinition, tau, raw, analysis = analyze_selected(t, 3*np.exp(-t/5), 100., \"Maxwell\")\nassert abs(tau-5) < 1e-5 and analysis[\"Valid\"]\nprint(\"ok\", definition)\n"
+    },
+    {
+      "id": "REL-CROSS-01",
+      "file": "toolbox/kpa_rel_crossings.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "Determine observed intervals and bounded fitted threshold roots with original row masks.",
+      "module": "components/materials-analysis/relaxation/rel_crossings.py",
+      "entry_points": [
+        "retained(revision)",
+        "observed_crossing(indices, t, g, fraction)",
+        "model_crossing(model, params, t, fraction, indices, plateau, intrinsic)"
+      ],
+      "returns": "retained gives (indices, t, g). Observed gives status, reason, bracket and times in seconds. Model gives (diagnostic, intrinsic tau, plateau fraction).",
+      "third_party": [
+        "numpy",
+        "scipy"
+      ],
+      "limits": "Use retained() on time_s, modulus_mpa and mask lists before evaluating. Caller verifies model parameters, intrinsic tau and plateau G_inf/G_ref against the same revision. No extrapolation.",
+      "validation": "Pending qualification. Synthetic cases in tests/test_relaxation.py. Independent scientific review deferred.",
+      "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@7db03ece91e1172284259defcbaa5ffbc7af36f7 (see components/materials-analysis/relaxation/SOURCE.json).",
+      "license_files": [
+        "components/materials-analysis/relaxation/LICENSE"
+      ],
+      "example": "from kpa_rel_crossings import retained, observed_crossing\nrows = retained(dict(time_s=[1, 3], modulus_mpa=[4, 1], mask=[True, True]))\ncross = observed_crossing(*rows, 0.5)\nassert abs(cross[\"elapsed_interval_s\"]-4/3) < 1e-12\nprint(\"ok\", cross[\"status\"])\n"
+    },
+    {
+      "id": "REL-KIN-01",
+      "file": "toolbox/kpa_rel_kinetics.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "Select eligible observations and fit Arrhenius, VFT and observed interval windows.",
+      "module": "components/materials-analysis/relaxation/rel_windows.py",
+      "entry_points": [
+        "kinetic_inputs(runs, observable=\"tau\", windows=None)",
+        "fit_arrhenius(temps, taus, policy=MEAN_POLICY, *, ols=None)",
+        "KineticsEngine().fit_vft(temps_C, taus)",
+        "fit_observed_window(rows, lo, hi, index)"
+      ],
+      "returns": "Eligibility groups plus audit. Fits give Params, Plot and R2 or None. Observed windows include membership, Ea_kj_mol, uncertainties, warnings and status.",
+      "third_party": [
+        "numpy",
+        "scipy"
+      ],
+      "limits": "Supply physical temperatures (°C > -273.15), positive seconds and verified selections. Ea in kJ/mol, VFT T0 in K. Exact equal-temperature log means by default for Arrhenius. Optional ols accepts ANA-OLS-01 fit_xy. VFT requires four distinct temperatures. No uncertainty propagation from fitted tau.",
+      "validation": "Pending qualification. Synthetic cases in tests/test_relaxation.py. Independent scientific review deferred.",
+      "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@7db03ece91e1172284259defcbaa5ffbc7af36f7 (see components/materials-analysis/relaxation/SOURCE.json).",
+      "license_files": [
+        "components/materials-analysis/relaxation/LICENSE"
+      ],
+      "example": "from kpa_rel_kinetics import fit_arrhenius\nfit = fit_arrhenius([50, 50, 80], [4, 9, 2])\nassert len(fit[\"Plot\"][\"x\"]) == 2 and fit[\"Ea\"] > 0\nprint(\"ok\", fit[\"Ea\"])\n"
+    },
+    {
+      "id": "REL-TTS-01",
+      "file": "toolbox/kpa_rel_tts.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "Shift fitted curves by tau ratios and measure pairwise overlap without bridging excluded rows.",
+      "module": "components/materials-analysis/relaxation/rel_tts.py",
+      "entry_points": [
+        "TTSEngine().generate_mastercurve(results, ref_temp=None, ref_curve_id=None, normalization=\"observed\", component=\"slow\")",
+        "overlap(a, b)"
+      ],
+      "returns": "Master_t (s), Master_g (ratio or MPa), shift and vertical factors, reference details and warning. overlap reports supported fraction and RMSE.",
+      "third_party": [
+        "numpy"
+      ],
+      "limits": "Supply comparable successful CurveAnalyzer records with unique Curve_ID, Temp (°C), time in seconds and G0 in MPa. Pass (shifted time, modulus, retained indices) arrays to overlap. No optimization or proof of superposition.",
+      "validation": "Pending qualification. Synthetic cases in tests/test_relaxation.py. Independent scientific review deferred.",
+      "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@7db03ece91e1172284259defcbaa5ffbc7af36f7 (see components/materials-analysis/relaxation/SOURCE.json).",
+      "license_files": [
+        "components/materials-analysis/relaxation/LICENSE"
+      ],
+      "example": "import numpy as np\nfrom kpa_rel_tts import TTSEngine\ndef row(temp, tau):\n    return dict(Temp=temp, Valid=True, Best_Model=\"Maxwell\", Curve_ID=str(temp),\n                Fits={\"Maxwell\":dict(success=True, popt=[tau])},\n                Raw=dict(t=np.array([0., tau]), g=np.array([1., np.exp(-1)]), G0=2.))\nm = TTSEngine().generate_mastercurve([row(60, 10.), row(80, 5.)], ref_curve_id=\"80\")\nassert m[\"Shifts\"][\"60\"] == 2.\nprint(\"ok\", m[\"Tau_ref\"])\n"
+    },
+    {
+      "id": "REL-SPECTRUM-01",
+      "file": "toolbox/kpa_rel_spectrum.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "Invert positive moduli with the v2 augmented NNLS fixed-alpha relaxation spectrum.",
+      "module": "components/materials-analysis/relaxation/rel_spectrum.py",
+      "entry_points": [
+        "solve_spectrum(t, g, modes, alpha, subtract_tail, *, thread_context=...)"
+      ],
+      "returns": "Discrete tau_s, weights and reconstruction in input modulus units, estimated_plateau, relative_rmse, KKT diagnostics and tail_provenance.",
+      "third_party": [
+        "numpy",
+        "scipy"
+      ],
+      "limits": "At least three increasing nonnegative times (s), positive finite G (MPa), 10–100 bins, alpha 1e-6 to 100. Discrete weights, no density or L-curve selection. Host can supply a single-thread context factory as in VitriFit. Tail subtraction is heuristic.",
+      "validation": "Pending qualification. Synthetic cases in tests/test_relaxation.py. Independent scientific review deferred.",
+      "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@7db03ece91e1172284259defcbaa5ffbc7af36f7 (see components/materials-analysis/relaxation/SOURCE.json).",
+      "license_files": [
+        "components/materials-analysis/relaxation/LICENSE"
+      ],
+      "example": "from kpa_rel_spectrum import solve_spectrum\ns = solve_spectrum([0, 1, 2, 4], [2, 1.5, 1, 0.6], 10, .1, False)\nassert len(s[\"weights\"]) == 10 and min(s[\"weights\"]) >= 0\nprint(\"ok\", s[\"diagnostics\"][\"solver\"])\n"
     }
   ]
 }

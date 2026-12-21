@@ -1,0 +1,108 @@
+# VitriFit © 2025 Vo Khoa Bui. Academic and Research License. See LICENSE and SOURCE.json.
+import math
+
+import numpy as np
+from scipy.optimize import brentq
+from rel_decay import conditional_relaxation
+
+
+THRESHOLDS = {"one_over_e": (1/math.e, "1/e"),
+              "two_over_e": (2/math.e, "2/e"),
+              "half": (.5, "1/2"),
+              "ten_percent": (.1, "1/10")}
+
+
+def _blank(status, reason=None):
+    return {"status": status, "reason": reason, "elapsed_interval_s": None,
+            "crossing_time_s": None, "bracket_raw_indices": None,
+            "bracket_time_s": None, "bracket_modulus_mpa": None}
+
+
+def _finite(v):
+    try:
+        return type(v) in (float, int) and math.isfinite(v)
+    except OverflowError:
+        return False
+
+
+def retained(revision):
+    time, modulus, mask = (revision[k] for k in ("time_s", "modulus_mpa", "mask"))
+    if not (len(time) == len(modulus) == len(mask)):
+        raise ValueError("Pinned observation lengths disagree")
+    indices = [i for i, keep in enumerate(mask) if keep]
+    if len(indices) < 2:
+        raise ValueError("At least two retained observations are required")
+    t, g = [time[i] for i in indices], [modulus[i] for i in indices]
+    if (not all(_finite(v) and v >= 0 for v in t)
+            or not all(_finite(v) and v > 0 for v in g)
+            or any(b <= a for a,b in zip(t,t[1:]))):
+        raise ValueError("Retained time must be finite, nonnegative and increasing; modulus finite and positive")
+    return indices, t, g
+
+
+def observed_crossing(indices, t, g, fraction):
+    target = g[0]*fraction
+    if not math.isfinite(target) or not 0 < target < g[0]:
+        return _blank("invalid_observations", "Threshold outside numeric range")
+    below = [v <= target for v in g]
+    crossings = [i for i in range(len(g)-1) if not below[i] and below[i+1]]
+    if not crossings:
+        return _blank("not_reached", "No retained observation reaches threshold")
+    i = crossings[0]
+    if len(crossings) != 1 or not all(below[i+1:]):
+        return _blank("ambiguous", "Multiple crossings or a rebound above threshold")
+    bracket = {"bracket_raw_indices":[indices[i],indices[i+1]],
+               "bracket_time_s":[t[i],t[i+1]],"bracket_modulus_mpa":[g[i],g[i+1]]}
+    if indices[i+1] != indices[i]+1:
+        return _blank("masked_bracket", "Crossing bracket spans excluded original rows") | bracket
+    # Positive differences avoid a product of large modulus and time.
+    weight = (g[i]-target)/(g[i]-g[i+1])
+    cross = t[i]+weight*(t[i+1]-t[i])
+    # Use the measured bracket offset directly instead of subtracting a
+    # potentially large reference from a rounded absolute crossing time.
+    interval = (t[i]-t[0])+weight*(t[i+1]-t[i])
+    if not math.isfinite(cross) or not math.isfinite(interval) or interval <= 0:
+        return _blank("invalid_observations", "Crossing interval outside numeric range") | bracket
+    return _blank("observed_interpolation") | bracket | {
+        "elapsed_interval_s":interval,"crossing_time_s":cross}
+
+
+def model_crossing(model, params, t, fraction, indices, plateau, intrinsic):
+    """Bounded whole-model root after the caller verifies fit and reference.
+
+    t and indices are the retained times and original indices. plateau is
+    G_inf / G_ref. Return the diagnostic, selected intrinsic tau and plateau.
+    """
+    ref_t = t[0]
+    if plateau >= fraction:
+        return _blank("plateau_at_or_above_threshold", "Verified model has no finite threshold crossing"),intrinsic,plateau
+    duration=t[-1]-ref_t
+    def eval_at_offset(offset):
+        with np.errstate(over="ignore", under="ignore", invalid="ignore", divide="ignore"):
+            y=float(conditional_relaxation(model, np.array([ref_t+offset]), params, ref_t)[0])
+        value=plateau+(1-plateau)*y-fraction
+        if not math.isfinite(value):
+            raise ValueError("Nonfinite normalized model evaluation")
+        return value
+    try:
+        start,end=eval_at_offset(0),eval_at_offset(duration)
+        if start <= 0:
+            raise ValueError("Model reference must exceed threshold")
+        if end > 0:
+            return _blank("not_reached_in_retained_span", "Model threshold is outside retained time span"),intrinsic,plateau
+        interval=duration if end==0 else float(brentq(eval_at_offset,0,duration,
+                             xtol=np.nextafter(0.,1.),rtol=4*np.finfo(float).eps,maxiter=200))
+        cross=ref_t+interval
+        if not (math.isfinite(cross) and 0 < interval <= duration and t[0] <= cross <= t[-1]):
+            raise ValueError("Model root outside retained span")
+        # With a large elapsed-time origin, the evaluated time can jump at
+        # floating-point resolution. Do not report an unresolved root.
+        if abs(eval_at_offset(interval)) > 1e-8:
+            raise ValueError("Model root is not numerically resolved")
+        j=int(np.searchsorted(t,cross))
+        gap=0 < j < len(t) and t[j]!=cross and indices[j]!=indices[j-1]+1
+        return _blank("model_in_masked_gap" if gap else "model_within_retained_span",
+                      "Model root lies between nonconsecutive retained rows" if gap else None) | {
+                    "elapsed_interval_s":interval,"crossing_time_s":cross},intrinsic,plateau
+    except (ValueError,RuntimeError,OverflowError,FloatingPointError) as exc:
+        return _blank("model_numeric_unavailable",str(exc)[:250]),intrinsic,plateau

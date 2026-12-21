@@ -1,0 +1,115 @@
+{
+  "repository": "khoabui0311-dev/K-Vitrimer-Analysis",
+  "commit": "7db03ece91e1172284259defcbaa5ffbc7af36f7",
+  "license": "Academic and Research License (LICENSE)",
+  "license_git_blob_sha": "13d34db5932230b9ed4e6c7e9afab26558d7862c",
+  "authorization": "khoabui0311-dev/Library#50",
+  "sources": {
+    "can_relax/core/models.py": {
+      "git_blob_sha": "29ec854f18221883bcc4bc0180f86752c6554420",
+      "lines": [
+        "4-5",
+        "8-12",
+        "35-52",
+        "14-34",
+        "53-108"
+      ]
+    },
+    "can_relax/core/auto_engine.py": {
+      "git_blob_sha": "31c402e7a0f1df12a3e083b5dc5b26374b33f2ec",
+      "lines": [
+        "1-69"
+      ]
+    },
+    "can_relax/core/optimization.py": {
+      "git_blob_sha": "87060d21c6ac1453914ac9967bcefa4c3582818a",
+      "lines": [
+        "1-72"
+      ]
+    },
+    "can_relax/core/processing.py": {
+      "git_blob_sha": "9f87de04cb1b4cd7fa3cb453f57c003426c19084",
+      "lines": [
+        "1-126"
+      ]
+    },
+    "vitrifit2/science.py": {
+      "git_blob_sha": "e5517b834cfa83c90f069132d629adf3801f2445",
+      "lines": [
+        "19-33",
+        "61-105"
+      ]
+    },
+    "can_relax/core/analyzer.py": {
+      "git_blob_sha": "e7135fe0b2b4300b9405b174c44de9f93f38046e",
+      "lines": [
+        "1-232"
+      ]
+    },
+    "can_relax/core/observations.py": {
+      "git_blob_sha": "ed7029ef213c16208884db20324193b97a9cf887",
+      "lines": [
+        "1-26"
+      ]
+    },
+    "vitrifit2/observed_crossings.py": {
+      "git_blob_sha": "7104d89c444915c97dc10eb181f702851d0495c6",
+      "lines": [
+        "23-26",
+        "40-94",
+        "122-153"
+      ]
+    },
+    "can_relax/core/kinetic_inputs.py": {
+      "git_blob_sha": "04e5615f4fab688342770233c89a26a03a6cd7c7",
+      "lines": [
+        "1-147"
+      ]
+    },
+    "can_relax/core/kinetics.py": {
+      "git_blob_sha": "817a12d40f7fc4fb0e0afa75ec874026e8961be1",
+      "lines": [
+        "1-5",
+        "23-93",
+        "171-214"
+      ]
+    },
+    "vitrifit2/arrhenius_policy.py": {
+      "git_blob_sha": "8306b184c189812bb87e1bbc73d70078bdaf62fc",
+      "lines": [
+        "1-83"
+      ]
+    },
+    "vitrifit2/observed_kinetics.py": {
+      "git_blob_sha": "d94136d3acbeff4270e22cacd030967eb1b29cf2",
+      "lines": [
+        "139-237"
+      ]
+    },
+    "can_relax/core/tts.py": {
+      "git_blob_sha": "69ec231565103cd73a9437279c8f16d16a7322cf",
+      "lines": [
+        "1-133"
+      ]
+    },
+    "vitrifit2/advanced_relaxation.py": {
+      "git_blob_sha": "b8b7e37a066096756d1b1f2e7c998b14a9ce9a6e",
+      "lines": [
+        "55-89"
+      ]
+    },
+    "vitrifit2/spectrum_solver.py": {
+      "git_blob_sha": "c3faed289498a589d2908a0cee02c7bd5a743bfb",
+      "lines": [
+        "1-114"
+      ]
+    }
+  },
+  "modifications": [
+    "Local imports, whitespace, helper names and module boundaries adapted for the KPA single-file builder.",
+    "Array columns instead of requiring a DataFrame. Duplicate groupby mean remains in the legacy VitriFit subclass. Explicit selections mark preprocessing as manual.",
+    "Injectable SciPy optimizer bindings and spectrum thread context preserve application runtime controls. No sklearn or alternate spectrum solver.",
+    "Only Arrhenius and VFT methods extracted from KineticsEngine. Optional ANA-OLS-01 for compatible mean regressions.",
+    "Isolate bounded crossing root after fit verification, observed-window regression and TTS overlap from storage, provenance checks and exports."
+  ]
+}
