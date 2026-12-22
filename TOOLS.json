@@ -67,6 +67,67 @@
       "language": "python"
     },
     {
+      "id": "TGA-CORE-01",
+      "file": "toolbox/kpa_tga.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "TGA in exact arithmetic: declared mass basis, T5/T10/T50, residue at temperature, raw or optionally smoothed dm/dT and dm/dt, supplied DTG, two onset definitions and mass-loss steps.",
+      "module": "components/materials-analysis/thermal/tga_tools.py",
+      "entry_points": [
+        "tga_mass_basis(mass, *, mass_unit, reference_mass_mg)",
+        "tga_thresholds(temperature, mass, gas, *, loss_percents, temperature_unit, mass_unit, reference_mass_mg, rows=None)",
+        "tga_residue_at(temperature, mass, gas, *, at_temperature_c, temperature_unit, mass_unit, reference_mass_mg, rows=None)",
+        "tga_dtg_three_point(temperature, mass, gas, *, window_rows, temperature_unit, mass_unit, tie_relative_tolerance, percent_reference_mg=None)",
+        "tga_dtg_time(time_s, temperature, mass, gas, *, window_rows, temperature_unit, mass_unit, tie_relative_tolerance, percent_reference_mg=None)",
+        "tga_dtg_local_quadratic(temperature, mass, gas, *, axis, window_c, window_rows, temperature_unit, mass_unit, tie_relative_tolerance, time_s=None, rows=None, percent_reference_mg=None, polynomial_order=2, compare_windows_c=(0.5, 1, 2))",
+        "tga_dtg_neighbourhood_check(temperature_c, derivatives, peak_row)",
+        "tga_dtg_supplied(temperature, dtg, gas, *, window_rows, temperature_unit, dtg_unit, sign, tie_relative_tolerance)",
+        "tga_onset_two_window(temperature, mass, gas, *, baseline_rows, loss_rows, temperature_unit, mass_unit, percent_reference_mg=None, onset_bounds=None)",
+        "tga_onset_at_max_dtg(temperature, mass, gas, *, baseline_rows, dtg_window_rows, temperature_unit, mass_unit, tie_relative_tolerance, onset_bounds, percent_reference_mg=None)",
+        "tga_mass_loss_steps(temperature, mass, gas, *, windows, temperature_unit, mass_unit, reference_mass_mg)",
+        "to_jsonable(value)"
+      ],
+      "returns": "Mappings with valid, definition_id and algorithm_version. Numbers are exact fractions.Fraction (to_jsonable gives strings). A refusal has valid=False, code and reason and no result.",
+      "third_party": [],
+      "limits": "One strictly increasing heating pass under one declared gas. Temperature C or K, mass mg or percent, all declared. The 100 % reference is always declared, never assumed. dtg_min is signed (loss negative), maximum_loss_rate is positive. Only tga_dtg_local_quadratic smooths: order 2, uniform weights, declared window in C, never across excluded rows. Its noise_sensitive flag uses declared heuristics and is not an uncertainty. No extrapolation or interpolation across excluded rows. Omitting onset_bounds in tga_onset_two_window keeps the legacy interval; pass DEFAULT_POLICY_FOR_NEW_ANALYSES for new work. No mechanism, ISO 11358-1 or ASTM E2550 claim.",
+      "validation": "Synthetic known-answer cases in tests/test_thermal.py. Development checks only. Independent scientific qualification and authentic instrument data are pending.",
+      "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@ab7d22a4de64b418031352cc420308f125e0709e (see components/materials-analysis/thermal/SOURCE.json).",
+      "license_files": [
+        "components/materials-analysis/thermal/LICENSE"
+      ],
+      "example": "from kpa_tga import tga_thresholds, tga_residue_at\nt, m, gas = [100, 200], [100, 90], [\"N2\", \"N2\"]\ncommon = dict(temperature_unit=\"C\", mass_unit=\"percent\", reference_mass_mg=\"10\")\nt5 = tga_thresholds(t, m, gas, loss_percents=[5], **common)[\"events\"][0]\nassert t5[\"temperature_c\"] == 150 and t5[\"status\"] == \"interpolated\"\nassert tga_residue_at(t, m, gas, at_temperature_c=200, **common)[\"residue_percent\"] == 90\nmasked = tga_thresholds(t, m, gas, loss_percents=[5], rows=[1, 3], **common)[\"events\"][0]\nassert masked[\"status\"] == \"masked_bracket\" and \"temperature_c\" not in masked\nprint(\"ok\", t5[\"temperature_c\"])\n"
+    },
+    {
+      "id": "DSC-CORE-01",
+      "file": "toolbox/kpa_dsc.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "DSC from explicit selections: Tg midpoint, onset and endset by manual or inflection tangent, apparent delta Cp, melting and crystallization peaks, enthalpy, and heating/cooling cycles.",
+      "module": "components/materials-analysis/thermal/dsc_tools.py",
+      "entry_points": [
+        "analyze_dsc_window(temperature_c, heat_flow, *, heat_flow_unit, row_start, row_end, direction, reversal_threshold_c, scan_rate_c_min=None, csv_lines=None, midpoint_windows=None)",
+        "dsc_tg_onset_endset(temperature_c, heat_flow, *, direction, midpoint, transition)",
+        "dsc_tg_inflection_tangent(temperature_c, heat_flow, *, direction, midpoint, window_c, polynomial_order=2, compare_windows_c=(0.5, 1, 2))",
+        "dsc_apparent_delta_cp(step_height, *, heat_flow_unit, scan_rate_k_s, endotherm, mass_mg=None)",
+        "dsc_peak(temperature_c, heat_flow, *, event, endotherm, direction)",
+        "dsc_enthalpy(signed_area, *, heat_flow_unit, scan_rate_k_s, mass_mg=None)",
+        "dsc_specific_heat_flow(heat_flow_mw, mass_mg)",
+        "dsc_cycles(temperature_c, *, reversal_threshold_c, min_span_c)",
+        "propose_segments(temperature_c, *, reversal_threshold_c)"
+      ],
+      "returns": "Plain mappings and floats. The midpoint and the onset/endset report valid with a reason. Peak height and area are exact fractions. Enthalpy in J/g and delta Cp in J/(g K), endothermic positive. Invalid input raises ValueError.",
+      "third_party": [
+        "numpy"
+      ],
+      "limits": "Temperatures in C, scan rate in K/s, mass in mg, heat flow in mW, W/g or mW/mg. The endothermic direction is always declared. Mass is refused for heat flow that is already normalized. The event is identified by the user. Straight endpoint baseline only. Both onset/endset methods are operational definitions, not ASTM E1356 or ISO 11357-2. Smoothing is used only for the inflection tangent, with a declared window. No thermal-lag or calibration correction. DSC Tg is not DMA T-alpha.",
+      "validation": "Synthetic known-answer cases in tests/test_thermal.py. Development checks only. Independent scientific qualification and authentic instrument data are pending.",
+      "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@ab7d22a4de64b418031352cc420308f125e0709e (see components/materials-analysis/thermal/SOURCE.json).",
+      "license_files": [
+        "components/materials-analysis/thermal/LICENSE"
+      ],
+      "example": "from kpa_dsc import dsc_peak, dsc_enthalpy\nt = [100 + i for i in range(11)]                 # deg C, heating at 1 K/s\nq = [2 - abs(i - 5) * 0.4 for i in range(11)]    # W/g triangle, 10 K wide, 2 W/g high, endotherm up\np = dsc_peak(t, q, event=\"melting\", endotherm=\"endo-up\", direction=\"heating\")\ndh = dsc_enthalpy(p[\"signed_area\"], heat_flow_unit=\"W/g\", scan_rate_k_s=1.0)\nassert t[p[\"index\"]] == 105 and abs(dh - 10) < 1e-12\nprint(\"ok\", dh)\n"
+    },
+    {
       "id": "KPA-NUMERIC-01",
       "file": "toolbox/kpa_numeric.py",
       "status": "usable",
