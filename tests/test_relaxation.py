@@ -276,3 +276,44 @@ def test_600_second_fixture_is_unit_invariant(factor):
     recorded = seconds/factor
     _, tau, _, _ = fit.analyze_selected(recorded*factor, 2*np.exp(-seconds/600.), 100., 'Maxwell')
     assert tau == pytest.approx(600., rel=1e-6)
+
+
+# Exact minima the 13-start search missed (review of the frozen candidate, CP1 and CP3).
+WEAK_FAST = [(.049, 11., .59, 820., .87), (.051, 11., .59, 820., .87)]
+MISSED = WEAK_FAST + [(.071, 11.82, .656, 886.4, .801), (.071, 161.3, .625, 1180.6, .888),
+                      (.925, 71.8, .564, 1242.4, .862), (.088, 73.4, .417, 4625.5, .902)]
+
+
+@pytest.mark.parametrize('truth', MISSED)
+def test_dual_kww_recovers_weak_modes(truth):
+    t = np.geomspace(.25, 8000., 243)
+    result = fit.analyze_selected(t, 2*dual_curve(t, *truth), 105., 'Dual_KWW', component='slow')[3]['Fits']['Dual_KWW']
+    np.testing.assert_allclose(result['popt'], truth, rtol=1e-4)
+    exact = dual_curve(t, *truth)
+    residual = fit.conditional_relaxation('Dual_KWW', t, result['popt'], t[0]) - exact/exact[0]
+    assert residual @ residual < 1e-15
+    # The stated 5% amplitude rule now sees the true amplitude.
+    small = min(truth[0], 1-truth[0]) < .05
+    assert ('small_amplitude' in result['mode_resolution']['reasons']) == small
+
+
+class HistoricalSearch(fit.CurveAnalyzer):
+    """Force the reviewed wrong minimum, so that screening is tested apart from the search."""
+    @staticmethod
+    def _dual_kww_fit(prediction, t, g, guess, bounds):
+        return fit._fit_multistart(prediction, t, g, fit.dual_kww_starts(t, g, guess, bounds), bounds,
+                                   fit._ordered_dual, (1, 3), 'dual-KWW', fit.curve_fit)
+
+
+@pytest.mark.parametrize('truth', WEAK_FAST)
+def test_wrong_dual_minimum_cannot_pass_screening(truth):
+    t = np.geomspace(.25, 8000., 243)
+    _, tau, _, record = fit.analyze_selected(t, 2*dual_curve(t, *truth), 105., 'Dual_KWW', component='slow',
+                                             analyzer_type=HistoricalSearch)
+    result = record['Fits']['Dual_KWW']
+    assert result['popt'][1] > 100. and result['success']          # wrong, and still shown
+    assert fit.MODES_UNRESOLVED in result['flag_codes']
+    run = dict(id='a', curve_id='a', sample_id='s', temperature_c=105., model='Dual_KWW', results=dict(
+        tau_s=tau, flags=result['flags'], flag_codes=result['flag_codes'], mode_resolution=result['mode_resolution']))
+    groups, audit = kin.kinetic_inputs([run])
+    assert not groups and audit['excluded'][0]['reason'] == fit.MODES_UNRESOLVED
