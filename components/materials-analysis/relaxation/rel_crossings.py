@@ -51,10 +51,32 @@ def validate_indices(indices, count):
         raise ValueError("Expected matching, strictly increasing original row indices")
 
 
+def _observations(t, g=None):
+    """Why a standalone series has no defined interval, or None."""
+    try:
+        times = np.asarray(t, dtype=float)
+        moduli = times if g is None else np.asarray(g, dtype=float)
+    except (TypeError, ValueError, OverflowError):
+        return "Time and modulus must be numeric"
+    if times.ndim != 1 or moduli.shape != times.shape:
+        return "Time and modulus must be matching vectors"
+    if not np.all(np.isfinite(times)) or np.any(times < 0):
+        return "Time must be finite and nonnegative"
+    if np.any(np.diff(times) <= 0):
+        return "Time must be strictly increasing without repeated values"
+    if g is not None and (not np.all(np.isfinite(moduli)) or np.any(moduli <= 0)):
+        return "Modulus must be finite and positive"
+    return None
+
+
 def observed_crossing(indices, t, g, fraction):
     validate_indices(indices, len(t))
     if len(g) != len(t):
         raise ValueError("Time and modulus must be matching vectors")
+    # Withhold rather than drop or reorder rows, as for the other statuses.
+    invalid = _observations(t, g)
+    if invalid:
+        return _blank("invalid_observations", invalid)
     target = g[0]*fraction
     if not math.isfinite(target) or not 0 < target < g[0]:
         return _blank("invalid_observations", "Threshold outside numeric range")
@@ -87,6 +109,10 @@ def model_crossing(model, params, t, fraction, indices, plateau, intrinsic):
     t and indices are the retained times and original indices. plateau is
     G_inf / G_ref. Return the diagnostic, selected intrinsic tau and plateau.
     """
+    validate_indices(indices, len(t))
+    invalid = _observations(t)
+    if invalid:
+        return _blank("invalid_observations", invalid), intrinsic, plateau
     ref_t = t[0]
     if plateau >= fraction:
         return _blank("plateau_at_or_above_threshold", "Verified model has no finite threshold crossing"),intrinsic,plateau

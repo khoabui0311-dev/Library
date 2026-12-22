@@ -8,9 +8,10 @@ saved analyses can still be read without changing their original values.
 from collections import Counter, defaultdict
 import math
 
-from rel_ids import TAU_INDICES
+from rel_ids import TAU_INDICES, MODES_UNRESOLVED
 
 TAU_OUTSIDE_WINDOW = "tau_outside_window"
+LEGACY_MODES_UNVERIFIED = "legacy_mode_resolution_unverified"
 LEGACY_OUTSIDE_WINDOW = "Tau outside measurement window; review before kinetics."
 
 
@@ -20,6 +21,14 @@ def require_unique_curves(runs):
         raise ValueError("Select only one analysis run per measured curve")
 
 
+def unverified_modes(run, result):
+    """Fits saved before mode screening cannot be assumed resolved or unresolved."""
+    if result.get("mode_resolution") is not None:
+        return False
+    return (run.get("model") == "Dual_KWW"
+            or any("modes may be unresolved" in f for f in result.get("flags") or [] if isinstance(f, str)))
+
+
 def _result(run):
     return run["analysis"]["results"] if "analysis" in run else run["results"]
 
@@ -27,7 +36,8 @@ def _result(run):
 def kinetic_inputs(runs, observable="tau", windows=None):
     """Return grouped (run, value) pairs and a JSON-safe eligibility record.
 
-    Retain the existing conservative any-component tau flag. Reference modulus
+    Retain the existing conservative any-component tau flag. Times from fits coded
+    as unresolved modes are excluded; older two-mode fits are warned. Reference modulus
     is a distinct observable; never exclude it merely because tau is unresolved.
     Invalid physical metadata is rejected, not silently discarded.
     """
@@ -91,6 +101,11 @@ def kinetic_inputs(runs, observable="tau", windows=None):
             if outside:
                 excluded.append({**identity, "reason": TAU_OUTSIDE_WINDOW})
                 continue
+            if codes is not None and MODES_UNRESOLVED in codes:
+                excluded.append({**identity, "reason": MODES_UNRESOLVED})
+                continue
+            if unverified_modes(run, result):
+                warnings.append({**identity, "reason": LEGACY_MODES_UNVERIFIED})
             value = result.get("tau_s")
         else:
             value = result.get("reference_modulus_mpa")
