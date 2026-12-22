@@ -224,6 +224,34 @@
       "experimental_note": "the component's own records say extracted, not production ready, not independently reviewed. The single file runs alone and its tests pass, but check the output in your app before relying on it. (Owner decision on review #25, QA-25-04.)"
     },
     {
+      "id": "FTIR-CORE-01",
+      "file": "toolbox/kpa_ftir.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "FTIR bands from explicit selections: peak position, height and baseline-corrected area, band ratios to a reference band, reference-band normalization, transmittance/absorbance conversion, selection by wavenumber, and before/after comparison.",
+      "module": "components/materials-analysis/ftir/ftir_tools.py",
+      "entry_points": [
+        "analyze_band(axis, signal, *, anchors, band, signal_type, axis_unit, relative_tolerance, row_labels=None)",
+        "analyze_arbitrary_band(axis, signal, *, anchors, band, polarity, axis_unit, relative_tolerance, row_labels=None)",
+        "band_ratio(axis, signal, *, target, reference, signal_type, axis_unit, relative_tolerance, quantity)",
+        "conversion_series(axis, signals, *, times, time_unit, target, reference, signal_type, axis_unit, relative_tolerance, quantity, direction, reference_index, end_index=None)",
+        "ftir_convert_signal(signal, *, from_type, to_type)",
+        "ftir_select_rows(axis, low, high, *, min_points)",
+        "ftir_measure(axis, signal, *, bands, signal_type, relative_tolerance, axis_unit, reference=None, polarity=None, row_labels=None)",
+        "ftir_normalize(signal, measured, *, quantity)",
+        "ftir_compare(before, after)"
+      ],
+      "returns": "Plain mappings. Measured values carry an exact fraction as text and its float. Rows are zero-based in the given order. Invalid input raises FtirBandError (a ValueError); ratio errors have a code.",
+      "third_party": [],
+      "limits": "Wavenumber in cm^-1 only. Pass decimal text, int, Decimal or Fraction, not float. Straight two-anchor baseline, observed-row position, trapezoid area. Ratios and normalization need absorbance. No smoothing, interpolation, ATR correction, band deconvolution, library search or chemical assignment. Measured transmittance outside 0-100 % is refused by the band method; explicit conversion to absorbance accepts values above 100 % and counts them.",
+      "validation": "Synthetic known-answer cases in tests/test_ftir.py, including a triangle of height 2 and width 100 cm^-1 with area 100, and a cross-check against ANA-PEAK-AREA-01. The arbitrary-intensity band, normalization and comparison are new operational definitions. Independent scientific qualification is pending.",
+      "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@7db03ece91e1172284259defcbaa5ffbc7af36f7 (see components/materials-analysis/ftir/SOURCE.json).",
+      "license_files": [
+        "components/materials-analysis/ftir/LICENSE"
+      ],
+      "example": "from kpa_ftir import ftir_measure, ftir_select_rows\nx = list(range(1600, 1801, 10))                                    # cm^-1\ny = [max(0, 2 - abs(v - 1700) / 25) for v in x]                     # height 2, width 100 cm^-1\ny = [str(0.5 + v) for v in y]                                       # constant background, exact decimal text\nband = {\"anchors\": ftir_select_rows(x, 1640, 1760, min_points=2)[\"rows\"],\n        \"band\": ftir_select_rows(x, 1650, 1750, min_points=3)[\"rows\"]}\nr = ftir_measure(x, y, bands=[band], signal_type=\"absorbance\", axis_unit=\"cm^-1\", relative_tolerance=\"1e-9\")\nb = r[\"bands\"][0]\nassert abs(b[\"signed_area\"][\"float\"] - 100) < 1e-9 and b[\"peak_wavenumber_cm_inv\"][\"float\"] == 1700\nprint(\"ok\", b[\"signed_area\"][\"float\"])\n"
+    },
+    {
       "id": "GI-GEOMETRY-01",
       "file": "toolbox/kpa_plot_geometry.mjs",
       "status": "experimental",

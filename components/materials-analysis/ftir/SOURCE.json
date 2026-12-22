@@ -1,0 +1,30 @@
+{
+  "repository": "khoabui0311-dev/K-Vitrimer-Analysis",
+  "commit": "7db03ece91e1172284259defcbaa5ffbc7af36f7",
+  "license": "Academic and Research License (LICENSE)",
+  "license_git_blob_sha": "13d34db5932230b9ed4e6c7e9afab26558d7862c",
+  "authorization": "Owner task FTIR module, 2026-12-22",
+  "components": {
+    "ftir_band.py": {
+      "from": "vitrifit2/ftir_band_analysis.py",
+      "git_blob_sha": "67488b95d428c7c74439afa2aa4aaa976b011d36",
+      "changes": "Constants renamed for bundling. The import-probe wrapper stays in VitriFit. Same results, identifiers and refusals. analyze_arbitrary_band is new and has its own identifier."
+    },
+    "ftir_ratio.py": {
+      "from": "vitrifit2/ftir_band_ratio.py",
+      "git_blob_sha": "a5dd779f33b779debd8da8953be33656cd2efb49",
+      "changes": "Constants renamed. The quotient moved into a shared helper. Same results, identifiers and refusals."
+    },
+    "ftir_tools.py": {
+      "from": "vitrifit2/numeric_ftir.py",
+      "commit": "246185fb4c0ddfe42abae657d85e7584a12fdc1a",
+      "git_blob_sha": "67848c3daedcf559a04c2b042c576b163b5aa7ca",
+      "changes": "Signal conversion and the multi-band loop follow the archived adapter. Transmittance above full scale is now converted and counted instead of refused. Row selection follows vitrifit2/web/src/ftirWavenumberSelection.ts (CL-43). Normalization and before/after comparison are new."
+    },
+    "../thermal/thermal_linear_peak.py": {
+      "from": "vitrifit2/linear_peak.py",
+      "changes": "Function verbatim. Byte-identical to the file in Library PR #52, so DSC and FTIR share one source.",
+      "git_blob_sha": "a9c29e5f7f6fc8248d9a7084272b7f304143ca7e"
+    }
+  }
+}
