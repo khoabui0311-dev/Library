@@ -25,6 +25,7 @@ Keep the header: it records the source blobs the copy came from.
 |---|---|---|---|---|
 | WB-IMPORT-01 | usable | [`toolbox/kpa_table_import.py`](toolbox/kpa_table_import.py) | Numeric CSV/XLSX columns with explicit decimal separator and units, stable row IDs, source hash | numpy; openpyxl for XLSX |
 | ANA-OLS-01 | usable | [`toolbox/kpa_ols.py`](toolbox/kpa_ols.py) | Straight-line least squares: slope, intercept, SEs, R², residuals, warnings | numpy, scipy |
+| RHEO-01 | experimental | [`toolbox/kpa_rheology.py`](toolbox/kpa_rheology.py) | Oscillatory shear sweeps, LVR and measured crossover brackets · [conditions and limits](components/materials-analysis/rheology/) | numpy |
 | ANA-PEAK-AREA-01 | usable | [`toolbox/kpa_peak_area.py`](toolbox/kpa_peak_area.py) | Baseline-corrected peak position/height/FWHM and signed area on one measured window | numpy |
 | KPA-NUMERIC-01 | usable | [`toolbox/kpa_numeric.py`](toolbox/kpa_numeric.py) | Strict number parsing, integration, conductivity, Arrhenius, Dunn, RC impedance, energy | numpy |
 | PUB-FIGURE-01 | experimental | [`toolbox/kpa_pub_figure.py`](toolbox/kpa_pub_figure.py) | Matplotlib figure at exact mm size (journal column), publication style, multi-panel mosaic, exact-size export | matplotlib |

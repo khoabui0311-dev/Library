@@ -1,0 +1,32 @@
+{
+  "repository": "khoabui0311-dev/K-Vitrimer-Analysis",
+  "commit": "7db03ece91e1172284259defcbaa5ffbc7af36f7",
+  "license": "Academic and Research License (LICENSE)",
+  "license_git_blob_sha": "13d34db5932230b9ed4e6c7e9afab26558d7862c",
+  "authorization": "Repository owner RHEO-01",
+  "sources": {
+    "vitrifit2/frequency_sweep.py": {
+      "git_blob_sha": "2a05b94ebcc06bf2bd7d2a0b152aca1cf9ba5d6f",
+      "lines": [
+        "1-70"
+      ]
+    },
+    "vitrifit2/lvr_screening.py": {
+      "git_blob_sha": "bbf4097d08e744c7e21df761d36b7a9f918394a2",
+      "lines": [
+        "1-62"
+      ]
+    },
+    "vitrifit2/lvr_compatibility.py": {
+      "git_blob_sha": "92da2b3adb54766ae2716a4b539cf77d80a09e08",
+      "lines": [
+        "1-80"
+      ]
+    }
+  },
+  "modifications": [
+    "Shared input validation, unit scaling, source identities and mask-aware sorting. Added |G*|, bracket records and finite-output checks.",
+    "Reference selection by original rows, quality flags, explicit indeterminate outcomes and stress amplitude support. Same median, sample deviation and relative departure convention.",
+    "Default to matching measured temperatures and roundoff-only frequency tolerance. Pointwise screening keeps step-strain and whole-sweep verification false."
+  ]
+}

@@ -48,6 +48,32 @@
       "language": "python"
     },
     {
+      "id": "RHEO-01",
+      "file": "toolbox/kpa_rheology.py",
+      "status": "experimental",
+      "need": "Oscillatory shear amplitude and frequency sweeps with measured-domain crossovers and condition-specific LVR evidence.",
+      "module": "components/materials-analysis/rheology/rheo_sweeps.py",
+      "entry_points": [
+        "analyze_frequency_sweep(frequency, storage_modulus, loss_modulus, *, frequency_unit, modulus_unit, source_rows, excluded_rows)",
+        "analyze_amplitude_sweep(amplitude, storage_modulus, loss_modulus=None, *, amplitude_unit, modulus_unit, plateau_start_row, plateau_end_row, departure_fraction, ...)",
+        "assess_oscillatory_lvr(strain_percent, storage_modulus_pa, ...)",
+        "assess_lvr_compatibility(lvr_result, ...)",
+        "screen_frequency_points(frequency_result, amplitude_result, *, frequency_conditions, amplitude_conditions)"
+      ],
+      "returns": "Canonical signals in Pa, rad/s, %, Pa·s, source rows, measured and log-interpolated crossover brackets or an LVR screen. Condition checks report pointwise status.",
+      "third_party": [
+        "numpy"
+      ],
+      "limits": "Shear only. Inspect noise, slip and instrument limits. Supply original positive integer source rows and masks. No temperature interpolation, step-strain certification or stress-to-strain conversion.",
+      "validation": "Synthetic tests in tests/test_rheology.py. Scientific qualification and independent review pending.",
+      "example": "from kpa_rheology import analyze_frequency_sweep, analyze_amplitude_sweep\nr = analyze_frequency_sweep([1, 10], [1000, 1200], [1000, 500], frequency_unit=\"Hz\", modulus_unit=\"Pa\")\nassert abs(r[\"complex_viscosity_pa_s\"][0] - 225.079) < .001\na = analyze_amplitude_sweep([1,2,3,4], [100,100,100,90], [10]*4, plateau_points=3)\nassert a[\"first_departure_strain_percent\"] == 4\nprint(\"ok\", r[\"crossovers\"])\n",
+      "license": "VitriFit © 2025 Vo Khoa Bui. Academic and Research License, noncommercial research and teaching only. See included notice.",
+      "license_files": [
+        "components/materials-analysis/rheology/LICENSE"
+      ],
+      "language": "python"
+    },
+    {
       "id": "ANA-PEAK-AREA-01",
       "file": "toolbox/kpa_peak_area.py",
       "status": "usable",
