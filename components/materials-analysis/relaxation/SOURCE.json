@@ -114,6 +114,7 @@
     "Validate matching physical observations before pairing, fitting and diagnostics. Preserve the core KineticsEngine invalid-input contract.",
     "Allow an injected crossing diagnostic before downsampling and original row indices on compressed revisions.",
     "Not in the upstream source: 13-start Dual_KWW search, two-mode screening codes and their kinetic exclusion, covariance including reference-point noise (rel_uncertainty.py), and rejection of invalid standalone crossing observations. Corrections for findings R1 and R3-R5 of the independent review on K-Vitrimer-Analysis#35.",
-    "Dual_KWW scan starts, structured-residual routing, exploratory-only Dual_KWW status and rejection of non-numeric crossing values. Corrections for the frozen-candidate review on K-Vitrimer-Analysis#39 (CP1, CP3, CP5)."
+    "Dual_KWW scan starts, structured-residual routing, exploratory-only Dual_KWW status and rejection of non-numeric crossing values. Corrections for the frozen-candidate review on K-Vitrimer-Analysis#39 (CP1, CP3, CP5).",
+    "Unqualified two-mode times are left out of kinetic inputs by default and can be chosen explicitly, always labelled (owner decision on K-Vitrimer-Analysis#39)."
   ]
 }

@@ -227,11 +227,13 @@ def test_single_process_fitted_as_dual_is_unresolved_and_kept_out_of_kinetics():
                                       mode_resolution=result['mode_resolution'])))
     groups, audit = kin.kinetic_inputs(runs)
     assert not groups and [e['reason'] for e in audit['excluded']] == ['modes_unresolved']*3
-    # Same numbers saved before mode checks: usable, but never without a warning.
+    # Same numbers saved before mode checks: left out too, unless the researcher names them.
     for run in runs:
         run['results'].update(flags=[], flag_codes=[], mode_resolution=None)
-    _, audit = kin.kinetic_inputs(runs)
-    assert len(audit['included']) == 3
+    groups, audit = kin.kinetic_inputs(runs)
+    assert not groups and {e['reason'] for e in audit['excluded']} == {'legacy_mode_resolution_unverified'}
+    _, audit = kin.kinetic_inputs(runs, exploratory=['0', '1', '2'])
+    assert len(audit['included']) == len(audit['unqualified']) == 3
     assert {w['reason'] for w in audit['warnings']} == {'legacy_mode_resolution_unverified'}
 
 
@@ -324,8 +326,30 @@ def test_wrong_dual_minimum_cannot_pass_screening(truth):
     assert not groups and audit['excluded'][0]['reason'] == fit.MODES_UNRESOLVED
     # The same wrong fit as the frozen candidate saved it is never used without a warning.
     run['results'].update(flags=[], flag_codes=[], mode_resolution={'status': 'no_screening_flag', 'reasons': []})
-    _, audit = kin.kinetic_inputs([run])
-    assert [w['reason'] for w in audit['warnings']] == ['legacy_mode_resolution_unverified']
+    legacy = 'legacy_mode_resolution_unverified'
+    groups, audit = kin.kinetic_inputs([run])
+    assert not groups and [e['reason'] for e in audit['excluded']] == [legacy] and not audit['unqualified']
+
+
+@pytest.mark.parametrize('codes,reason', [(['modes_unresolved'], 'modes_unresolved'), ([], 'legacy_mode_resolution_unverified'),
+                                          (None, 'legacy_mode_resolution_unverified')])
+def test_researcher_can_choose_unqualified_times_and_they_stay_labelled(codes, reason):
+    def run(key, model='Dual_KWW', flag_codes=codes):
+        return dict(id=key, curve_id=key, sample_id='s', temperature_c=100., model=model, results=dict(
+            tau_s=5., flag_codes=flag_codes, flags=[], fit_time_s=[1., 100.], parameters=[.5, 5., .8, 50., .8]))
+    runs = [run('a'), run('b'), run('c', 'Maxwell', [])]
+    groups, audit = kin.kinetic_inputs(runs, exploratory=['a'])
+    assert audit['included_run_ids'] == ['a', 'c']
+    assert [(e['run_id'], e['reason']) for e in audit['excluded']] == [('b', reason)]
+    assert [(u['run_id'], u['reason']) for u in audit['unqualified']] == [('a', reason)]
+    assert [(w['run_id'], w['reason']) for w in audit['warnings']] == [('a', reason)]
+    assert kin.eligibility_for_sample(audit, 's')['unqualified'] == audit['unqualified']
+    # Naming a run that needs no choice changes nothing, and the time window still applies.
+    assert not kin.kinetic_inputs(runs[2:], exploratory=['c'])[1]['unqualified']
+    outside = run('d', flag_codes=(codes or []) + ['tau_outside_window'])
+    assert not kin.kinetic_inputs([outside], exploratory=['d'])[0]
+    with pytest.raises(ValueError, match='selected run IDs'):
+        kin.kinetic_inputs(runs, exploratory=['unknown'])
 
 
 def test_noise_can_move_the_best_dual_fit_so_passing_screens_is_not_enough():

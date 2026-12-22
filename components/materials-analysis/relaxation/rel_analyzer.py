@@ -230,7 +230,7 @@ class CurveAnalyzer:
                     # Fail closed until the owner approves a resolution criterion.
                     if not unresolved:
                         unresolved.append('resolution_not_established')
-                        flags.append('Dual-KWW times are exploratory: no approved check establishes that these data resolve both modes. Not used in kinetics.')
+                        flags.append('Dual-KWW times are exploratory: no approved check establishes that these data resolve both modes. Unqualified for kinetics unless you choose it.')
                 if name == PRONY:
                     fraction, fast, slow = popt[:3]
                     # Scale the relaxing modulus back to loading, not to G(t_ref).
