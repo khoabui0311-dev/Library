@@ -78,3 +78,22 @@ def test_only_measured_oscillatory_points_qualify():
         assert check(**kw)["rows"][0]["status"] == "not_directly_verified"
     stress = amplitude([1, 2, 3, 4], [1]*4, plateau_points=3, amplitude_unit="kPa")
     assert check(stress)["rows"][0]["status"] == "not_directly_verified"
+
+
+def test_reversing_acquisition_cannot_define_one_reference():
+    result = amplitude([1, 2, 4, 3], [1]*4, source_rows=[4, 5, 6, 7], plateau_points=3)
+    assert result["status"] == "indeterminate"
+    assert result["highest_measured_in_range_strain_percent"] is None
+
+
+def test_legacy_tolerance_cannot_validate_an_unmeasured_condition():
+    from rheo_sweeps import assess_lvr_compatibility
+    result = amplitude([1, 2, 3, 4], [1]*4, plateau_points=3)
+    for t, f in [(40.1, 1), (40, 1.001)]:
+        check = assess_lvr_compatibility(
+            result, applied_strain_percent=2, experiment_mode="oscillatory_shear",
+            temperature_c=t, frequency_hz=f, lvr_temperature_c=40, lvr_frequency_hz=1,
+            specimen_id="s", lvr_specimen_id="s", geometry_id="g", lvr_geometry_id="g",
+            material_state_id="m", lvr_material_state_id="m",
+            temperature_tolerance_c=.5, frequency_relative_tolerance=.01)
+        assert check["status"] == "not_directly_verified"

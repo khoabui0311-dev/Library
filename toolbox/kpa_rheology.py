@@ -32,8 +32,8 @@ Example:
 License: VitriFit © 2025 Vo Khoa Bui. Academic and Research License, noncommercial research and teaching only. See included notice.
 
 Sources:
-    components/materials-analysis/rheology/rheo_compatibility.py @ git blob 6a3bf602f0e9b531270e8c46f16558b8f7ee999d
-    components/materials-analysis/rheology/rheo_sweeps.py @ git blob cfc19e1a0292df4e6335681e812712473853e2ea
+    components/materials-analysis/rheology/rheo_compatibility.py @ git blob 3195125f69235e5fd3b5bde49d78b731c846354d
+    components/materials-analysis/rheology/rheo_sweeps.py @ git blob b7b5c23e74d9e8a9bc3a15fc57b2f9f9dd4e6c27
 
 ---- Upstream license (components/materials-analysis/rheology/LICENSE) ----
 Academic and Research License
@@ -121,12 +121,17 @@ def assess_lvr_compatibility(lvr_result, *, applied_strain_percent,
             or material_state_id != lvr_material_state_id):
         result["reason"] = "Specimen, geometry or material state differs or is unknown"
         return result
-    if abs(temperature_c-lvr_temperature_c) > temperature_tolerance_c:
+    # Preserve keyword compatibility with older hosts. A caller may tighten
+    # matching, but cannot extend evidence to another measured condition.
+    if temperature_c != lvr_temperature_c:
         result["reason"] = "Temperature not directly matched; no interpolation allowed"
         return result
     if abs(frequency_hz-lvr_frequency_hz) > (
-            frequency_relative_tolerance*lvr_frequency_hz):
+            min(frequency_relative_tolerance, 1e-12)*lvr_frequency_hz):
         result["reason"] = "Oscillatory frequency not directly matched"
+        return result
+    if lvr_result.get("x_unit", "%") != "%" or lvr_result.get("quality_flags"):
+        result["reason"] = "Need reliable strain-based evidence"
         return result
     if lvr_result.get("status") not in (
             "departure_detected", "no_departure_in_measured_range"):
@@ -389,6 +394,10 @@ def analyze_amplitude_sweep(amplitude, storage_modulus, loss_modulus=None, *,
                   plateau_amplitude_range=[float(x[start]), float(x[end])])
     if unit == "%":
         result["plateau_strain_range_percent"] = result["plateau_amplitude_range"]
+    # With explicit acquisition identities we can detect a reversal.
+    # Preserve the legacy unordered two-vector API for unlabelled pairs.
+    if source_rows is not None and ids != sorted(ids) and ids != sorted(ids, reverse=True):
+        return indeterminate("Acquisition direction changed. Select a single monotone sweep.")
     if quality_flags:
         return indeterminate("Resolve flagged evidence before screening: " + ", ".join(quality_flags) + ".")
     if cv > max_plateau_cv or np.any(changes[:len(indices)] > departure_fraction):

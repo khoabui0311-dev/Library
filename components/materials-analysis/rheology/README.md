@@ -32,4 +32,6 @@ need temperature_c, geometry_id, material_state_id and specimen_id. Supply
 strain_percent for the frequency sweep and frequency_hz for the amplitude sweep.
 Declare experiment_mode for non-oscillatory data. Only oscillatory shear with
 measured matching conditions and strain-based evidence qualifies. No temperature
-interpolation or step-strain inference. Independent scientific review is pending.
+interpolation or step-strain inference. Legacy tolerance arguments cannot widen
+evidence beyond exact temperature and roundoff-level frequency matching.
+With source IDs, split reversing amplitude scans into monotone regions. Independent scientific review is pending.

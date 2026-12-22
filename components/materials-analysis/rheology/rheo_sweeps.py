@@ -206,6 +206,10 @@ def analyze_amplitude_sweep(amplitude, storage_modulus, loss_modulus=None, *,
                   plateau_amplitude_range=[float(x[start]), float(x[end])])
     if unit == "%":
         result["plateau_strain_range_percent"] = result["plateau_amplitude_range"]
+    # With explicit acquisition identities we can detect a reversal.
+    # Preserve the legacy unordered two-vector API for unlabelled pairs.
+    if source_rows is not None and ids != sorted(ids) and ids != sorted(ids, reverse=True):
+        return indeterminate("Acquisition direction changed. Select a single monotone sweep.")
     if quality_flags:
         return indeterminate("Resolve flagged evidence before screening: " + ", ".join(quality_flags) + ".")
     if cv > max_plateau_cv or np.any(changes[:len(indices)] > departure_fraction):

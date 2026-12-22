@@ -51,12 +51,17 @@ def assess_lvr_compatibility(lvr_result, *, applied_strain_percent,
             or material_state_id != lvr_material_state_id):
         result["reason"] = "Specimen, geometry or material state differs or is unknown"
         return result
-    if abs(temperature_c-lvr_temperature_c) > temperature_tolerance_c:
+    # Preserve keyword compatibility with older hosts. A caller may tighten
+    # matching, but cannot extend evidence to another measured condition.
+    if temperature_c != lvr_temperature_c:
         result["reason"] = "Temperature not directly matched; no interpolation allowed"
         return result
     if abs(frequency_hz-lvr_frequency_hz) > (
-            frequency_relative_tolerance*lvr_frequency_hz):
+            min(frequency_relative_tolerance, 1e-12)*lvr_frequency_hz):
         result["reason"] = "Oscillatory frequency not directly matched"
+        return result
+    if lvr_result.get("x_unit", "%") != "%" or lvr_result.get("quality_flags"):
+        result["reason"] = "Need reliable strain-based evidence"
         return result
     if lvr_result.get("status") not in (
             "departure_detected", "no_departure_in_measured_range"):
