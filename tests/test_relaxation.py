@@ -383,6 +383,28 @@ def test_crossing_rejects_values_that_are_not_real_numbers(t, g):
     assert result['crossing_time_s'] is result['bracket_raw_indices'] is None
 
 
+STAMPS = np.datetime64('2026-01-01T00:00:00', 'ns') + np.arange(3)*np.timedelta64(1, 's')
+
+
+@pytest.mark.parametrize('values', [
+    STAMPS, STAMPS.astype('M8[s]'), list(STAMPS),
+    STAMPS - STAMPS[0] + np.timedelta64(1, 'ns'), np.array([1, 2, 3], 'm8[s]'), np.array([1, 2, 3], 'm8'),
+    list(np.array([1, 2, 3], 'm8[ns]')), np.array([*np.array([1, 2, 3], 'm8[ns]'), None], object)[:3],
+    [1, 2., np.timedelta64(3, 'ns')]],
+    ids=['datetime_ns', 'datetime_s', 'datetime_ns_list', 'timedelta_ns', 'timedelta_s', 'timedelta_no_unit',
+         'timedelta_ns_list', 'timedelta_ns_objects', 'one_timedelta'])
+def test_crossings_reject_dates_and_durations_in_every_position(values):
+    """NumPy turns nanosecond dates into integers, so they looked like measurements."""
+    results = [cross.observed_crossing(range(3), values, [4., 3., 1.], .5),
+               cross.observed_crossing(range(3), [0., 1., 2.], values[::-1], .5)]
+    diagnostic, tau, plateau = cross.model_crossing('Maxwell', [1.], values, .5, range(3), 0., 1.)
+    assert (tau, plateau) == (1., 0.)
+    for result in [*results, diagnostic]:
+        assert result['status'] == 'invalid_observations'
+        assert result['reason'] == 'Time and modulus must be numeric'
+        assert result['crossing_time_s'] is result['elapsed_interval_s'] is result['bracket_raw_indices'] is None
+
+
 @pytest.mark.parametrize('convert', [list, np.array, lambda v: np.array(v, dtype=np.float32),
                                      lambda v: [np.int64(x) for x in v], lambda v: [float(x) for x in v]])
 def test_crossing_numeric_types_give_one_result(convert):

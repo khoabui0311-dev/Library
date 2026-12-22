@@ -53,10 +53,14 @@ def validate_indices(indices, count):
 
 
 def _real_numbers(values):
-    """Text, bytes, booleans, decimals and dates are not measurements, even if float() accepts them."""
-    if isinstance(values, np.ndarray) and values.dtype.kind in "iuf":
+    """Text, bytes, booleans, decimals, dates and durations are not measurements, even if float() accepts them."""
+    kind = getattr(getattr(values, "dtype", None), "kind", None)
+    if isinstance(values, np.ndarray) and kind in "iuf":
         return True
-    return all(isinstance(v, Real) and not isinstance(v, bool) for v in np.asarray(values, dtype=object).ravel())
+    # Conversion to object turns nanosecond dates and durations into integers,
+    # and NumPy registers its timedelta64 scalar as an integer.
+    return kind not in ("M", "m") and all(
+        isinstance(v, Real) and not isinstance(v, (bool, np.timedelta64)) for v in np.asarray(values, dtype=object).ravel())
 
 
 def _observations(t, g=None):
