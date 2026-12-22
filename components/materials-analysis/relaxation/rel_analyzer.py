@@ -208,6 +208,11 @@ class CurveAnalyzer:
                     unresolved.append('small_amplitude')
                     flags.append('Dual-KWW component below 5% amplitude; its time may be unresolved.')
                 if name == 'Dual_KWW':
+                    # Two flexible modes that still leave structure can be a wrong
+                    # minimum. Provisional use of the existing |r| >= 0.5 cutoff.
+                    if residual_check['structured_residuals']:
+                        unresolved.append('structured_residuals')
+                        flags.append('Dual-KWW modes may be unresolved: structured residuals remain, so this may not be the best two-mode fit.')
                     if taus[1] / taus[0] < 1.2:
                         unresolved.append('similar_times')
                         flags.append('Dual-KWW modes may be unresolved: similar relaxation times.')

@@ -37,9 +37,9 @@ Sources:
     components/materials-analysis/relaxation/rel_models.py @ git blob 52292727bc667a29cab32acbdccc760c04f04795
     components/materials-analysis/relaxation/rel_processing.py @ git blob ef203bf1351cdc2c5858ea9673235ce4cedc0cfb
     components/materials-analysis/relaxation/rel_quality.py @ git blob db681e9a659d67c48531ec71e255f44688299df8
-    components/materials-analysis/relaxation/rel_optimization.py @ git blob 53aa22d7fd3017c1ce8dc9d6b215411a0b757610
+    components/materials-analysis/relaxation/rel_optimization.py @ git blob c72959ff54403b172250610e6a5a3ce5acc9bc01
     components/materials-analysis/relaxation/rel_uncertainty.py @ git blob c2125c5080a7e210cc04deae17d5f369a7ad53e8
-    components/materials-analysis/relaxation/rel_analyzer.py @ git blob 2c92b76ddbe9a70b18c3ed1b6e83d084651f45dc
+    components/materials-analysis/relaxation/rel_analyzer.py @ git blob 8b8673334437510d50d78496a3a8002ea607a8c8
     components/materials-analysis/relaxation/rel_observations.py @ git blob 607e2c0a126b3377545f9ebf65cfe2291cc1d801
     components/materials-analysis/relaxation/rel_fit.py @ git blob a9c5da6f98ef25000348407bd58ad0396302fe71
 
@@ -476,14 +476,54 @@ def dual_kww_starts(t, g, guess, bounds):
     return starts
 
 
-def _fit_multistart(prediction, t, g, starts, bounds, ordered_params, tau_indices, label, solver):
+def dual_kww_scan_starts(t, g, bounds, *, times=24, betas=(.4, .55, .7, .85, 1.), strata=8):
+    """Seeds from a coarse scan of every pair of modes, including weak ones.
+
+    With each mode divided by its value at the reference, the measured ratio is
+    a*y1 + (1-a)*y2, linear in a. The best a then has a closed form, so all
+    pairs of times and exponents can be compared without a nonlinear fit. The
+    best pair for each range of fast and of slow times is kept, so a mode that
+    contributes little still gets a start. These are seeds, not estimates.
+    """
+    lo, hi = np.asarray(bounds[0]), np.asarray(bounds[1])
+    tau, beta = (v.ravel() for v in np.meshgrid(np.geomspace(t[t > 0][0], t[-1], times), betas, indexing='ij'))
+    offset = (t[0]/tau)**beta
+    modes = np.exp(offset[:, None] - (t[None, :]/tau[:, None])**beta[:, None]) - g
+    first, second = np.triu_indices(len(tau), 1)
+    distinct = tau[first] < tau[second]
+    first, second = first[distinct], second[distinct]
+    gram = modes @ modes.T
+    aa, bb, ab = gram[first, first], gram[second, second], gram[first, second]
+    curvature = aa + bb - 2*ab
+    share = np.clip((bb-ab)/np.where(curvature > 0, curvature, 1.), 1e-4, 1-1e-4)
+    rss = share**2*aa + (1-share)**2*bb + 2*share*(1-share)*ab
+    starts, seen = [], set()
+    for members in np.array_split(np.arange(times), strata):
+        for mode in (first, second):
+            rows = np.flatnonzero(np.isin(mode//len(betas), members))
+            if not len(rows):
+                continue
+            k = rows[np.argmin(rss[rows])]
+            if k in seen:
+                continue
+            seen.add(k)
+            i, j = first[k], second[k]
+            # Convert the share at the reference to the loading amplitude A.
+            logit = np.log(share[k]/(1-share[k])) + offset[i] - offset[j]
+            amplitude = 1/(1+np.exp(-np.clip(logit, -700, 700)))
+            starts.append(np.clip([amplitude, tau[i], beta[i], tau[j], beta[j]], lo + 1e-10, hi - 1e-10))
+    return starts
+
+
+def _fit_multistart(prediction, t, g, starts, bounds, ordered_params, tau_indices, label, solver, *, scan_starts=()):
     """Choose minimum RSS; near-best spread is a heuristic, never a confidence interval."""
     candidates, trials = [], []
-    for index, seed in enumerate(starts):
-        trial = {'start': index + 1, 'initial_parameters': seed.tolist()}
+    seeds = [(seed, 'grid', 15000) for seed in starts] + [(seed, 'scan', 400) for seed in scan_starts]
+    for index, (seed, origin, limit) in enumerate(seeds):
+        trial = {'start': index + 1, 'origin': origin, 'initial_parameters': seed.tolist()}
         try:
             params, covariance = solver(prediction, t, g, p0=seed, bounds=bounds,
-                                        maxfev=15000, x_scale='jac')
+                                        maxfev=limit, x_scale='jac')
             residual = g - prediction(t, *params)
             rss = float(residual @ residual)
             if not np.isfinite(rss) or not np.all(np.isfinite(params)):
@@ -495,7 +535,7 @@ def _fit_multistart(prediction, t, g, starts, bounds, ordered_params, tau_indice
             trial.update(success=False, error=str(exc))
         trials.append(trial)
     if not candidates:
-        raise RuntimeError(f'All {len(starts)} {label} starting guesses failed.')
+        raise RuntimeError(f'All {len(seeds)} {label} starting guesses failed.')
     best = min(candidates, key=lambda candidate: candidate[0])
     tolerance = max(best[0] * .001, 1e-12)
     near = [candidate for candidate in candidates if candidate[0] <= best[0] + tolerance]
@@ -503,7 +543,7 @@ def _fit_multistart(prediction, t, g, starts, bounds, ordered_params, tau_indice
     spread = (times.max(axis=0) - times.min(axis=0)) / best[4][list(tau_indices)] * 100
     diagnostics = {
         'method': 'deterministic multi-start bounded least squares',
-        'attempted_starts': len(starts), 'converged_starts': len(candidates),
+        'attempted_starts': len(seeds), 'converged_starts': len(candidates),
         'best_start': best[1], 'best_rss': best[0], 'near_best_starts': len(near),
         'near_best_rss_tolerance': tolerance,
         'near_best_tau_min_s': times.min(axis=0).tolist(),
@@ -533,7 +573,8 @@ def fit_prony_multistart(prediction, t, g, guess, bounds, *, _solver=curve_fit):
 
 def fit_dual_kww_multistart(prediction, t, g, guess, bounds, *, _solver=curve_fit):
     return _fit_multistart(prediction, t, g, dual_kww_starts(t, g, guess, bounds), bounds,
-                           _ordered_dual, (1, 3), 'dual-KWW', _solver)
+                           _ordered_dual, (1, 3), 'dual-KWW', _solver,
+                           scan_starts=dual_kww_scan_starts(t, g, bounds))
 
 
 def single_kww_supported(prediction, t, g, guesses, bounds, rss, parameters, *, _solver=curve_fit):
@@ -840,6 +881,11 @@ class CurveAnalyzer:
                     unresolved.append('small_amplitude')
                     flags.append('Dual-KWW component below 5% amplitude; its time may be unresolved.')
                 if name == 'Dual_KWW':
+                    # Two flexible modes that still leave structure can be a wrong
+                    # minimum. Provisional use of the existing |r| >= 0.5 cutoff.
+                    if residual_check['structured_residuals']:
+                        unresolved.append('structured_residuals')
+                        flags.append('Dual-KWW modes may be unresolved: structured residuals remain, so this may not be the best two-mode fit.')
                     if taus[1] / taus[0] < 1.2:
                         unresolved.append('similar_times')
                         flags.append('Dual-KWW modes may be unresolved: similar relaxation times.')

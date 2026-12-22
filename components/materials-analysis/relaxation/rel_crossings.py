@@ -1,5 +1,6 @@
 # VitriFit © 2025 Vo Khoa Bui. Academic and Research License. See LICENSE and SOURCE.json.
 import math
+from numbers import Real
 
 import numpy as np
 from scipy.optimize import brentq
@@ -51,9 +52,18 @@ def validate_indices(indices, count):
         raise ValueError("Expected matching, strictly increasing original row indices")
 
 
+def _real_numbers(values):
+    """Text, bytes, booleans, decimals and dates are not measurements, even if float() accepts them."""
+    if isinstance(values, np.ndarray) and values.dtype.kind in "iuf":
+        return True
+    return all(isinstance(v, Real) and not isinstance(v, bool) for v in np.asarray(values, dtype=object).ravel())
+
+
 def _observations(t, g=None):
     """Why a standalone series has no defined interval, or None."""
     try:
+        if not _real_numbers(t) or (g is not None and not _real_numbers(g)):
+            return "Time and modulus must be numeric"
         times = np.asarray(t, dtype=float)
         moduli = times if g is None else np.asarray(g, dtype=float)
     except (TypeError, ValueError, OverflowError):
