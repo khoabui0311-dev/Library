@@ -1,4 +1,5 @@
 """FTIR-CORE-01: synthetic known answers, input-order equivalence and refusals."""
+from decimal import Decimal
 from fractions import Fraction as F
 import math
 
@@ -197,3 +198,35 @@ def test_nonfinite_and_invalid_inputs_are_refused():
         ft._finite(F(10)**400, "x")
     with pytest.raises(FtirBandError, match="cm\\^-1"):
         analyze_arbitrary_band(x, y, anchors=[0, 9], band=[0, 9], polarity="peak", axis_unit="um", relative_tolerance=TOL)
+
+
+@pytest.mark.parametrize("descending", [False, True])
+@pytest.mark.parametrize("step", ["0.1", "0.2", "0.25", "1.9284"])
+def test_peak_shift_is_compared_exactly_with_the_sampling_step(step, descending):
+    def compare(first, second, axis):
+        order = slice(None, None, -1) if descending else slice(None)
+        a, b = (ft.ftir_measure(axis[order], y[order], bands=[dict(anchors=[0, 4], band=[0, 4])], signal_type="absorbance",
+                             relative_tolerance=0, axis_unit="cm^-1") for y in (first, second))
+        return ft.ftir_compare(a, b)["bands"][0]["position_cm_inv"]
+    axis = [str(Decimal(1000) + i * Decimal(step)) for i in range(5)]
+    left, right, far = [0, 2, 1, 0, 0], [0, 1, 2, 0, 0], [0, 1, 0, 2, 0]
+    for u, v, sign in ((left, right, 1), (right, left, -1)):
+        r = compare(u, v, axis)
+        assert r["within_sampling"] is True
+        assert r["change"] == sign * float(step) and r["sampling_step"] == float(step)      # values as displayed before
+    assert compare(left, left, axis)["within_sampling"] is True
+    assert compare(left, far, axis)["within_sampling"] is False and compare(far, left, axis)["within_sampling"] is False
+
+
+@pytest.mark.parametrize("step", ["0.1", "0.3"])          # as floats, just above and just below the decimal
+@pytest.mark.parametrize("excess,within", [("-1e-18", True), ("0", True), ("1e-18", False)])
+def test_a_shift_just_over_the_sampling_step_is_not_accepted(step, excess, within):
+    def result(y, offset="0"):
+        axis = [str(Decimal(1000) + i * Decimal(step) + Decimal(offset)) for i in range(5)]
+        return ft.ftir_measure(axis, y, bands=[dict(anchors=[0, 4], band=[0, 4])], signal_type="absorbance",
+                               relative_tolerance=0, axis_unit="cm^-1")
+    # Equal spacing in both spectra. The displaced axis moves the peak one step plus the excess.
+    one, two = result([0, 2, 1, 1, 0]), result([0, 1, 2, 1, 0], excess)
+    for u, v in ((one, two), (two, one)):
+        r = ft.ftir_compare(u, v)["bands"][0]["position_cm_inv"]
+        assert r["sampling_step"] == float(step) and r["within_sampling"] is within

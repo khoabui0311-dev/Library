@@ -218,9 +218,10 @@ def ftir_compare(before: dict, after: dict) -> dict:
             ends = [sorted(value(c) for c in r["limits_cm_inv"][key]) for r in (u, v)]
             if any(abs(p - q) > step for p, q in zip(*ends)):
                 raise FtirBandError(f"band {i} uses different {key} limits in the two spectra")
-        position = change(value(u["peak_wavenumber_cm_inv"]), value(v["peak_wavenumber_cm_inv"]), "position", False)
+        at = [value(r["peak_wavenumber_cm_inv"]) for r in (u, v)]
+        position = change(*at, "position", False)
         bands.append({"position_cm_inv": {**position, "sampling_step": float(step),
-                                          "within_sampling": abs(position["change"]) <= step},
+                                          "within_sampling": abs(at[1] - at[0]) <= step},
                       "height": change(value(u["peak_height"]), value(v["peak_height"]), "height"),
                       "area": change(value(u["signed_area"]), value(v["signed_area"]), "area")})
     ratios = [{"target": u["target"], "reference": u["reference"], "quantity": u["quantity"],
