@@ -6,6 +6,15 @@ never independently verifies linear step-strain relaxation.
 from __future__ import annotations
 
 import math
+from numbers import Real
+
+
+def _finite(value):
+    """True for a real number with a finite float value. Booleans never qualify."""
+    try:
+        return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+    except OverflowError:  # an integer beyond the float range
+        return False
 
 
 def assess_lvr_compatibility(lvr_result, *, applied_strain_percent,
@@ -24,8 +33,7 @@ def assess_lvr_compatibility(lvr_result, *, applied_strain_percent,
     numbers = (applied_strain_percent, temperature_c, frequency_hz,
                lvr_temperature_c, lvr_frequency_hz, temperature_tolerance_c,
                frequency_relative_tolerance)
-    if any(not isinstance(v, (int, float)) or isinstance(v, bool)
-           or not math.isfinite(v) for v in numbers):
+    if any(not isinstance(v, (int, float)) or not _finite(v) for v in numbers):
         raise ValueError("Conditions must be finite numeric values")
     if (temperature_c <= -273.15 or lvr_temperature_c <= -273.15
             or applied_strain_percent <= 0 or frequency_hz <= 0 or lvr_frequency_hz <= 0
@@ -68,8 +76,7 @@ def assess_lvr_compatibility(lvr_result, *, applied_strain_percent,
         result["reason"] = "No reliable low-amplitude plateau"
         return result
     limit = lvr_result.get("highest_measured_in_range_strain_percent")
-    if (not isinstance(limit, (int, float)) or isinstance(limit, bool)
-            or not math.isfinite(limit) or limit <= 0):
+    if (not isinstance(limit, (int, float)) or not _finite(limit) or limit <= 0):
         result["reason"] = "No valid measured amplitude bound"
         return result
     bounds = lvr_result.get("plateau_strain_range_percent")

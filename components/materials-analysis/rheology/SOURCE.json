@@ -28,6 +28,7 @@
     "Shared input validation, unit scaling, source identities and mask-aware sorting. Added |G*|, bracket records and finite-output checks.",
     "Reference selection by original rows, quality flags, explicit indeterminate outcomes and stress amplitude support. Same median, sample deviation and relative departure convention.",
     "Default to matching measured temperatures and roundoff-only frequency tolerance. Pointwise screening keeps step-strain and whole-sweep verification false.",
-    "With acquisition IDs, withhold LVR bounds across changes in sweep direction. Legacy tolerance options cannot extend evidence beyond a measured temperature or frequency."
+    "With acquisition IDs, withhold LVR bounds across changes in sweep direction. Legacy tolerance options cannot extend evidence beyond a measured temperature or frequency.",
+    "Decimal unit prefixes and an exact departure comparison, so equal measurements in different units share one bound. Underflow to zero and integers beyond the float range raise ValueError."
   ]
 }

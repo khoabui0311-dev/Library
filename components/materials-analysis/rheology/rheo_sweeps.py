@@ -1,12 +1,14 @@
 """Oscillatory shear sweeps. See SOURCE.json for VitriFit provenance."""
 from __future__ import annotations
 
+from decimal import Decimal
+from fractions import Fraction
 import math
-from numbers import Integral, Real
+from numbers import Integral
 
 import numpy as np
 
-from rheo_compatibility import assess_lvr_compatibility, screen_frequency_points
+from rheo_compatibility import _finite, assess_lvr_compatibility, screen_frequency_points
 
 _MODULUS = {"Pa": 1., "kPa": 1e3, "MPa": 1e6}
 _FREQUENCY = {"Hz": 2 * math.pi, "rad/s": 1.}
@@ -21,13 +23,44 @@ def _row_ids(values):
     return [int(i) for i in rows]
 
 
-def _finite(value):
-    return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
-
-
 def _require_finite(*values):
     if any(not np.all(np.isfinite(v)) for v in values):
         raise ValueError("Nonfinite calculated result. Check magnitudes and units.")
+
+
+def _require_nonzero(values):
+    if np.any(values == 0):
+        raise ValueError("Calculated result underflowed to zero. Check magnitudes and units.")
+
+
+def _scale(values, factor):
+    """Apply a unit factor. Powers of ten act on the written decimal value.
+
+    Binary 0.29*100 is 28.999999999999996. The decimal product is 29, so the
+    same measurement in % or fraction, or in Pa, kPa or MPa, stays the same.
+    """
+    if factor in (1e2, 1e3, 1e6):
+        places = round(math.log10(factor))
+        return np.array([float(Decimal(repr(v)).scaleb(places)) for v in values.tolist()], float)
+    return values * factor
+
+
+def _written(value):
+    return Fraction(repr(float(value)))
+
+
+def _exceeds(values, reference, fraction):
+    """|value - median(reference)| > fraction*median, exact for the written decimals.
+
+    Floats decide everything outside a narrow band around the threshold.
+    """
+    deviation = np.abs(values/np.median(reference) - 1)
+    result = deviation > fraction
+    ordered, n = np.sort(reference), len(reference)
+    median = (_written(ordered[(n-1)//2]) + _written(ordered[n//2])) / 2
+    for i in np.flatnonzero(np.abs(deviation - fraction) < 1e-9):
+        result[i] = abs(_written(values[i]) - median) > median*_written(fraction)
+    return result
 
 
 def _prepare(axis, storage, loss, source_rows, excluded_rows, minimum):
@@ -73,17 +106,18 @@ def _signals(x, gp, gpp, ids, blocked, x_unit, modulus_unit, scale):
     if modulus_unit not in _MODULUS:
         raise ValueError("modulus_unit must be Pa, kPa or MPa")
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-        x = x * scale
-        gp = gp * _MODULUS[modulus_unit]
+        x = _scale(x, scale)
+        gp = _scale(gp, _MODULUS[modulus_unit])
         if gpp is None:
             _require_finite(x, gp)
             return x, gp, None, {"source_rows": ids, "x": x.tolist(), "x_unit": x_unit,
                                  "masked_brackets": [ids[i:i+2] for i in sorted(blocked)],
                                  "storage_modulus_pa": gp.tolist()}
-        gpp = gpp * _MODULUS[modulus_unit]
+        gpp = _scale(gpp, _MODULUS[modulus_unit])
         magnitude = np.hypot(gp, gpp)
         tan = gpp/gp
     _require_finite(x, gp, gpp, magnitude, tan)
+    _require_nonzero(tan[gpp > 0])
     if np.any(np.diff(x) <= 0):
         raise ValueError("Distinct coordinates required after conversion")
     return x, gp, gpp, {
@@ -109,6 +143,7 @@ def analyze_frequency_sweep(frequency, storage_modulus, loss_modulus, *,
     with np.errstate(over="ignore"):
         eta = np.asarray(result["complex_modulus_pa"]) / omega
     _require_finite(hz, eta)
+    _require_nonzero(eta)
     if np.any(hz <= 0):
         raise ValueError("Frequency in Hz underflowed")
     difference = gp - gpp
@@ -200,8 +235,8 @@ def analyze_amplitude_sweep(amplitude, storage_modulus, loss_modulus=None, *,
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
         baseline = float(np.median(reference))
         cv = float(np.std(reference, ddof=1) / baseline)
-        changes = np.abs(g[start:] / baseline - 1)
-    _require_finite(baseline, cv, changes)
+        _require_finite(baseline, cv, g[start:] / baseline)
+        departed = _exceeds(g[start:], reference, departure_fraction)
     result.update(plateau_modulus_pa=baseline, plateau_cv=cv,
                   plateau_amplitude_range=[float(x[start]), float(x[end])])
     if unit == "%":
@@ -212,9 +247,9 @@ def analyze_amplitude_sweep(amplitude, storage_modulus, loss_modulus=None, *,
         return indeterminate("Acquisition direction changed. Select a single monotone sweep.")
     if quality_flags:
         return indeterminate("Resolve flagged evidence before screening: " + ", ".join(quality_flags) + ".")
-    if cv > max_plateau_cv or np.any(changes[:len(indices)] > departure_fraction):
+    if cv > max_plateau_cv or np.any(departed[:len(indices)]):
         return indeterminate("Unstable reference. Check noise, drift and plateau selection.")
-    departure = np.flatnonzero(changes[len(indices):] > departure_fraction)
+    departure = np.flatnonzero(departed[len(indices):])
     first = int(departure[0] + end + 1) if len(departure) else None
     last = first-1 if first is not None else len(x)-1
     if any(start <= i < (first if first is not None else last) for i in blocked):
