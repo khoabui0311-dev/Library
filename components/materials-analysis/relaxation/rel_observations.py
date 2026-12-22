@@ -13,7 +13,7 @@ def relaxation_crossing(t, g):
     invalid = {'status': 'invalid', 'tau': np.nan, 'crossing_time': np.nan}
     if (t.ndim != 1 or g.shape != t.shape or len(t) < 2
             or not np.all(np.isfinite(t)) or not np.all(np.isfinite(g))
-            or np.any(np.diff(t) <= 0) or g[0] <= 0):
+            or np.any(t < 0) or np.any(np.diff(t) <= 0) or np.any(g <= 0)):
         return invalid
     target = g[0] / np.e
     crossings = np.flatnonzero((g[:-1] > target) & (g[1:] <= target))

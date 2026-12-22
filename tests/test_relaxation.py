@@ -187,3 +187,92 @@ def test_compressed_rows_and_mask_before_fit_sampling():
     assert raw["elapsed_interval_s"] is None
     with pytest.raises(ValueError):
         cross.retained({**revision, "raw_indices": ids})
+
+
+def dual_curve(t, fraction, fast, beta_fast, slow, beta_slow):
+    """Analytic reference, independent of the fitted implementation."""
+    return fraction*np.exp(-(t/fast)**beta_fast) + (1-fraction)*np.exp(-(t/slow)**beta_slow)
+
+
+@pytest.mark.parametrize('truth', [
+    (.3, 20., .6, 1000., .8), (.2, 30., .5, 900., .8), (.4, 20., .8, 1000., .9), (.3, 60., .8, 600., .8)])
+def test_dual_kww_linear_grid_avoids_historical_local_minimum(truth):
+    t = np.linspace(0., 20000., 2001)
+    result = fit.analyze_selected(t, 2*dual_curve(t, *truth), 130., 'Dual_KWW', component='slow')[3]['Fits']['Dual_KWW']
+    np.testing.assert_allclose(result['popt'], truth, rtol=1e-6)
+    search = result['optimization']
+    historical = search['trials'][0]
+    assert search['attempted_starts'] == 13
+    assert search['best_rss'] < 1e-15 and historical['rss'] > 1e9*search['best_rss']
+    assert result['flag_codes'] == [] and result['mode_resolution']['status'] == 'no_screening_flag'
+    again = fit.analyze_selected(t, 2*dual_curve(t, *truth), 130., 'Dual_KWW', component='slow')[3]['Fits']['Dual_KWW']
+    np.testing.assert_array_equal(again['popt'], result['popt'])
+
+
+def test_single_process_fitted_as_dual_is_unresolved_and_kept_out_of_kinetics():
+    t = np.geomspace(1., 5000., 200)
+    runs = []
+    for i, tau in enumerate((900., 600., 300.)):
+        g = np.exp(-(t/tau)**.6)
+        definition, value, _, record = fit.analyze_selected(t, g, 110.+20*i, 'Dual_KWW', component='slow')
+        result = record['Fits']['Dual_KWW']
+        assert fit.MODES_UNRESOLVED in result['flag_codes']
+        assert 'single_mode_sufficient' in result['mode_resolution']['reasons']
+        runs.append(dict(id=str(i), curve_id=str(i), sample_id='s', temperature_c=110.+20*i, model='Dual_KWW',
+                         results=dict(tau_s=value, flags=result['flags'], flag_codes=result['flag_codes'],
+                                      mode_resolution=result['mode_resolution'])))
+    groups, audit = kin.kinetic_inputs(runs)
+    assert not groups and [e['reason'] for e in audit['excluded']] == ['modes_unresolved']*3
+    # Same numbers saved before mode checks: usable, but never without a warning.
+    for run in runs:
+        run['results'].update(flags=[], flag_codes=[], mode_resolution=None)
+    _, audit = kin.kinetic_inputs(runs)
+    assert len(audit['included']) == 3
+    assert {w['reason'] for w in audit['warnings']} == {'legacy_mode_resolution_unverified'}
+
+
+def test_noisy_single_process_is_never_reported_as_two_modes():
+    t, rng = np.geomspace(1., 5000., 200), np.random.default_rng(3)
+    for _ in range(8):
+        g = np.exp(-(t/600.)**.6) + rng.normal(0, .003, len(t))
+        result = fit.CurveAnalyzer().fit_retained(100., t, g/g[0], g[0], 'Dual_KWW')['Fits']['Dual_KWW']
+        assert fit.MODES_UNRESOLVED in result['flag_codes']
+
+
+@pytest.mark.parametrize('model,mode,truth,plateau', [
+    ('Maxwell', 'Zero', (600.,), 0.), ('Single_KWW', 'Fit', (600., .6), .2), ('Single_KWW', 'Fixed', (600., .6), .2)])
+def test_standard_errors_cover_truth_with_noisy_reference(model, mode, truth, plateau):
+    t, rng, sd = np.geomspace(1., 1e4, 150), np.random.default_rng(11), .003
+    clean = plateau + (1-plateau)*np.exp(-(t/truth[0])**(truth[1] if len(truth) > 1 else 1.))
+    scores, plateau_scores = [], []
+    for _ in range(200):
+        g = clean + rng.normal(0, sd, len(t))
+        g = np.maximum(g, 1e-4)
+        result = fit.CurveAnalyzer().fit_retained(100., t, g/g[0], g[0], model, mode, plateau)['Fits'][model]
+        scores.append((result['popt']-truth)/np.sqrt(np.diag(result['covariance'])))
+        if mode == 'Fit':
+            plateau_scores.append((result['G_inf']-plateau)/result['G_inf_std'])
+    for z in (*np.transpose(scores), *([plateau_scores] if plateau_scores else [])):
+        assert .85 < np.std(z) < 1.2 and .89 < np.mean(np.abs(z) < 1.96) < .99
+    assert result['uncertainty']['method'] == 'reference_noise_sandwich_v1'
+    assert result['uncertainty']['noise_sd_normalized'] == pytest.approx(sd, rel=.3)
+
+
+@pytest.mark.parametrize('t,g', [
+    ([0., 1., 1., 2.], [4., 3., 1., .5]), ([0., 5., 3., 6.], [4., 3., 1., .5]),
+    ([0., 1., 2., 3.], [4., math.nan, 3., 1.]), ([0., 1., 2., 3.], [4., math.inf, 3., 1.]),
+    ([0., math.nan, 2., 3.], [4., 3.5, 3., 1.]), ([-1., 0., 1., 2.], [4., 3., 1., .5]),
+    ([0., 1., 2., 3.], [4., 3., 1., -.5]), ([0., 1., 2., 3.], [0., 3., 1., .5])])
+def test_standalone_crossing_withholds_invalid_observations(t, g):
+    result = cross.observed_crossing(range(4), t, g, math.exp(-1))
+    assert result['status'] == 'invalid_observations' and result['reason']
+    assert result['crossing_time_s'] is result['elapsed_interval_s'] is None
+    assert fit.relaxation_crossing(np.array(t), np.array(g))['status'] != 'observed'
+
+
+@pytest.mark.parametrize('factor', [1., 60., 3600.])
+def test_600_second_fixture_is_unit_invariant(factor):
+    seconds = np.geomspace(1., 6000., 200)
+    recorded = seconds/factor
+    _, tau, _, _ = fit.analyze_selected(recorded*factor, 2*np.exp(-seconds/600.), 100., 'Maxwell')
+    assert tau == pytest.approx(600., rel=1e-6)

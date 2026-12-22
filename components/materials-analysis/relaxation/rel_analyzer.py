@@ -2,12 +2,14 @@
 import numpy as np
 from scipy.optimize import curve_fit
 from typing import Dict, Any, Tuple, Optional
-from rel_ids import PRONY, TAU_INDICES
+from rel_ids import PRONY, TAU_INDICES, MODES_UNRESOLVED
 from rel_decay import prony_log_decay, conditional_relaxation
 from rel_models import Maxwell, SingleKWW, DualKWW, TwoMaxwell
 from rel_processing import DataProcessor
 from rel_quality import AutoEngine
-from rel_optimization import fit_prony_multistart, residual_diagnostics
+from rel_optimization import (fit_prony_multistart, fit_dual_kww_multistart,
+                              single_kww_supported, residual_diagnostics)
+from rel_uncertainty import reference_covariance
 
 
 def validate_temperature(temp, Tg=None):
@@ -20,6 +22,7 @@ class CurveAnalyzer:
     processor_type = DataProcessor
     _curve_fit = staticmethod(curve_fit)
     _prony_fit = staticmethod(fit_prony_multistart)
+    _dual_kww_fit = staticmethod(fit_dual_kww_multistart)
 
     def __init__(self) -> None:
         self.processor = self.processor_type()
@@ -150,10 +153,18 @@ class CurveAnalyzer:
                     bounds = (list(bounds[0]) + [0.0], list(bounds[1]) + [1.0 - 1e-9])
                 optimization = None
                 if name == PRONY:
-                    popt, covariance, optimization = self._prony_fit(prediction, t, g, guess, bounds)
+                    popt, _, optimization = self._prony_fit(prediction, t, g, guess, bounds)
+                elif name == 'Dual_KWW':
+                    popt, _, optimization = self._dual_kww_fit(prediction, t, g, guess, bounds)
                 else:
-                    popt, covariance = self._curve_fit(prediction, t, g, p0=guess,
+                    popt, _ = self._curve_fit(prediction, t, g, p0=guess,
                         bounds=bounds, maxfev=15000, x_scale='jac')
+                # The solver covariance omits the shared reference error. Replace it
+                # before any mode permutation. A fixed plateau in MPa does not scale.
+                q = float(popt[-1]) if plateau_mode == 'Fit' else (fixed_plateau/G0 if plateau_mode == 'Fixed' else 0.0)
+                pred = prediction(t, *popt)
+                covariance, reference_effect, uncertainty = reference_covariance(
+                    prediction, t, g, popt, bounds, (pred-q)/(1-q) if plateau_mode == 'Fixed' else pred)
                 if name == PRONY and popt[1] > popt[2]:
                     # Keep any plateau parameter last. Permute/sign-flip covariance
                     # directly (a matrix product with infinite entries can create NaNs).
@@ -174,13 +185,14 @@ class CurveAnalyzer:
                 if not np.all(np.isfinite(popt)) or not np.all(np.isfinite(pred)):
                     raise ValueError('Nonfinite fit parameters or predictions')
                 r2, aicc, bic = self._calculate_metrics(g, pred, n_params)
-                q = float(popt[-1]) if plateau_mode == 'Fit' else (fixed_plateau/G0 if plateau_mode == 'Fixed' else 0.0)
                 flags = []
                 flag_codes = []
+                unresolved = []
                 residual_check = residual_diagnostics(g-pred)
                 if residual_check['structured_residuals']:
                     flags.append('Residuals show adjacent-point correlation (|r| ≥ 0.5); review systematic model mismatch or correlated measurement error.')
                 if optimization and max(optimization['near_best_tau_spread_percent']) > 25:
+                    unresolved.append('near_best_time_spread')
                     flags.append('Near-equivalent starting guesses give relaxation times differing by more than 25%; modes may be unresolved.')
                 tau_indices = TAU_INDICES[name]
                 taus = [popt[i] for i in tau_indices]
@@ -190,8 +202,24 @@ class CurveAnalyzer:
                 errors = np.sqrt(np.maximum(np.diag(covariance), 0))
                 if any(not np.isfinite(errors[i]) or errors[i] > .5*popt[i] for i in tau_indices):
                     flags.append('Tau has large local fit uncertainty.')
+                    if len(taus) > 1:
+                        unresolved.append('large_time_uncertainty')
                 if name == 'Dual_KWW' and min(popt[0], 1-popt[0]) < .05:
+                    unresolved.append('small_amplitude')
                     flags.append('Dual-KWW component below 5% amplitude; its time may be unresolved.')
+                if name == 'Dual_KWW':
+                    if taus[1] / taus[0] < 1.2:
+                        unresolved.append('similar_times')
+                        flags.append('Dual-KWW modes may be unresolved: similar relaxation times.')
+                    single = self.models['Single_KWW']
+                    supported = single_kww_supported(
+                        lambda x, *p: conditional_relaxation('Single_KWW', x, p, t[0]), t, g,
+                        [single.get_initial_guess(t, g), popt[1:3], popt[3:5]], single.get_bounds(),
+                        float(np.sum((g-pred)**2)), n_params, _solver=self._curve_fit)
+                    if supported is not False:
+                        unresolved.append('single_mode_sufficient' if supported else 'single_mode_check_failed')
+                        flags.append('Dual-KWW modes may be unresolved: a single KWW with a reference offset describes these data equally well (BIC).'
+                                     if supported else 'Dual-KWW modes may be unresolved: comparison with a single KWW failed.')
                 if name == PRONY:
                     fraction, fast, slow = popt[:3]
                     # Scale the relaxing modulus back to loading, not to G(t_ref).
@@ -201,8 +229,16 @@ class CurveAnalyzer:
                     if not np.all(np.isfinite(moduli)):
                         flags.append('Loading-time Prony moduli exceed the numerical extrapolation range.')
                     if min(fraction, 1-fraction) < .05 or slow / fast < 1.2:
+                        unresolved.append('small_amplitude_or_similar_times')
                         flags.append('Two Maxwell modes may be unresolved: small amplitude or similar relaxation times.')
+                if unresolved:
+                    flag_codes.append(MODES_UNRESOLVED)
                 if plateau_mode == 'Fit':
+                    # G_inf = q G(ref) shares the reference error with q.
+                    plateau_variance = covariance[-1, -1]
+                    if np.isfinite(plateau_variance):
+                        noise = uncertainty['noise_sd_normalized']**2
+                        plateau_variance += noise*q*(q - 2*reference_effect[-1])
                     if not np.isfinite(errors[-1]) or errors[-1] > .05:
                         flags.append('Plateau is poorly constrained by local fit uncertainty.')
                     if pred[-1] - q > .05*(1-q):
@@ -211,9 +247,12 @@ class CurveAnalyzer:
                     'aic': aicc, 'bic': bic, 'curve': pred, 'covariance': covariance[:base_count, :base_count],
                     'full_covariance': covariance, 'n_params': n_params, 'residuals': g-pred,
                     'plateau_mode': plateau_mode, 'G_inf': q*G0,
-                    'G_inf_std': float(errors[-1]*G0) if plateau_mode == 'Fit' else None,
+                    'G_inf_std': float(np.sqrt(max(plateau_variance, 0))*G0) if plateau_mode == 'Fit' else None,
                     'flags': flags, 'flag_codes': flag_codes,
-                    'optimization': optimization, 'residual_diagnostics': residual_check}
+                    'optimization': optimization, 'residual_diagnostics': residual_check,
+                    'uncertainty': uncertainty,
+                    'mode_resolution': None if len(taus) == 1 else {
+                        'status': 'unresolved' if unresolved else 'no_screening_flag', 'reasons': unresolved}}
                 if name == PRONY:
                     result['Fits'][name]['mode_moduli_MPa'] = np.where(np.isfinite(moduli), moduli, np.nan)
             except (RuntimeError, ValueError, FloatingPointError) as exc:
