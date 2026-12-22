@@ -55,7 +55,7 @@
     "dsc_tools.py": {
       "from": "vitrifit2/numeric_thermal.py",
       "git_blob_sha": "65c33d81333b3a459ab74268c41346a1df577851",
-      "changes": "Event, enthalpy and apparent heat-capacity arithmetic extracted from the workbook adapter. Both onset/endset methods and cycle numbering are new."
+      "changes": "Event, enthalpy and apparent heat-capacity arithmetic extracted from the workbook adapter. Both onset/endset methods and cycle numbering are new. Nonfinite inputs and normalized results are refused (VitriFit issue #40)."
     },
     "thermal_local_quadratic.py": {
       "from": "new",

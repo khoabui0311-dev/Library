@@ -54,6 +54,17 @@ def _positive_number(value, name):
     return float(value)
 
 
+def _finite(value, name):
+    """The value as a float. NaN, infinity and values beyond the float range are refused."""
+    try:
+        number = float(value)
+    except OverflowError:
+        number = math.inf
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be finite. Check magnitudes and units.")
+    return number
+
+
 def _orientation(endotherm):
     if not isinstance(endotherm, str) or endotherm not in ENDOTHERM:
         raise ValueError("Declare the endothermic direction as 'endo-up' or 'endo-down'")
@@ -88,13 +99,19 @@ def dsc_specific_heat_flow(heat_flow_mw, mass_mg):
     q = np.asarray(heat_flow_mw, dtype=float)
     if q.ndim != 1 or not np.all(np.isfinite(q)):
         raise ValueError("Finite heat-flow observations required")
-    return q / _positive_number(mass_mg, "Sample mass (mg)")
+    mass = _positive_number(mass_mg, "Sample mass (mg)")
+    with np.errstate(over="ignore"):                                  # refused below for every caller setting
+        specific = q / mass
+    if not np.all(np.isfinite(specific)):
+        raise ValueError("Specific heat flow must be finite. Check magnitudes and units.")
+    return specific
 
 
 def dsc_apparent_delta_cp(step_height, *, heat_flow_unit, scan_rate_k_s, endotherm, mass_mg=None):
     """Apparent heat-capacity step in J/(g K) from the post-minus-pre step in acquisition order."""
     # On cooling, both the signed ramp and post-minus-pre reverse.
-    return _orientation(endotherm) * step_height / specific_divisor(heat_flow_unit, scan_rate_k_s, mass_mg)
+    step = _orientation(endotherm) * _finite(step_height, "Step height")
+    return _finite(step / specific_divisor(heat_flow_unit, scan_rate_k_s, mass_mg), "Apparent delta Cp")
 
 
 def _tg_scan(temperature_c, heat_flow, direction):
@@ -264,7 +281,8 @@ def dsc_peak(temperature_c, heat_flow, *, event, endotherm, direction):
 
 def dsc_enthalpy(signed_area, *, heat_flow_unit, scan_rate_k_s, mass_mg=None):
     """J/g from an area in heat-flow unit x K at constant scan speed. The sign of the area is kept."""
-    return float(signed_area) / specific_divisor(heat_flow_unit, scan_rate_k_s, mass_mg)
+    area = _finite(signed_area, "Signed area")
+    return _finite(area / specific_divisor(heat_flow_unit, scan_rate_k_s, mass_mg), "Enthalpy")
 
 
 def dsc_cycles(temperature_c, *, reversal_threshold_c, min_span_c):

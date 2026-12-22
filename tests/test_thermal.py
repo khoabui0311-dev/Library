@@ -272,6 +272,42 @@ def test_mass_is_applied_once():
     assert q.tolist() == [2, 4]
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf"), F(10)**400])
+def test_nonfinite_dsc_inputs_are_refused(bad):
+    scale = dict(heat_flow_unit="W/g", scan_rate_k_s=1)
+    with pytest.raises(ValueError, match="finite"):
+        dsc.dsc_enthalpy(bad, **scale)
+    with pytest.raises(ValueError, match="finite"):
+        dsc.dsc_apparent_delta_cp(bad, endotherm="endo-up", **scale)
+
+
+@pytest.mark.parametrize("scale", [dict(heat_flow_unit="W/g", scan_rate_k_s=.1), dict(heat_flow_unit="mW/mg", scan_rate_k_s=.1),
+                                   dict(heat_flow_unit="mW", scan_rate_k_s=.5, mass_mg=.1)])
+@pytest.mark.parametrize("value", [1e308, -1e308, np.float64(1e308)])
+def test_dsc_normalization_overflow_is_refused(scale, value):
+    # A caller that ignores or raises NumPy overflow must see the same refusal.
+    for overflow in ("ignore", "raise"):
+        with np.errstate(over=overflow):
+            with pytest.raises(ValueError, match="finite"):
+                dsc.dsc_enthalpy(value, **scale)
+            for endotherm in dsc.ENDOTHERM:
+                with pytest.raises(ValueError, match="finite"):
+                    dsc.dsc_apparent_delta_cp(value, endotherm=endotherm, **scale)
+            with pytest.raises(ValueError, match="finite"):
+                dsc.dsc_specific_heat_flow([1., value], .1)
+
+
+def test_dsc_reference_values_stay_exact():
+    # 24 mW K, 2 mg and 0.5 K/s, then the same event normalized once to 12 W K/g.
+    assert dsc.dsc_enthalpy(24, heat_flow_unit="mW", scan_rate_k_s=.5, mass_mg=2) == 24
+    assert dsc.dsc_enthalpy(12, heat_flow_unit="W/g", scan_rate_k_s=.5) == 24
+    assert dsc.dsc_enthalpy(-12, heat_flow_unit="mW/mg", scan_rate_k_s=.5) == -24
+    with pytest.raises(ValueError, match="already"):
+        dsc.dsc_enthalpy(12, heat_flow_unit="W/g", scan_rate_k_s=.5, mass_mg=2)
+    assert dsc.dsc_apparent_delta_cp(.6, heat_flow_unit="W/g", scan_rate_k_s=.5, endotherm="endo-down") == -1.2
+    assert dsc.dsc_enthalpy(1e307, heat_flow_unit="W/g", scan_rate_k_s=.1) == 1e307 / .1
+
+
 def test_peak_agrees_with_ana_peak_area_01():
     t, q = triangle()
     p = dsc.dsc_peak(t, q, event="melting", endotherm="endo-up", direction="heating")
