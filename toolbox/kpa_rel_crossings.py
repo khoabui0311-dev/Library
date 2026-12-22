@@ -15,7 +15,7 @@ Returns: retained gives (indices, t, g). Observed gives status, reason, bracket 
 
 Requires: numpy, scipy  (Python >= 3.11; CI uses 3.13)
 
-Limits: Use retained() on time_s, modulus_mpa and mask lists. Supply raw_indices for compressed rows. Invalid observations give status invalid_observations. Caller verifies model parameters, intrinsic tau and plateau G_inf/G_ref against the same revision. No extrapolation.
+Limits: Use retained() on time_s, modulus_mpa and mask lists. Supply raw_indices for compressed rows. Invalid or non-numeric observations give status invalid_observations. Caller verifies model parameters, intrinsic tau and plateau G_inf/G_ref against the same revision. No extrapolation.
 
 Validation: Pending qualification. Synthetic cases in tests/test_relaxation.py. Corrections to the Dual_KWW search, mode checks, uncertainty and crossing inputs await independent scientific review.
 

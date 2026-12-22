@@ -225,6 +225,12 @@ class CurveAnalyzer:
                         unresolved.append('single_mode_sufficient' if supported else 'single_mode_check_failed')
                         flags.append('Dual-KWW modes may be unresolved: a single KWW with a reference offset describes these data equally well (BIC).'
                                      if supported else 'Dual-KWW modes may be unresolved: comparison with a single KWW failed.')
+                    # Passing every provisional screen does not establish two times:
+                    # with noise, the best fit itself can be far from the true modes.
+                    # Fail closed until the owner approves a resolution criterion.
+                    if not unresolved:
+                        unresolved.append('resolution_not_established')
+                        flags.append('Dual-KWW times are exploratory: no approved check establishes that these data resolve both modes. Not used in kinetics.')
                 if name == PRONY:
                     fraction, fast, slow = popt[:3]
                     # Scale the relaxing modulus back to loading, not to G(t_ref).
@@ -257,7 +263,9 @@ class CurveAnalyzer:
                     'optimization': optimization, 'residual_diagnostics': residual_check,
                     'uncertainty': uncertainty,
                     'mode_resolution': None if len(taus) == 1 else {
-                        'status': 'unresolved' if unresolved else 'no_screening_flag', 'reasons': unresolved}}
+                        'status': ('no_screening_flag' if not unresolved else 'not_established'
+                                   if unresolved == ['resolution_not_established'] else 'unresolved'),
+                        'reasons': unresolved}}
                 if name == PRONY:
                     result['Fits'][name]['mode_moduli_MPa'] = np.where(np.isfinite(moduli), moduli, np.nan)
             except (RuntimeError, ValueError, FloatingPointError) as exc:

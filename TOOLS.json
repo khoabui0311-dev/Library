@@ -733,7 +733,7 @@
         "numpy",
         "scipy"
       ],
-      "limits": "Require matching finite vectors, >=8 ordered times (s), positive modulus (MPa), °C above absolute zero. Choose fast/slow for dual modes. Dual_KWW only supports Zero. Two-mode fits coded modes_unresolved are not usable as two relaxation times. Standard errors include reference-point noise but assume independent equal-variance errors, and are too small if noise grows with modulus. Automatic trim requires unique timestamps or a host group_duplicate_times override. Default raw 1/e assumes contiguous rows. Supply crossing= with REL-CROSS-01 and original indices for masked selections.",
+      "limits": "Require matching finite vectors, >=8 ordered times (s), positive modulus (MPa), °C above absolute zero. Choose fast/slow for dual modes. Dual_KWW only supports Zero. Two-mode fits coded modes_unresolved are not usable as two relaxation times. Dual_KWW always carries this code until a resolution criterion is approved. Standard errors include reference-point noise but assume independent equal-variance errors, and are too small if noise grows with modulus. Automatic trim requires unique timestamps or a host group_duplicate_times override. Default raw 1/e assumes contiguous rows. Supply crossing= with REL-CROSS-01 and original indices for masked selections.",
       "validation": "Pending qualification. Synthetic cases in tests/test_relaxation.py. Corrections to the Dual_KWW search, mode checks, uncertainty and crossing inputs await independent scientific review.",
       "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@7db03ece91e1172284259defcbaa5ffbc7af36f7 (see components/materials-analysis/relaxation/SOURCE.json).",
       "license_files": [
@@ -758,7 +758,7 @@
         "numpy",
         "scipy"
       ],
-      "limits": "Use retained() on time_s, modulus_mpa and mask lists. Supply raw_indices for compressed rows. Invalid observations give status invalid_observations. Caller verifies model parameters, intrinsic tau and plateau G_inf/G_ref against the same revision. No extrapolation.",
+      "limits": "Use retained() on time_s, modulus_mpa and mask lists. Supply raw_indices for compressed rows. Invalid or non-numeric observations give status invalid_observations. Caller verifies model parameters, intrinsic tau and plateau G_inf/G_ref against the same revision. No extrapolation.",
       "validation": "Pending qualification. Synthetic cases in tests/test_relaxation.py. Corrections to the Dual_KWW search, mode checks, uncertainty and crossing inputs await independent scientific review.",
       "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@7db03ece91e1172284259defcbaa5ffbc7af36f7 (see components/materials-analysis/relaxation/SOURCE.json).",
       "license_files": [

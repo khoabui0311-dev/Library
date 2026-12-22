@@ -22,8 +22,12 @@ def require_unique_curves(runs):
 
 
 def unverified_modes(run, result):
-    """Fits saved before mode screening cannot be assumed resolved or unresolved."""
-    if result.get("mode_resolution") is not None:
+    """Fits saved before mode screening cannot be assumed resolved or unresolved.
+
+    Dual_KWW fits saved as "no_screening_flag" came from the 13-start search,
+    which missed weak modes. Current Dual_KWW fits always carry an unresolved code.
+    """
+    if run.get("model") != "Dual_KWW" and result.get("mode_resolution") is not None:
         return False
     return (run.get("model") == "Dual_KWW"
             or any("modes may be unresolved" in f for f in result.get("flags") or [] if isinstance(f, str)))
