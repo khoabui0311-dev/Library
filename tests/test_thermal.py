@@ -7,6 +7,7 @@ import pytest
 
 import dsc_tools as dsc
 import tga_tools as tga
+import thermal_local_quadratic as local
 from ols import fit_xy
 from peak_measure import measure_window
 
@@ -115,6 +116,115 @@ def test_onsets_and_steps_known_answers():
     assert s["summary"]["sum_of_window_losses_mg"] == F(387, 100) and s["summary"]["loss_outside_windows_mg"] == 0
 
 
+def wavy(n=400):
+    """Unequal, strictly increasing temperatures."""
+    return [F(100) + F(i, 10) + F(i * 7 % 5, 100) for i in range(n)]
+
+
+def test_local_quadratic_is_exact_on_unequal_spacing_and_matches_polyfit():
+    t = wavy(200)
+    y = [3 - v / 7 + v * v / 1000 for v in t]
+    fits = local.local_quadratic(t, t, y, width=F(1))
+    assert all(value == y[i] and slope == -F(1, 7) + t[i] / 500 for i, value, slope, _ in fits)
+    # Ends without a complete window have no estimate.
+    assert t[fits[0][0]] - t[0] >= F(1, 2) > t[fits[0][0] - 1] - t[0]
+    rough = [v + F(i * i % 7, 50) for i, v in enumerate(y)]
+    for i, value, slope, n in local.local_quadratic(t, t, rough, width=F(2))[::20]:
+        near = [k for k in range(200) if abs(t[k] - t[i]) <= 1]
+        c = np.polyfit([float(t[k] - t[i]) for k in near], [float(rough[k]) for k in near], 2)
+        assert len(near) == n and (float(value), float(slope)) == pytest.approx((c[2], c[1]), abs=1e-9)
+
+
+def test_local_windows_never_cross_a_gap():
+    t = wavy(200)
+    y = [F(100) - v / 10 for v in t]
+    rows = [i if i < 100 else i + 1 for i in range(200)]             # row 100 was excluded
+    fits = {f[0]: f for f in local.local_quadratic(t, t, y, width=F(1), rows=rows)}
+    assert all(t[i] <= t[99] - F(1, 2) or t[i] >= t[100] + F(1, 2) for i in fits)
+    # Whatever happens beyond the gap has no influence on the other side.
+    y[100:] = [v + 50 for v in y[100:]]
+    after = {f[0]: f for f in local.local_quadratic(t, t, y, width=F(1), rows=rows)}
+    assert all(after[i] == fits[i] for i in fits if i < 100) and set(after) == set(fits)
+
+
+def loss_curve(noise=0):
+    t = wavy(400)                                                      # fastest loss at 120 C, 2 % per C
+    m = [F(round(100 - 20 / (1 + float(np.exp(-(float(v) - 120) / 2.5))) + noise * ((i * 37 % 11) - 5), 6)).limit_denominator(10**6)
+         for i, v in enumerate(t)]
+    return t, m
+
+
+def smoothed(t, m, axis="temperature", window=1, **more):
+    opts = dict(window_rows=(0, len(t) - 1), temperature_unit="C", mass_unit="percent", percent_reference_mg=10,
+                tie_relative_tolerance="1e-9") | more
+    return tga.tga_dtg_local_quadratic(t, m, n2(t), axis=axis, window_c=window, **opts)
+
+
+def test_smoothed_dtg_known_answer_axes_and_sensitivity():
+    t, m = loss_curve()
+    r = smoothed(t, m)
+    assert r["valid"] and abs(float(r["peak_temperature_c"]) - 120) < .11 and float(r["maximum_loss_rate"]) == pytest.approx(2, rel=.01)
+    assert [w["window_c"] for w in r["sensitivity"]["windows"]] == [F(1, 2), 1, 2] and not r["sensitivity"]["noise_sensitive"]
+    assert r["smoothing"]["polynomial_order"] == 2 and r["smoothing"]["window_c"] == 1 and r["smoothing"]["method"] == local.LOCAL_QUADRATIC_ID
+    by_time = smoothed(t, m, "time", time_s=[(v - 100) * 6 for v in t])
+    assert by_time["peak_row"] == r["peak_row"] and by_time["maximum_loss_rate"] * 6 == r["maximum_loss_rate"]
+    assert by_time["dtg_unit"] == "percent per s" and by_time["peak_time_s"] == (r["peak_temperature_c"] - 100) * 6
+    json.dumps(tga.to_jsonable(r), allow_nan=False)
+    # A clock that shows 0.6 s steps repeats values. The fit uses them, the three-point formula cannot.
+    coarse = [F(int((v - 100) * 10), 10) * 6 for v in t]
+    coarse = [c - c % F(9, 5) for c in coarse]
+    rough = smoothed(t, m, "time", time_s=coarse)
+    assert rough["repeated_time_rows"] > 100 and float(rough["maximum_loss_rate"]) == pytest.approx(2 / 6, rel=.08)
+    assert smoothed(t, m, "time", time_s=[*coarse[:200], 0, *coarse[201:]])["code"] == "time_not_increasing"
+    # Uneven time steps are used as recorded.
+    clock = [(v - 100) * 6 + (v - 100) ** 2 / 10 for v in t]
+    uneven = smoothed(t, m, "time", time_s=clock)
+    k = uneven["peak_row"]
+    expected = float(dict(r["derivatives"])[k]) / (6 + .2 * float(t[k] - 100))
+    assert float(uneven["dtg_min"]) == pytest.approx(expected, rel=.01)
+
+
+def test_noise_is_flagged_not_hidden():
+    t, m = loss_curve(noise=.02)
+    r = smoothed(t, m)
+    assert r["valid"] and r["sensitivity"]["noise_sensitive"] and r["sensitivity"]["reasons"]
+    raw = tga.tga_dtg_three_point(t, m, n2(t), window_rows=(0, 399), temperature_unit="C", mass_unit="percent",
+                                  percent_reference_mg=10, tie_relative_tolerance="1e-9")
+    assert raw["smoothing"] == "none"
+    assert tga.tga_dtg_neighbourhood_check(t, raw["derivatives"], raw["peak_row"])["noise_sensitive"]
+    clean = tga.tga_dtg_three_point(*loss_curve(), n2(t), window_rows=(0, 399), temperature_unit="C", mass_unit="percent",
+                                    percent_reference_mg=10, tie_relative_tolerance="1e-9")
+    assert not tga.tga_dtg_neighbourhood_check(t, clean["derivatives"], clean["peak_row"])["noise_sensitive"]
+
+
+@pytest.mark.parametrize("change,code", [
+    (dict(window=0), "invalid_smoothing"), (dict(window=11), "invalid_smoothing"), (dict(window=True), "invalid_smoothing"),
+    (dict(polynomial_order=3), "invalid_smoothing"), (dict(window=.1), "smoothing_window_too_narrow"),
+    (dict(axis="time"), "invalid_axis"), (dict(rows=[0, *range(2, 401)]), None),
+    (dict(window_rows=(0, 200)), "minimum_not_interior")])
+def test_smoothed_dtg_refusals(change, code):
+    r = smoothed(*loss_curve(), **change)
+    assert r.get("code") == code and ("dtg_min" in r) == (code is None)
+
+
+def test_separate_peaks_of_similar_rate_are_listed():
+    t = wavy(400)
+    m = [F(round(100 - sum(h / (1 + float(np.exp(-(float(v) - c)))) for h, c in ((20, 110), (19, 130))), 6)).limit_denominator(10**6)
+         for v in t]
+    r = smoothed(t, m)
+    assert abs(float(r["peak_temperature_c"]) - 110) < .2
+    other, = r["competing_peaks"]
+    assert abs(float(other["temperature_c"]) - 130) < .2 and other["rate"] < r["maximum_loss_rate"]
+    assert smoothed(*loss_curve())["competing_peaks"] == []
+
+
+def test_a_peak_beside_an_excluded_row_is_refused():
+    t, m = loss_curve()
+    k = smoothed(t, m)["peak_row"]
+    r = smoothed(t, m, rows=[i if i <= k + 4 else i + 1 for i in range(400)])
+    assert not r["valid"] and r["code"] == "minimum_not_interior"
+
+
 # ------------------------------------------------------------------ DSC
 
 def triangle(cooling=False, sign=1):
@@ -200,6 +310,45 @@ def test_onset_refusals():
         tg(t, q, "heating", (38, 40))
     assert "valid midpoint" in dsc.dsc_tg_onset_endset(t, q, direction="heating", midpoint=dict(mid, valid=False),
                                                        transition=dict(row_start=36, row_end=44))["reason"]
+
+
+def logistic(cooling=False, noise=0.):
+    """Step 0.5 at 100 C with scale 2 C: slope 1/16, so the inflection tangent meets the flat baselines at 96 and 104."""
+    t = np.round(np.arange(60., 140.05, .1) + .03 * (np.arange(801) % 3), 4)
+    q = np.round(1 + .5 / (1 + np.exp(-(t - 100) / 2)) + noise * np.random.default_rng(1).normal(size=801), 9)
+    return (t[::-1], q[::-1]) if cooling else (t, q)
+
+
+def inflection(t, q, direction, window=1.):
+    n = len(t)
+    windows = {"pre": dict(row_start=0, row_end=200), "post": dict(row_start=n - 201, row_end=n - 1)}
+    mid = dsc.analyze_dsc_window(t, q, heat_flow_unit="W/g", row_start=0, row_end=n - 1, direction=direction,
+                                 reversal_threshold_c=.001, midpoint_windows=windows)["dsc_midpoint"]
+    return mid, dsc.dsc_tg_inflection_tangent(t, q, direction=direction, midpoint=mid, window_c=window)
+
+
+@pytest.mark.parametrize("cooling", [False, True])
+def test_inflection_tangent_known_answer(cooling):
+    mid, r = inflection(*logistic(cooling), "cooling" if cooling else "heating")
+    assert r["valid"] and mid["midpoint_temperature_c"] == pytest.approx(100, abs=1e-3)
+    assert (r["onset_temperature_c"], r["endset_temperature_c"]) == pytest.approx((104, 96) if cooling else (96, 104), abs=.1)
+    assert r["inflection"]["temperature_c"] == pytest.approx(100, abs=.11) and r["method"] == "dsc_tg_inflection_tangent_v1"
+    assert r["smoothing"]["window_c"] == 1 and [w["window_c"] for w in r["sensitivity"]["windows"]] == [.5, 1, 2]
+    assert not r["sensitivity"]["noise_sensitive"]
+    json.dumps(r, allow_nan=False)
+
+
+def test_inflection_tangent_flags_noise_and_refuses_ambiguity():
+    _, r = inflection(*logistic(noise=.02), "heating")
+    assert not r["valid"] or r["sensitivity"]["noise_sensitive"]
+    t, q = step()                                                      # straight ramp: every slope is the same
+    mid, _ = tg(t, q, "heating", (36, 44))
+    flat = dsc.dsc_tg_inflection_tangent(t, q, direction="heating", midpoint=mid, window_c=6.)
+    assert not flat["valid"] and "No single" in flat["reason"] and flat["onset_temperature_c"] is None
+    assert "valid midpoint" in dsc.dsc_tg_inflection_tangent(t, q, direction="heating", midpoint=None, window_c=1.)["reason"]
+    for bad in (dict(window_c=0), dict(window_c=1., polynomial_order=1)):
+        with pytest.raises(ValueError):
+            dsc.dsc_tg_inflection_tangent(t, q, direction="heating", midpoint=mid, **bad)
 
 
 def test_cycles_are_numbered_and_short_holds_are_not():

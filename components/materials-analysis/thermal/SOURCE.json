@@ -24,7 +24,7 @@
       "from": "vitrifit2/numeric_tga.py",
       "commit": "246185fb4c0ddfe42abae657d85e7584a12fdc1a",
       "git_blob_sha": "e5c763a05c2d777b2924dca45a807c88c4e28506",
-      "changes": "New reusable functions. Threshold, dm/dt and supplied-DTG policies follow archived TH-02 (tag archive/2026-12/feature/th-02-tga-ftir), recomputed in exact arithmetic. Residue at a temperature is new."
+      "changes": "New reusable functions. Threshold, dm/dt and supplied-DTG policies follow archived TH-02 (tag archive/2026-12/feature/th-02-tga-ftir), recomputed in exact arithmetic. Residue at a temperature is new. The smoothed DTG and the neighbourhood check are new."
     },
     "thermal_segments.py": {
       "from": "vitrifit2/thermal_analysis.py",
@@ -55,7 +55,11 @@
     "dsc_tools.py": {
       "from": "vitrifit2/numeric_thermal.py",
       "git_blob_sha": "65c33d81333b3a459ab74268c41346a1df577851",
-      "changes": "Event, enthalpy and apparent heat-capacity arithmetic extracted from the workbook adapter. Onset, endset and cycle numbering are new."
+      "changes": "Event, enthalpy and apparent heat-capacity arithmetic extracted from the workbook adapter. Both onset/endset methods and cycle numbering are new."
+    },
+    "thermal_local_quadratic.py": {
+      "from": "new",
+      "changes": "New Library code. Owner decision of 2026-12-22 (order 2, suggested 1 C window, 0.5/1/2 C comparison)."
     }
   }
 }

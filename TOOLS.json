@@ -71,7 +71,7 @@
       "file": "toolbox/kpa_tga.py",
       "status": "experimental",
       "language": "python",
-      "need": "TGA in exact arithmetic: declared mass basis, T5/T10/T50, residue at temperature, dm/dT, dm/dt, supplied DTG, two onset definitions and mass-loss steps.",
+      "need": "TGA in exact arithmetic: declared mass basis, T5/T10/T50, residue at temperature, raw or optionally smoothed dm/dT and dm/dt, supplied DTG, two onset definitions and mass-loss steps.",
       "module": "components/materials-analysis/thermal/tga_tools.py",
       "entry_points": [
         "tga_mass_basis(mass, *, mass_unit, reference_mass_mg)",
@@ -79,6 +79,8 @@
         "tga_residue_at(temperature, mass, gas, *, at_temperature_c, temperature_unit, mass_unit, reference_mass_mg, rows=None)",
         "tga_dtg_three_point(temperature, mass, gas, *, window_rows, temperature_unit, mass_unit, tie_relative_tolerance, percent_reference_mg=None)",
         "tga_dtg_time(time_s, temperature, mass, gas, *, window_rows, temperature_unit, mass_unit, tie_relative_tolerance, percent_reference_mg=None)",
+        "tga_dtg_local_quadratic(temperature, mass, gas, *, axis, window_c, window_rows, temperature_unit, mass_unit, tie_relative_tolerance, time_s=None, rows=None, percent_reference_mg=None, polynomial_order=2, compare_windows_c=(0.5, 1, 2))",
+        "tga_dtg_neighbourhood_check(temperature_c, derivatives, peak_row)",
         "tga_dtg_supplied(temperature, dtg, gas, *, window_rows, temperature_unit, dtg_unit, sign, tie_relative_tolerance)",
         "tga_onset_two_window(temperature, mass, gas, *, baseline_rows, loss_rows, temperature_unit, mass_unit, percent_reference_mg=None, onset_bounds=None)",
         "tga_onset_at_max_dtg(temperature, mass, gas, *, baseline_rows, dtg_window_rows, temperature_unit, mass_unit, tie_relative_tolerance, onset_bounds, percent_reference_mg=None)",
@@ -87,7 +89,7 @@
       ],
       "returns": "Mappings with valid, definition_id and algorithm_version. Numbers are exact fractions.Fraction (to_jsonable gives strings). A refusal has valid=False, code and reason and no result.",
       "third_party": [],
-      "limits": "One strictly increasing heating pass under one declared gas. Temperature C or K, mass mg or percent, all declared. The 100 % reference is always declared, never assumed. dtg_min is signed (loss negative), maximum_loss_rate is positive. No smoothing, extrapolation or interpolation across excluded rows. Omitting onset_bounds in tga_onset_two_window keeps the legacy interval; pass DEFAULT_POLICY_FOR_NEW_ANALYSES for new work. No mechanism, ISO 11358-1 or ASTM E2550 claim.",
+      "limits": "One strictly increasing heating pass under one declared gas. Temperature C or K, mass mg or percent, all declared. The 100 % reference is always declared, never assumed. dtg_min is signed (loss negative), maximum_loss_rate is positive. Only tga_dtg_local_quadratic smooths: order 2, uniform weights, declared window in C, never across excluded rows. Its noise_sensitive flag uses declared heuristics and is not an uncertainty. No extrapolation or interpolation across excluded rows. Omitting onset_bounds in tga_onset_two_window keeps the legacy interval; pass DEFAULT_POLICY_FOR_NEW_ANALYSES for new work. No mechanism, ISO 11358-1 or ASTM E2550 claim.",
       "validation": "Synthetic known-answer cases in tests/test_thermal.py. Development checks only. Independent scientific qualification and authentic instrument data are pending.",
       "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@ab7d22a4de64b418031352cc420308f125e0709e (see components/materials-analysis/thermal/SOURCE.json).",
       "license_files": [
@@ -100,11 +102,12 @@
       "file": "toolbox/kpa_dsc.py",
       "status": "experimental",
       "language": "python",
-      "need": "DSC from explicit selections: Tg midpoint, onset and endset, apparent delta Cp, melting and crystallization peaks, enthalpy, and heating/cooling cycles.",
+      "need": "DSC from explicit selections: Tg midpoint, onset and endset by manual or inflection tangent, apparent delta Cp, melting and crystallization peaks, enthalpy, and heating/cooling cycles.",
       "module": "components/materials-analysis/thermal/dsc_tools.py",
       "entry_points": [
         "analyze_dsc_window(temperature_c, heat_flow, *, heat_flow_unit, row_start, row_end, direction, reversal_threshold_c, scan_rate_c_min=None, csv_lines=None, midpoint_windows=None)",
         "dsc_tg_onset_endset(temperature_c, heat_flow, *, direction, midpoint, transition)",
+        "dsc_tg_inflection_tangent(temperature_c, heat_flow, *, direction, midpoint, window_c, polynomial_order=2, compare_windows_c=(0.5, 1, 2))",
         "dsc_apparent_delta_cp(step_height, *, heat_flow_unit, scan_rate_k_s, endotherm, mass_mg=None)",
         "dsc_peak(temperature_c, heat_flow, *, event, endotherm, direction)",
         "dsc_enthalpy(signed_area, *, heat_flow_unit, scan_rate_k_s, mass_mg=None)",
@@ -116,7 +119,7 @@
       "third_party": [
         "numpy"
       ],
-      "limits": "Temperatures in C, scan rate in K/s, mass in mg, heat flow in mW, W/g or mW/mg. The endothermic direction is always declared. Mass is refused for heat flow that is already normalized. The event is identified by the user. Straight endpoint baseline only. The onset/endset method is an operational VitriFit definition pending owner approval, not ASTM E1356 or ISO 11357-2. No smoothing, thermal-lag or calibration correction. DSC Tg is not DMA T-alpha.",
+      "limits": "Temperatures in C, scan rate in K/s, mass in mg, heat flow in mW, W/g or mW/mg. The endothermic direction is always declared. Mass is refused for heat flow that is already normalized. The event is identified by the user. Straight endpoint baseline only. Both onset/endset methods are operational definitions, not ASTM E1356 or ISO 11357-2. Smoothing is used only for the inflection tangent, with a declared window. No thermal-lag or calibration correction. DSC Tg is not DMA T-alpha.",
       "validation": "Synthetic known-answer cases in tests/test_thermal.py. Development checks only. Independent scientific qualification and authentic instrument data are pending.",
       "license": "Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial academic and research use only. Source: khoabui0311-dev/K-Vitrimer-Analysis@ab7d22a4de64b418031352cc420308f125e0709e (see components/materials-analysis/thermal/SOURCE.json).",
       "license_files": [
