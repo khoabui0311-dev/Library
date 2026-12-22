@@ -232,14 +232,16 @@ def tga_dtg_supplied(temperature: Sequence[Any], dtg: Sequence[Any], gas: Sequen
 def _competing(t, derivatives, peak):
     """[(position, rate)] of separate loss maxima whose rate is within MAX_RATE_RATIO of the peak.
 
-    Rows above that level form one maximum unless a stretch of more than NEIGHBOURHOOD_C between them stays below.
+    Rows above that level form one maximum unless observed rows between them, over more than NEIGHBOURHOOD_C, stay below.
     """
     limit = -dict(derivatives)[peak] / MAX_RATE_RATIO
-    groups = []
+    groups, below = [], False
     for i, v in derivatives:
         if -v < limit:
+            below = True
             continue
-        if groups and t[i] - t[groups[-1][-1][0]] <= NEIGHBOURHOOD_C:
+        joined, below = not below, False
+        if groups and (joined or t[i] - t[groups[-1][-1][0]] <= NEIGHBOURHOOD_C):
             groups[-1].append((i, -v))
         else:
             groups.append([(i, -v)])
@@ -271,7 +273,7 @@ def tga_dtg_local_quadratic(temperature: Sequence[Any], mass: Sequence[Any], gas
     Recorded time may repeat (limited clock resolution) but not fall. Repeats are used as recorded and counted.
     ``window_c`` is the full window in deg C for both axes. Only observations inside ``window_rows`` are used and
     no window crosses a gap in ``rows``. ``sensitivity`` repeats the peak for ``compare_windows_c`` and sets
-    ``noise_sensitive`` when a window gives no peak, the peak moves by more than MAX_SHIFT_C or the rates differ by
+    ``noise_sensitive`` when a window with enough rows gives no peak, fewer than two windows can be compared, the peak moves by more than MAX_SHIFT_C or the rates differ by
     more than MAX_RATE_RATIO. It is a flag, not an uncertainty.
     """
     try:
@@ -303,7 +305,8 @@ def tga_dtg_local_quadratic(temperature: Sequence[Any], mass: Sequence[Any], gas
             except _Refusal as exc:
                 if w == width:
                     raise
-                compared.append({"window_c": w, "valid": False, "code": exc.code, "reason": exc.reason})
+                compared.append({"window_c": w, "valid": False, "code": exc.code, "reason": exc.reason,
+                                 "too_few_rows": exc.code == "smoothing_window_too_narrow"})
                 continue
             if w == width:
                 chosen = found

@@ -44,9 +44,9 @@ License: Academic and Research License, VitriFit by Vo Khoa Bui. Non-commercial 
 Sources:
     components/materials-analysis/thermal/tga_exact.py @ git blob d7fcc7731ebdfb90698e857b293006818d795f6b
     components/materials-analysis/thermal/tga_maxdtg.py @ git blob 0b4d6ac1bf400a8ab3316faa110675e847cd8c82
-    components/materials-analysis/thermal/thermal_local_quadratic.py @ git blob 0fc6ff7ae8fd7a2a05c5ae6aab038c7510113b33
+    components/materials-analysis/thermal/thermal_local_quadratic.py @ git blob 63ba3b92e8f9af46f94ec22d0f83c3cbd8ae4db3
     components/materials-analysis/thermal/tga_steps.py @ git blob 5256ab4f8c6d75d8582c07b38f162466308e1185
-    components/materials-analysis/thermal/tga_tools.py @ git blob 2918fcb512785c2264800da999180ce87e1c52d9
+    components/materials-analysis/thermal/tga_tools.py @ git blob 11e6d06fdc7ab824ac9379abe141077e96b8c1c7
 
 ---- Upstream license (components/materials-analysis/thermal/LICENSE) ----
 Academic and Research License
@@ -774,8 +774,12 @@ def smoothing_record(width, estimates):
 
 
 def window_shift(results, keys):
-    """Compare temperatures named by ``keys`` over windows. Returns (largest shift or None, reasons)."""
-    reasons = [f"no result with a {float(r['window_c']):g} °C window" for r in results if not r["valid"]]
+    """Compare temperatures named by ``keys`` over windows. Returns (largest shift or None, reasons).
+
+    A window too narrow for the row spacing says nothing about noise and is left out.
+    """
+    reasons = [f"no result with a {float(r['window_c']):g} °C window" for r in results
+               if not r["valid"] and not r.get("too_few_rows")]
     good = [r for r in results if r["valid"]]
     if len(good) < 2:
         return None, reasons or ["fewer than two windows could be compared"]
@@ -1161,14 +1165,16 @@ def tga_dtg_supplied(temperature: Sequence[Any], dtg: Sequence[Any], gas: Sequen
 def _competing(t, derivatives, peak):
     """[(position, rate)] of separate loss maxima whose rate is within MAX_RATE_RATIO of the peak.
 
-    Rows above that level form one maximum unless a stretch of more than NEIGHBOURHOOD_C between them stays below.
+    Rows above that level form one maximum unless observed rows between them, over more than NEIGHBOURHOOD_C, stay below.
     """
     limit = -dict(derivatives)[peak] / MAX_RATE_RATIO
-    groups = []
+    groups, below = [], False
     for i, v in derivatives:
         if -v < limit:
+            below = True
             continue
-        if groups and t[i] - t[groups[-1][-1][0]] <= NEIGHBOURHOOD_C:
+        joined, below = not below, False
+        if groups and (joined or t[i] - t[groups[-1][-1][0]] <= NEIGHBOURHOOD_C):
             groups[-1].append((i, -v))
         else:
             groups.append([(i, -v)])
@@ -1200,7 +1206,7 @@ def tga_dtg_local_quadratic(temperature: Sequence[Any], mass: Sequence[Any], gas
     Recorded time may repeat (limited clock resolution) but not fall. Repeats are used as recorded and counted.
     ``window_c`` is the full window in deg C for both axes. Only observations inside ``window_rows`` are used and
     no window crosses a gap in ``rows``. ``sensitivity`` repeats the peak for ``compare_windows_c`` and sets
-    ``noise_sensitive`` when a window gives no peak, the peak moves by more than MAX_SHIFT_C or the rates differ by
+    ``noise_sensitive`` when a window with enough rows gives no peak, fewer than two windows can be compared, the peak moves by more than MAX_SHIFT_C or the rates differ by
     more than MAX_RATE_RATIO. It is a flag, not an uncertainty.
     """
     try:
@@ -1232,7 +1238,8 @@ def tga_dtg_local_quadratic(temperature: Sequence[Any], mass: Sequence[Any], gas
             except _Refusal as exc:
                 if w == width:
                     raise
-                compared.append({"window_c": w, "valid": False, "code": exc.code, "reason": exc.reason})
+                compared.append({"window_c": w, "valid": False, "code": exc.code, "reason": exc.reason,
+                                 "too_few_rows": exc.code == "smoothing_window_too_narrow"})
                 continue
             if w == width:
                 chosen = found

@@ -201,7 +201,7 @@ def dsc_tg_inflection_tangent(temperature_c, heat_flow, *, direction, midpoint, 
     The inflection is the observed row with the steepest local-quadratic slope along the step, strictly between the
     pre and post baselines. The tangent uses that local value and slope. The baselines and the midpoint are used as
     they are. ``sensitivity`` repeats the result for ``compare_windows_c`` and sets ``noise_sensitive`` when a window
-    gives none or a temperature moves by more than MAX_SHIFT_C. It is a flag, not an uncertainty.
+    with enough rows gives none, fewer than two windows can be compared or a temperature moves by more than MAX_SHIFT_C. It is a flag, not an uncertainty.
     """
     width = smoothing_window(window_c, polynomial_order)
     widths = sorted({width, *(smoothing_window(w) for w in compare_windows_c)})
@@ -226,7 +226,7 @@ def dsc_tg_inflection_tangent(temperature_c, heat_flow, *, direction, midpoint, 
             out["reason"] = reason
             out.update(found or {}, valid=reason is None)
         compared.append({"window_c": float(w), "valid": reason is None, **(
-            {"reason": reason} if reason else
+            {"reason": reason, "too_few_rows": len(fits) < 3} if reason else
             {k: found[k] for k in ("inflection_temperature_c", "onset_temperature_c", "endset_temperature_c")})})
     if out["valid"]:
         shift, reasons = window_shift(compared, ("inflection_temperature_c", "onset_temperature_c", "endset_temperature_c"))

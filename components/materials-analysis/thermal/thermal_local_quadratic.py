@@ -112,8 +112,12 @@ def smoothing_record(width, estimates):
 
 
 def window_shift(results, keys):
-    """Compare temperatures named by ``keys`` over windows. Returns (largest shift or None, reasons)."""
-    reasons = [f"no result with a {float(r['window_c']):g} °C window" for r in results if not r["valid"]]
+    """Compare temperatures named by ``keys`` over windows. Returns (largest shift or None, reasons).
+
+    A window too narrow for the row spacing says nothing about noise and is left out.
+    """
+    reasons = [f"no result with a {float(r['window_c']):g} °C window" for r in results
+               if not r["valid"] and not r.get("too_few_rows")]
     good = [r for r in results if r["valid"]]
     if len(good) < 2:
         return None, reasons or ["fewer than two windows could be compared"]

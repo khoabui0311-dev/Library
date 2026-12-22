@@ -218,6 +218,18 @@ def test_separate_peaks_of_similar_rate_are_listed():
     assert smoothed(*loss_curve())["competing_peaks"] == []
 
 
+def test_coarse_rows_are_one_peak_and_not_noise():
+    t = [100 + 20 * i for i in range(9)]                             # neighbours of one peak, 20 C apart
+    flat = [(i, -v) for i, v in enumerate([0, 1, 5, 9, 10, 9.5, 4, 1, 0])]
+    assert tga.tga_dtg_neighbourhood_check(t, flat, 4)["competing_peaks"] == []
+    t, m = (v[::2] for v in loss_curve())                            # 0.2 C per row: 0.5 C holds too few rows
+    r = smoothed(t, m)["sensitivity"]
+    assert [w["valid"] for w in r["windows"]] == [False, True, True] and r["windows"][0]["too_few_rows"]
+    assert not r["noise_sensitive"] and r["reasons"] == []
+    lone = smoothed(t, m, window=2, compare_windows_c=[2])
+    assert lone["sensitivity"]["noise_sensitive"] and "fewer than two" in lone["sensitivity"]["reasons"][0]
+
+
 def test_a_peak_beside_an_excluded_row_is_refused():
     t, m = loss_curve()
     k = smoothed(t, m)["peak_row"]

@@ -47,8 +47,8 @@ identified results. Neither claims conformity with ASTM E1356 or ISO 11357-2.
   window is 1 °C, stated as the full width in temperature for both axes.
 - A window never crosses an excluded row or leaves the selection. Rows without a complete window, or with fewer than
   two observations on either side, get no estimate.
-- Each result includes the same peak or onset at 0.5, 1 and 2 °C. It is marked `noise_sensitive` if a window gives no
-  result, a temperature moves by more than 1 °C or DTG rates differ by more than 15 %. These limits are declared
+- Each result includes the same peak or onset at 0.5, 1 and 2 °C. It is marked `noise_sensitive` if a window with
+  enough rows gives no result, fewer than two windows can be compared, a temperature moves by more than 1 °C or DTG rates differ by more than 15 %. These limits are declared
   heuristics, not uncertainties.
 - Separate DTG peaks whose rates agree within 15 % are listed as `competing_peaks`. The fastest one is then a fragile choice.
 - A clock of limited resolution may repeat a time. Those rows are used as recorded and counted. Three-point dm/dt still
