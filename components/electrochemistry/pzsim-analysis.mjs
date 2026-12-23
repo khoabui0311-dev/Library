@@ -339,15 +339,23 @@ function drainageLayer(sim) {
 }
 
 /* ---------- what the engine does not resolve or leaves out ---------- */
-/* An electrode whose capacitance follows the pressure (kC) and that lets liquid out has p = 0 at its wall, so kC does nothing
-   there. The engine takes the pressure of the centre of the last cell, not of the wall, and makes a voltage of about
-   U0 kC p(last cell) out of it. The cells would have to be much thinner than the layer drained during a ramp; a finer mesh
-   changes the number little until then, so a mesh study does not show the error. P: the engine's parameters (sim.P).
-   -> null, or { electrodes: ['top', 'bottom', 'pads' or 'ends'], evidence: one measured case, not a correction } */
+/* An electrode that lets liquid out has p = 0 at its wall, so what follows the pressure there does nothing: neither the
+   capacitance (kC) nor the potential (sp, which acts through the leak r_p). The engine takes the pressure of the centre of the
+   last cell, not of the wall, and makes a voltage out of it. The cells would have to be much thinner than the layer drained
+   during a ramp; until then a finer mesh changes the voltage at the end of a ramp little, so a mesh study does not show the
+   error. Its size depends on the cell and is not estimated here. Not concerned: a closed electrode, a pressure that acts on
+   the other electrode, sp without a leak, resolved layers, a given pressure difference, and no pressure at all (no coupling).
+   P: the engine's parameters (sim.P) -> null, or { electrodes: ['top', 'bottom', 'pads' or 'ends'],
+   causes: [{ key: 'kC' or 'sp', evidence: one measured case, not a correction }] } */
+const EVIDENCE = {   // eutecto in 1D, drained at the top; hold: 60 s after the ramp. research/pzsim-qualification/README.md, limit 5
+  kC: { case: 'eutecto', dim: '1d', drained: 'top', load: 1e4, ramp: 0.3, engine: [{ cells: 40, V: 0.346e-3 }, { cells: 80, V: 0.342e-3 }, { cells: 1280, V: 0.117e-3 }], independent: 0.0022e-3 },
+  sp: { case: 'eutecto', dim: '1d', drained: 'top', load: 1e4, ramp: 0.3, sp: 1e-7, engine: [{ cells: 40, V: 0.0375e-3 }, { cells: 80, V: 0.0372e-3 }, { cells: 1280, V: 0.0169e-3 }], independent: 0.0022e-3, hold: { time: 60, cells: 40, V: 0.218e-3, independent: -0.0033e-3 } },
+};
 function unresolvedVoltage(P) {
-  const el = P.elec || {}, g = P.geom, dr = g.drain || {}, three = g.mode === '3d'; if (!el.kC || (el.model === 'pnp' && !three) || P.load?.kind === 'gradient') return null;
+  const el = P.elec || {}, g = P.geom, dr = g.drain || {}, cp = P.coupling || {}, three = g.mode === '3d'; if ((el.model === 'pnp' && !three) || P.load?.kind === 'gradient' || !(cp.flow || cp.baro || cp.compact)) return null;
+  const causes = [...(el.kC ? ['kC'] : []), ...(el.sp && fin(el.rp) && el.rp > 0 ? ['sp'] : [])];
   const electrodes = three ? (dr.bottom ? [g.eType === 'ends' ? 'ends' : 'pads'] : []) : [...(dr.top ? ['top'] : []), ...(dr.bottom && el.pSide !== 'top' ? ['bottom'] : [])];
-  return electrodes.length ? { electrodes, evidence: { case: 'eutecto', dim: '1d', drained: 'top', load: 1e4, ramp: 0.3, engine: [{ cells: 40, V: 0.346e-3 }, { cells: 80, V: 0.342e-3 }, { cells: 1280, V: 0.117e-3 }], independent: 0.0022e-3 } } : null;
+  return causes.length && electrodes.length ? { electrodes, causes: causes.map(key => ({ key, evidence: EVIDENCE[key] })) } : null;
 }
 /* The engine moves the liquid with the pressure alone, w = -k grad p. The liquid in a charged gel carries the charge
    rho = F(c+ - c-) per volume, so an electric field also pushes it: the balance of the forces on the liquid (friction w/k, as in

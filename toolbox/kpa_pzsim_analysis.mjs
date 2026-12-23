@@ -13,13 +13,13 @@
  *     electrodePath(sim, {r} | {xRef, xFloat, y, z}) -> path; pathTerms(sim, step, path) -> {terms, sum, V, closure, current}; meanTerms(sim, step) (2D)
  *     score({t, V}, {t, V}, {shift, window, weights 'points'|'time', gaps 'span'|'cut' and gapMax (with 'time'), align 'none'|'value'|'at'|'fit', value, at, scale, leftAfter}) -> {n, residual, w, rms, bias, worst, R2, r, offset, k, fitted, weighting}; compareOriginal(sim, meas, {shift, t0}); interpolate(t, y, x)
  *     conservation(sim); mechanicsResponse(PzSim, P, steps) (put in P.mechM); mechanicsSteps (generator); refinement(values, sizes) -> {verdict, order, orders, extrapolated, band}; drainageLayer(sim); cost(counts, {mode, pnp, steps}); resolvedLayers3D(PzSim, P, {ratio})
- *     unresolvedVoltage(P) -> null | {electrodes, evidence}; feedback(P) -> {N, k, rho, sigma} | {N: null, why} (P: engine parameters, sim.P)
+ *     unresolvedVoltage(P) -> null | {electrodes, causes: [{key 'kC'|'sp', evidence}]}; feedback(P) -> {N, k, rho, sigma} | {N: null, why} (P: engine parameters, sim.P)
  *
  * Returns: SI units (V, Pa, m, s, mol/m3; changes in %). sim is the sim object of PZSIM-01 (simulate(...).sim); forms are those of its caseParams.
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Works on simulations of PZSIM-01 only and inherits its accuracy and its one-way coupling (the liquid is moved by pressure only: no electro-osmotic force, no Donnan or osmotic stress on the network; feedback() gives the size of the first). research/pzsim-qualification/README.md gives the accuracy: with thin layers the voltage of the charged and neutral examples at the end of a fast ramp is 14 to 18 % low in 2D at the default 30 x 12 cells and 32 to 43 % low in 1D at 40 cells; absolute voltages of the 3D strip are exploratory. Not resolved: an electrode whose capacitance follows the pressure and that lets liquid out (unresolvedVoltage); there the engine is far too high. Leave-one-out differences are not shares and do not add up; the difference is returned as remainder. The path split is unique in 1D only; in 2D and 3D its terms belong to the chosen path. It is refused for resolved double layers. score states nothing by default: every choice is an argument, also what a stretch without points counts. refinement never says converged, needs four levels to call a trend steady, and its band is an estimate, not a bound. Resolved double layers in 3D are not offered (resolvedLayers3D gives the reasons in numbers).
+ * Limits: Works on simulations of PZSIM-01 only and inherits its accuracy and its one-way coupling (the liquid is moved by pressure only: no electro-osmotic force, no Donnan or osmotic stress on the network; feedback() gives the size of the first). research/pzsim-qualification/README.md gives the accuracy: with thin layers the voltage of the charged and neutral examples at the end of a fast ramp is 14 to 18 % low in 2D at the default 30 x 12 cells and 32 to 43 % low in 1D at 40 cells; absolute voltages of the 3D strip are exploratory. Not resolved: an electrode that lets liquid out and whose capacitance, or potential behind a leak, follows the pressure (unresolvedVoltage); the engine then adds a voltage that is not there. Leave-one-out differences are not shares and do not add up; the difference is returned as remainder. The path split is unique in 1D only; in 2D and 3D its terms belong to the chosen path. It is refused for resolved double layers. score states nothing by default: every choice is an argument, also what a stretch without points counts. refinement never says converged, needs four levels to call a trend steady, and its band is an estimate, not a bound. Resolved double layers in 3D are not offered (resolvedLayers3D gives the reasons in numbers).
  *
  * Validation: EXPERIMENTAL, scientific method needs independent review. tests/pzsim-analysis.test.mjs (Node, about 60 s): sections equal the raw arrays cell by cell; the original page's flowAt, values, SPLIT and compareMeasured run on the same data give the same numbers; path split against closed forms of the streaming, barodiffusion and junction potentials, no ohmic term in 1D at open circuit (that the terms add up to V holds by construction and is not a test of them); residuals computed by hand; balances and a corrupted field that is caught; finer mechanics against Terzaghi; uniaxial compression in 2D and 3D; decay of a salt profile in 2D and 3D; refinement on sequences of known order. Engine compared with an independent finite-element solution (research/pzsim-qualification, tests/test_pzsim_reference.py): 1D and 2D approach it, 3D not settled. The reference solves the same equations, so it cannot test them (one-way coupling, half of the electrode current by each ion). No comparison with a real recording.
  *
@@ -38,7 +38,7 @@
  * License: fieldValues, kymograph, splitResult and compareOriginal ported from Thuan PHAM, piezoionic-analysis-simulation V3 (simulation UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/pzsim-analysis.mjs @ git blob df4a9d2ce83123ec36614365d4a818fcf2e6ebf1
+ *     components/electrochemistry/pzsim-analysis.mjs @ git blob d10f967037e4c61267c11c6d67a77d60fc9c9ade
  */
 // KPA-PZSIM-02: what a finished KPA-PZSIM-01 simulation says, and how far it can be trusted. Works on the `sim` object
 // and the engine module of KPA-PZSIM-01, which is not changed or copied here.
@@ -381,15 +381,23 @@ function drainageLayer(sim) {
 }
 
 /* ---------- what the engine does not resolve or leaves out ---------- */
-/* An electrode whose capacitance follows the pressure (kC) and that lets liquid out has p = 0 at its wall, so kC does nothing
-   there. The engine takes the pressure of the centre of the last cell, not of the wall, and makes a voltage of about
-   U0 kC p(last cell) out of it. The cells would have to be much thinner than the layer drained during a ramp; a finer mesh
-   changes the number little until then, so a mesh study does not show the error. P: the engine's parameters (sim.P).
-   -> null, or { electrodes: ['top', 'bottom', 'pads' or 'ends'], evidence: one measured case, not a correction } */
+/* An electrode that lets liquid out has p = 0 at its wall, so what follows the pressure there does nothing: neither the
+   capacitance (kC) nor the potential (sp, which acts through the leak r_p). The engine takes the pressure of the centre of the
+   last cell, not of the wall, and makes a voltage out of it. The cells would have to be much thinner than the layer drained
+   during a ramp; until then a finer mesh changes the voltage at the end of a ramp little, so a mesh study does not show the
+   error. Its size depends on the cell and is not estimated here. Not concerned: a closed electrode, a pressure that acts on
+   the other electrode, sp without a leak, resolved layers, a given pressure difference, and no pressure at all (no coupling).
+   P: the engine's parameters (sim.P) -> null, or { electrodes: ['top', 'bottom', 'pads' or 'ends'],
+   causes: [{ key: 'kC' or 'sp', evidence: one measured case, not a correction }] } */
+const EVIDENCE = {   // eutecto in 1D, drained at the top; hold: 60 s after the ramp. research/pzsim-qualification/README.md, limit 5
+  kC: { case: 'eutecto', dim: '1d', drained: 'top', load: 1e4, ramp: 0.3, engine: [{ cells: 40, V: 0.346e-3 }, { cells: 80, V: 0.342e-3 }, { cells: 1280, V: 0.117e-3 }], independent: 0.0022e-3 },
+  sp: { case: 'eutecto', dim: '1d', drained: 'top', load: 1e4, ramp: 0.3, sp: 1e-7, engine: [{ cells: 40, V: 0.0375e-3 }, { cells: 80, V: 0.0372e-3 }, { cells: 1280, V: 0.0169e-3 }], independent: 0.0022e-3, hold: { time: 60, cells: 40, V: 0.218e-3, independent: -0.0033e-3 } },
+};
 function unresolvedVoltage(P) {
-  const el = P.elec || {}, g = P.geom, dr = g.drain || {}, three = g.mode === '3d'; if (!el.kC || (el.model === 'pnp' && !three) || P.load?.kind === 'gradient') return null;
+  const el = P.elec || {}, g = P.geom, dr = g.drain || {}, cp = P.coupling || {}, three = g.mode === '3d'; if ((el.model === 'pnp' && !three) || P.load?.kind === 'gradient' || !(cp.flow || cp.baro || cp.compact)) return null;
+  const causes = [...(el.kC ? ['kC'] : []), ...(el.sp && fin(el.rp) && el.rp > 0 ? ['sp'] : [])];
   const electrodes = three ? (dr.bottom ? [g.eType === 'ends' ? 'ends' : 'pads'] : []) : [...(dr.top ? ['top'] : []), ...(dr.bottom && el.pSide !== 'top' ? ['bottom'] : [])];
-  return electrodes.length ? { electrodes, evidence: { case: 'eutecto', dim: '1d', drained: 'top', load: 1e4, ramp: 0.3, engine: [{ cells: 40, V: 0.346e-3 }, { cells: 80, V: 0.342e-3 }, { cells: 1280, V: 0.117e-3 }], independent: 0.0022e-3 } } : null;
+  return causes.length && electrodes.length ? { electrodes, causes: causes.map(key => ({ key, evidence: EVIDENCE[key] })) } : null;
 }
 /* The engine moves the liquid with the pressure alone, w = -k grad p. The liquid in a charged gel carries the charge
    rho = F(c+ - c-) per volume, so an electric field also pushes it: the balance of the forces on the liquid (friction w/k, as in

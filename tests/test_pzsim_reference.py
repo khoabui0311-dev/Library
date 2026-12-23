@@ -53,6 +53,15 @@ def test_capacitance_that_follows_the_pressure_needs_a_closed_wall():
     assert shut-none == pytest.approx(.15*.05e-5*1e4*1e3*(1-np.exp(-.15))/.15, rel=5e-3)
 
 
+def test_potential_that_follows_the_pressure_needs_a_closed_wall():
+    """the same for s_p = 100 mV/MPa behind a leak: nothing at an open wall; at a closed one V -> s_p q = 1 mV with the time
+    constant r_p C = 2 s, whatever the liquid does elsewhere"""
+    on, off = (layer.run('eutecto', 200, 8, over={'kC': 0., 'sp': s}) for s in (1e-7, 0.))
+    assert on[0] == pytest.approx(off[0], rel=1e-9) and on[1] == pytest.approx(off[1], rel=1e-9)
+    shut, none = (layer.run('eutecto', 200, 32, over={'kC': 0., 'sp': s}, wall='bottom') for s in (1e-7, 0.))
+    assert shut[0]-none[0] == pytest.approx(1-(1-np.exp(-.15))/.15, rel=0.02) and shut[1]-none[1] == pytest.approx(1, rel=1e-6)
+
+
 @pytest.mark.parametrize('case', ['charged', 'neutral', 'eutecto'])
 def test_layer_reproduces_the_stored_values(case):
     r = layer.run(case, 200, 32)

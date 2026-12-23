@@ -15,7 +15,8 @@ here are simulated. **Nothing here compares the model with a real recording**, s
 | Voltage, 1D, thin layers | Converges to the reference, slowly | `charged` and `neutral`, 40 cells: 32 to 43 % low at the end of a 0.3 s ramp, 1 to 4 % low after 60 s. 1280 cells: 0.5 to 3 % and under 1 % |
 | Voltage, 2D, thin layers | Converges to the reference, slowly | 30 × 12 cells: 14 to 18 % low at the end of the ramp. 120 × 48 cells: 2 to 5 % low, within 1 % after 60 s (with 32 mechanics steps) |
 | Voltage of an electrode whose capacitance follows the pressure and that lets liquid out | **Not resolved** | `eutecto`, 1D, end of the ramp: 0.35 mV at 40 cells, 0.12 at 1280, reference 0.002: far too **high**. See limit 5 |
-| The same electrode, closed | Agrees | 1D: 0.694 mV, reference 0.692. 2D: 0.0978, reference 0.0978 |
+| Voltage of an electrode whose potential follows the pressure (behind a leak) and that lets liquid out | **Not resolved** | `eutecto`, 1D, 40 cells, `s_p` = 100 mV/MPa: 0.22 mV 60 s after the ramp, reference −0.003. See limit 6 |
+| The same electrodes, closed | Agree | 1D: 0.694 mV, reference 0.692. 2D: 0.0978, reference 0.0978. With `s_p`, 60 s after the ramp: 1.001, 1.003; 0.1410, 0.1409 |
 | Voltage, 3D strip | **Exploratory** | 20 to 80 cells along the strip: 0.138, 0.129, 0.131, 0.134 mV at the end of the ramp, not in one direction. The reference has not settled either (0.187, 0.117 mV) |
 | Resolved layers, 1D | Only for thin cells | See below |
 | Resolved layers, 3D | **Closed** | See below |
@@ -115,9 +116,29 @@ Written by the same author as the tests of KPA-PZSIM-02. It is independent of th
    From 40 to 80 cells the 1D number changes by 1 %, so **a finer mesh does not show the error**. The comparison is like for like:
    the same load and ramp, and the engine is linear to 0.3 % from 0.1 to 10 kPa at the end of the ramp; 24 to 384 ion steps per
    ramp and 8 to 32 mechanics steps change it by less than 1 %. The value after the hold is close to the reference at a small
-   load (−0.0034 against −0.0033 mV) but not at 10 kPa (−0.0027). `unresolvedVoltage(P)` finds the case.
-   The potential that follows the pressure (`s_p`) uses the same cell pressure: with 100 mV/MPa and a leak, 1D, 40 cells, the
-   engine gives 0.22 mV after 60 s, the reference −0.003. No example uses it, and `unresolvedVoltage` does **not** report it.
+   load (−0.0034 against −0.0033 mV) but not at 10 kPa (−0.0027).
+6. **An electrode whose potential follows the pressure (`s_p`), behind a leak, and that lets liquid out.** The same cause: at
+   `p = 0` it does nothing, and the engine takes `s_p p(last cell)`. Load, ramp, gel and electrode are the same in both
+   programs; `s_p` = 100 mV/MPa, `k_C` = 0, `r_p C` = 2 s.
+
+   | Scaled to 10 kPa | cells | end of the ramp, with / without `s_p` (mV) | 60 s later, with / without (mV) |
+   |---|---|---|---|
+   | `eutecto`, 1D, open, **reference** | – | 0.0022 / 0.0022 | −0.0033 / −0.0033 |
+   | `eutecto`, 1D, open | 40 | 0.0375 / 0.0006 | 0.218 / −0.001 |
+   | | 80 | 0.0372 / 0.0006 | 0.111 / −0.002 |
+   | | 1280 | 0.0169 / 0.0016 | 0.0039 / −0.0033 |
+   | `eutecto`, 2D, press open (exact effect 0) | 15×6 / 60×24 | 0.0055 / 0.0053, without 0.0001 | 0.070 / 0.046, without 0.0001 |
+   | `plane`, 3D, pads open (exact effect 0) | 20×4×2 / 40×6×4 | effect −0.0001 of 0.09 / 0.07 | effect −0.0004 / −0.0003 of 0.026 / 0.018 |
+   | `eutecto`, 1D, closed (control) | 40 | 0.0735, reference 0.0698 | 1.001, reference 1.003 |
+   | `eutecto`, 2D, closed (control) | 60×24 | 0.0105, reference 0.0104 | 0.1410, reference 0.1409 |
+
+   The false voltage is the same per kPa from 0.1 to 10 kPa and proportional to `s_p`; 384 instead of 24 ion steps per ramp
+   change it by 3 %. The closed 1D control differs at the end of the ramp by the time step: with 96 steps
+   `s_p` adds 0.0714 there, as the closed form does. Without a leak (blocking interface) `s_p` is not used, so this error is absent.
+
+`unresolvedVoltage(P)` finds 5 and 6. It knows only whether the cause is there, not how large the error is: it can be most of the
+voltage, as here, or little of it, as for the pads. It also reports a 1D cell with two equal open electrodes, where the two errors
+cancel in the voltage but not at each electrode.
 
 ## Resolved double layers
 
@@ -171,19 +192,18 @@ terms against closed forms, and an ohmic term of zero in 1D at open circuit (bel
    the solver's flux; the choice is what to call each term.)
 2. Is it right that half of the electrode current is carried by each ion? The reference copies this from the engine, so the
    comparison cannot test it.
-3. Should limits 1, 2 and 5 be corrected in the engine? That changes the numbers of the original page, so it was not done.
+3. Should limits 1, 2, 5 and 6 be corrected in the engine? That changes the numbers of the original page, so it was not done.
 4. Is one real recording with known geometry, stiffness and permeability available? Without it absolute 2D and 3D voltages
    stay exploratory.
 
 5. Should the engine get the electric force on the liquid? With `N` = 177 it would change the charged examples most. That is a
    decision about the model of the original page.
-6. Should `s_p` at an open electrode be reported like `k_C`?
 
 ## Run it again
 
 ```
 python layer.py;  python disc.py charged 2 32;  python strip.py 1 4
 node engine_runs.mjs charged 2d 32 15x6 30x12 60x24     # one JSON line per run
-node engine_checks.mjs pnp;  node engine_checks.mjs wall;  node engine_checks.mjs kc
+node engine_checks.mjs pnp;  node engine_checks.mjs wall;  node engine_checks.mjs kc;  node engine_checks.mjs sp
 python collect.py <folder of the .jsonl files>;  python plots.py
 ```
