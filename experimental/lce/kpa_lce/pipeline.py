@@ -277,8 +277,12 @@ def analyze(config, base='.'):
             by = {c['number']: c for c in R['work']['cycles']}
             e['efficiency'] = [{'number': c['number'], 'included': c['included'], 'efficiency': electro.efficiency(
                 track, c, by[c['number']], R['work']['path'], s['efficiency'], s)} for c in cy]
-        t, P = track.data['time'], electro.power(track)
-        tracks = [('power', P, 'W')] + [(n, track.data[n], u) for n, u in (('temperature', '°C'), ('force', 'N')) if n in track.data]
+        t = track.data['time']
+        pt, P, pids, pstate = electro.power_series(track, gaps=s['gaps'], interpolation=s['interpolation'])
+        figs.append(cmp.figure('joule_power', 'Joule response: power', ('Time', 's'), ('Power', 'W'), [
+            {'label': fid, 'x': pt.tolist(), 'y': P.tolist(), 'rows': pids, 'segment': [0] * len(pids), 'state': pstate, 'connect': False,
+             'included': [True] * len(pids)}], (), syn))
+        tracks = [(n, track.data[n], u) for n, u in (('temperature', '°C'), ('force', 'N')) if n in track.data]
         if length is not None:
             tracks.append(('length', length, 'mm'))
         for name, y, unit in tracks:
@@ -286,7 +290,7 @@ def analyze(config, base='.'):
             ids = [r for r, k in zip(track.row_ids, ok) if k]
             figs.append(cmp.figure(f'joule_{name}', f'Joule response: {name}', ('Time', 's'), (name.capitalize(), unit), [
                 {'label': fid, 'x': t[ok].tolist(), 'y': y[ok].tolist(), 'rows': ids, 'segment': [0] * len(ids), 'state':
-                 'derived' if name in ('power', 'length') else track.origin[name], 'connect': False, 'included': [True] * len(ids)}], (), syn))
+                 lstate if name == 'length' else track.origin[name], 'connect': False, 'included': [True] * len(ids)}], (), syn))
     if 'estimate' in A:
         s = dict(A['estimate'])
         fc, bs = s.pop('free_contraction_pct', None), s.pop('blocking_stress_mpa', None)

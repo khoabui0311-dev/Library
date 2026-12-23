@@ -61,6 +61,18 @@ def cases():
     out['estimate'] = {'half': 31.25, 'rectangle': 62.5}
     # 13. Programming 10 → 20 (loaded) → 18 (fixed) → 11 mm (recovered).
     out['programming'] = {'strain': 100.0, 'fixity': 80.0, 'recovery': 90.0}
+    # 14. Review 6487482187, finding 1. Supply rows every 0.01 s for 10 s, main file every 1 s. V = 10 V, I = V/4 = 2.5 A, 25 W when on.
+    #     Pulse A is on in rows 30..69 of each 100, pulse B in rows 0..9 (and in the last row, t = 10 s).
+    #     Held rule: 40 · 0.01 · 25 = 10 J and 10 · 0.01 · 25 = 2.5 J per second. Linear V and I: flat steps 0.25 J; an edge from 0 to full
+    #     has P = 25 x², so 0.25/3 J. A: 39 flat + 2 edges per second. B: 9 flat and 1 falling edge per second, plus 10 rising edges.
+    out['pulses'] = {'a_held': 100.0, 'a_linear': float(10 * (39 * Q(1, 4) + 2 * Q(1, 12))), 'b_held': 25.0,
+                     'b_linear': float(10 * 9 * Q(1, 4) + 20 * Q(1, 12)), 'constant': 250.0}
+    # 15. Supply logged at 0, 4, 10 s: 0 W, 1 W, 1 W, held: 6 J. Window 0–100 s with 1 W recorded from 20 to 80 s: 60 J, 60 % covered.
+    out['held_log'] = {'energy': 6.0}
+    out['short_record'] = {'energy': 60.0, 'coverage': 60.0}
+    # 16. Two clocks: V = 2t at 0, 1, .., 10 s and I = t/2 at 0, 0.5, 1.5, .., 9.5, 10 s: both straight, so ∫t² dt = 1000/3 on any rows.
+    #     Clock of I late by 1 s (I = (t − 1)/2 from 1 s on): ∫1..10 t (t − 1) dt = 333 − 49.5.
+    out['two_clocks'] = {'energy': float(Q(1000, 3)), 'shifted': float(Q(999, 3) - Q(99, 2))}
     return out
 
 

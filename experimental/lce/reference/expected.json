@@ -79,5 +79,23 @@
   "strain": 100.0,
   "fixity": 80.0,
   "recovery": 90.0
+ },
+ "pulses": {
+  "a_held": 100.0,
+  "a_linear": 99.16666666666667,
+  "b_held": 25.0,
+  "b_linear": 24.166666666666668,
+  "constant": 250.0
+ },
+ "held_log": {
+  "energy": 6.0
+ },
+ "short_record": {
+  "energy": 60.0,
+  "coverage": 60.0
+ },
+ "two_clocks": {
+  "energy": 333.3333333333333,
+  "shifted": 283.5
  }
 }

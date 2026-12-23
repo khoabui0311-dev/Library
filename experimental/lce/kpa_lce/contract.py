@@ -19,6 +19,17 @@ CONFIGURATIONS = ('initial', 'programmed', 'cold', 'hot')
 
 
 @dataclass(frozen=True)
+class Signal:
+    """A channel of another file on its own rows. Only the clock offset has been applied to the times."""
+    source: str
+    row_ids: tuple
+    time: np.ndarray
+    values: np.ndarray
+    origin: str                     # weakest origin of the time and the channel
+    max_gap_s: float
+
+
+@dataclass(frozen=True)
 class Track:
     dataset_id: str
     row_ids: tuple
@@ -28,6 +39,7 @@ class Track:
     missing: dict = field(default_factory=dict)    # channel -> number of empty source cells
     warnings: tuple = ()
     index: dict = field(default_factory=dict)
+    native: dict = field(default_factory=dict)     # voltage or current from another file -> Signal, never resampled
 
     def __len__(self):
         return len(self.row_ids)
