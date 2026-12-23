@@ -9,12 +9,12 @@ P: fitted values; R_b gel in series, R_p and Q, n (or C) the arc; k cell constan
 | Quantity | Equation | Unit | Basis | Assumes | Independent check in the test |
 |---|---|---|---|---|---|
 | σ | k/R_b | S cm⁻¹ | derived | R in series is the gel alone (no leads, contacts) | dimensions |
-| C, Hsu–Mansfeld | Q^(1/n) R_p^((1−n)/n) | F, cell | derived | time constants spread through a layer | peak of −Im Z |
+| C, Hsu–Mansfeld | Q^(1/n) R_p^((1−n)/n) | F, cell | exploratory for n < 1 | time constants spread through a layer | peak of −Im Z |
 | C, Brug | Q^(1/n) (1/R_b + 1/R_p)^((n−1)/n) | F, cell | derived | time constants spread along the electrode | peak of Im Y |
 | τ interface | (R_p Q)^(1/n) | s | derived | | peak of −Im Z |
 | τ charging | R_b C (Brug) | s | derived | R_p ≫ R_b; otherwise a warning with the difference | circuit algebra |
 | τ voltmeter | R_in C (Brug) | s | derived | R_b ≪ R_in ≪ R_p; otherwise a warning with the factor | discharge integrated in time |
-| C, r_ct per electrode | 2C/A; R_p A/2 | F cm⁻², Ω cm² | derived | two equal electrodes | two interfaces in series, for any n |
+| C, r_ct per electrode | 2C/A; R_p A/2 | F cm⁻², Ω cm² | derived; C exploratory for a CPE with n < 1 and an arc | two equal electrodes | two interfaces in series, for any n |
 | j₀ | RT/(nF r_ct) | A cm⁻² | exploratory | R_p is charge transfer alone | slope of Butler–Volmer at η = 0 |
 | k⁰ | j₀/(nFc) | cm s⁻¹ | exploratory | dissolved couple, both forms at c | value by hand |
 | D, W | [√2 RT/(n²F²Acσ_W)]², a metal couple without the factor 2 | m² s⁻¹ | exploratory | equal D of both forms; supporting electrolyte | numerical diffusion between two electrodes |
@@ -28,7 +28,7 @@ An arc whose top, or an R-CPE whose corner (|Z_CPE| = R_b), lies outside of the 
 
 **Match of the fit.** The caller must state it (`fit.matches`). A curve that misses the points gives no value at all, only the reason. The judgement is that of the fitting program; for EIS-01 it is the limit it already has, three times the scatter of the points and at least 0.6 % of |Z|. A fit inside of this limit can still be the wrong circuit.
 
-**Which resistance is the gel** is the user's statement. For every arc the tool names the other reading: the conductivity k/R_p and the relative permittivity C k/ε₀ that the gel would have if the arc were its own. No limit is applied. A lowest plausible double-layer capacitance is not used: it depends on electrode, electrolyte and coverage, and no source valid for these cells was found.
+**Which resistance is the gel** is the user's statement. For every arc the tool names the other reading: the conductivity k/R_p and, for an ideal capacitance only, the relative permittivity C k/ε₀ that the gel would have if the arc were its own. No limit is applied. A lowest plausible double-layer capacitance is not used: it depends on electrode, electrolyte and coverage, and no source valid for these cells was found.
 
 **Errors.** First order, by numerical derivatives of the source functions. EIS-01 returns no covariances, so a quantity of several fitted parameters gets the sum of the absolute terms: an upper bound for any correlation, labelled so. In 80 fits of noisy synthetic spectra it lies above the scatter. Errors of area, concentration and ionicity are not included.
 
@@ -58,9 +58,11 @@ An arc whose top, or an R-CPE whose corner (|Z_CPE| = R_b), lies outside of the 
 
 ## Literature
 
-The environment of this work could not open the papers (hosts not allowed); "abstract/summary" means a search result was read, "not opened" means the citation is from general knowledge. A reviewer with access should confirm these. The numerical checks above do not depend on them.
+"Read" means the full text was read; "abstract/summary" means a search result was read; "not opened" means the citation is from general knowledge. A reviewer with access should confirm the last two kinds. The numerical checks above do not depend on them.
 
-- Hsu–Mansfeld form and its layer reading, Brug form and its surface reading: summaries of [hal-00804229](https://hal.sorbonne-universite.fr/hal-00804229v1/document), [hal-02632313](https://hal.sorbonne-universite.fr/hal-02632313v1/document) and [Zahner](https://doc.zahner.de/im7/en/applications/constant_phase_element/index.html); [Hirschorn et al. 2010](https://hal.sorbonne-universite.fr/hal-04112212), abstract.
+- CPE capacitances, read: [Orazem et al. 2013](https://hal.sorbonne-universite.fr/hal-00804229v1/document) (doi 10.1149/2.033306jes). Eq. 11 is the Hsu–Mansfeld form (their eq. 3), eq. 17 and 18 the Brug forms (their eq. 20 and 5), the same as here. The paper recommends the Brug forms for time constants spread along the surface. For a spread through a layer it prefers a power-law model and finds the Hsu–Mansfeld value too large: oxide films came out about 9 and 14 times too thin. It "should not be used to determine the dielectric constant". So C from Hsu–Mansfeld and C per electrode area are exploratory for n < 1, and no permittivity is given for a CPE. The power-law model needs resistivities of the layer that a circuit fit does not give; it is not offered.
+- Brug form for a double layer, read: [Gharbi et al. 2020](https://hal.sorbonne-universite.fr/hal-02632313v1/document), eq. 5.
+- Brug et al. 1984, Hsu and Mansfeld 2001: not opened; their equations are taken from the paper above.
 - Ambipolar D of a 1:1 salt: summary of [MIT 10.626 lecture 22](https://ocw.mit.edu/courses/10-626-electrochemical-energy-systems-spring-2014/383ef68c31f77eefcefaf4737392f4f4_MIT10_626S14_Lec22_Homg.pdf).
 - Restricted diffusion: summary of [Salt diffusion coefficients in block copolymer electrolytes](https://iopscience.iop.org/article/10.1149/1.3563802); Newman and Chapman 1973, not opened.
 - Warburg coefficient, r_ct and k⁰: Bard and Faulkner, *Electrochemical Methods*, not opened. Some papers on dummy cells call the whole spacing the diffusion length; the numerical solution here supports half of it.

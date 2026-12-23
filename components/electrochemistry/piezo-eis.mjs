@@ -193,7 +193,7 @@ function propagate(f, P, se, relExtra = 0) {
         spacing (cm, between the electrodes; for Ws) }
    -> { error } or { model, roles, inputs: [{key, value, se, fixed, unit, from}], items: [{id, label, value, unit, se, seKind, basis,
         equation, needs}], withheld: [{id, label, reason}], warnings, fApex, fCorner (R-CPE), extrapolated,
-        ifGel: {sigma, permittivity} | null (what the arc would mean if it were the gel; for comparison, not a result) }
+        ifGel: {sigma, permittivity (null for a CPE with n < 1)} | null (what the arc would mean if it were the gel; for comparison, not a result) }
    basis: 'derived' (follows from the circuit), 'exploratory' (rests on an assumption that the spectrum cannot check) */
 function impedanceTransport(o = {}) {
   const C = circuitRoles(o.circuit);
@@ -249,18 +249,20 @@ function impedanceTransport(o = {}) {
   if (!Rp && fCorner < o.fmin) warnings.push(`The corner of ${Rb} and ${C.roles.Q} (${fCorner.toPrecision(3)} Hz) lies below the lowest frequency fitted (${o.fmin.toPrecision(3)} Hz): the points show ${Rb} but hardly the capacitance; what follows from it is extrapolated.`);
   if (!Rp && above) warnings.push(`The corner of ${Rb} and ${C.roles.Q} (${fCorner.toPrecision(3)} Hz) lies above the highest frequency fitted (${o.fmax.toPrecision(3)} Hz): ${Rb} is only a small part of the measured impedance; it and everything that follows from it are extrapolated.`);
   // the spectrum cannot tell which resistance is the gel: name the other reading with its numbers, without a limit and without a choice
-  const ifGel = Rp && o.k > 0 ? { sigma: o.k / P[Rp], permittivity: (isC ? tm.Q : tm.Cint) * o.k / EPS0 } : null;
-  if (Rp) warnings.push(`That ${Rb} is the gel and the arc of ${Rp} the interface is your statement; the spectrum does not show it. ${Rb} also contains leads and contacts.${ifGel ? ` If the arc were the gel instead, its conductivity would be ${ifGel.sigma.toExponential(2)} S cm⁻¹ and its relative permittivity ${ifGel.permittivity.toPrecision(3)}: compare this with what is known of the gel.` : ''}`);
+  // a permittivity only from an ideal capacitance: Orazem et al. 2013 (doi 10.1149/2.033306jes) show that the one from a CPE
+  // at the top of the arc must not be used for it
+  const ideal = isC || P[Qkeys[1]] > 0.9999, ifGel = Rp && o.k > 0 ? { sigma: o.k / P[Rp], permittivity: ideal ? (isC ? tm.Q : tm.Cint) * o.k / EPS0 : null } : null;
+  if (Rp) warnings.push(`That ${Rb} is the gel and the arc of ${Rp} the interface is your statement; the spectrum does not show it. ${Rb} also contains leads and contacts.${ifGel ? ` If the arc were the gel instead, its conductivity would be ${ifGel.sigma.toExponential(2)} S cm⁻¹${ifGel.permittivity ? ` and its relative permittivity ${ifGel.permittivity.toPrecision(3)}` : ''}: compare this with what is known of the gel.` : ''}`);
   if (Rp && tm.wtMin > 1) warnings.push(`The top of the arc (${fApex.toPrecision(3)} Hz) lies below the lowest frequency fitted (${o.fmin.toPrecision(3)} Hz): ${Rp} and everything that follows from it are extrapolated.`);
   if (Rp && fApex > o.fmax) warnings.push(`The top of the arc (${fApex.toPrecision(3)} Hz) lies above the highest frequency fitted (${o.fmax.toPrecision(3)} Hz): ${Rb} and ${Rp} are not separated by the data.`);
-  const b = extrap ? 'exploratory' : 'derived', cb = !Rp && fCorner < o.fmin ? 'exploratory' : 'derived';    // cb: an ideal C, known from the low-frequency side
+  const b = extrap ? 'exploratory' : 'derived', cb = !Rp && fCorner < o.fmin ? 'exploratory' : 'derived', hb = ideal ? b : 'exploratory';    // hb: rests on the Hsu–Mansfeld capacitance; cb: an ideal C, known from the low-frequency side
 
   item('sigma', 'Ionic conductivity σ', 'S cm⁻¹', [Rb], x => x.sigma, above ? 'exploratory' : 'derived', `σ = k/${Rb}`, [[o.k > 0, 'enter the geometry (cell constant)']], o.ukRel || 0);
   if (isC) item('C', 'Capacitance of the cell', 'F', Qkeys, x => x.Cdl, cb, C.roles.Q);
   else {
-    if (Rp) item('Cint', 'Capacitance of the cell, Hsu–Mansfeld (time constants spread through a layer)', 'F', need.hm, x => x.Cint, b, 'Q^(1/n) R_p^((1−n)/n)');
+    if (Rp) item('Cint', 'Capacitance of the cell, Hsu–Mansfeld (time constants spread through a layer)', 'F', need.hm, x => x.Cint, hb, 'Q^(1/n) R_p^((1−n)/n)');
     item('Cdl', 'Capacitance of the cell, Brug (time constants spread along the electrode)', 'F', need.C, x => x.Cdl, b, Rp ? 'Q^(1/n) (1/R_b + 1/R_p)^((n−1)/n)' : 'Q^(1/n) R_b^((1−n)/n)');
-    if (Rp && P[Qkeys[1]] < 1) warnings.push(`The two capacitances of the CPE differ by a factor ${(tm.Cint / tm.Cdl).toPrecision(2)}. The spectrum does not tell which reading holds.`);
+    if (Rp && P[Qkeys[1]] < 1) warnings.push(`The two capacitances of the CPE differ by a factor ${(tm.Cint / tm.Cdl).toPrecision(2)}. The spectrum does not tell which reading holds, and the Hsu–Mansfeld one can be several times too large (Orazem et al. 2013).`);
   }
   if (Rp) item('tauInt', 'Interface time constant', 's', need.hm, x => x.tauInt, b, '(R_p Q)^(1/n)');
   item('tauCell', 'Charging of the double layers through the gel', 's', need.C, x => x.tauCell, b, isC ? 'R_b C' : 'R_b C_Brug');
@@ -272,7 +274,7 @@ function impedanceTransport(o = {}) {
     if (Math.abs(real / o.Rin - 1) > 0.1) warnings.push(`R_in C assumes R_b ≪ R_in${Rp ? ' ≪ R_p' : ''}. With this cell the double layers discharge ${real < o.Rin ? `${(o.Rin / real).toPrecision(3)} times faster${Rp ? ', through the interface as well' : ''}` : `${(real / o.Rin).toPrecision(3)} times slower`}.`);
   }
   // one electrode of a symmetric cell: half of R_p, twice the capacitance
-  item('CdlA', 'Capacitance per area of one electrode', 'F cm⁻²', isC ? Qkeys : Rp ? need.hm : need.C, x => x.CdlA, isC ? cb : b, isC ? '2C/A' : Rp ? '2 C_Hsu–Mansfeld/A' : '2 C_Brug/A', [symN, area]);
+  item('CdlA', 'Capacitance per area of one electrode', 'F cm⁻²', isC ? Qkeys : Rp ? need.hm : need.C, x => x.CdlA, isC ? cb : Rp ? hb : b, isC ? '2C/A' : Rp ? '2 C_Hsu–Mansfeld/A' : '2 C_Brug/A', [symN, area]);
   if (Rp) {
     item('rct', 'Resistance of one interface times its area', 'Ω cm²', [Rp], x => x.rct, b, 'R_p A/2', [symN, area]);
     item('j0', 'Exchange current density', 'A cm⁻²', [Rp], x => x.j0, 'exploratory', 'RT/(n F r_ct)', [symN, area, el, temp]);
