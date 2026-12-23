@@ -489,3 +489,84 @@ def test_saved_comparison_can_be_checked(tmp_path, capsys):
     assert main(['check', str(out)]) == 1 and 'B was analyzed again' in capsys.readouterr().out
     out.write_text(out.read_text(encoding='utf-8').replace('25.0', '26.0'), encoding='utf-8')
     assert record.check_comparison(out)['status'] == 'damaged'
+
+
+# ------------------------------------------------------------------ findings 9, 11, 13 to 15 and additional sources
+
+def test_stability_does_not_count_a_cooler_cycle_as_loss(tmp_path):
+    src = source(tmp_path, 's.csv', TTL, chain(dict(up=30, dwell=5), dict(up=30, dwell=5, peak=90)))        # the same material twice
+    st = {'axis': 'thermal_hold', 'hold_kind': 'cumulative', 'hold_unit': 'h', 'baseline': 'cycle 1',
+          'entries': [{'cycle': n, 'hold': h, 'hold_temperature_c': 120} for n, h in ((1, 0), (2, 2))]}
+    run_ = lambda **kw: pipeline.analyze(config(src, {'actuation': ACT, 'stability': {**st, **kw}}, cycles=cycles((1, 2, 32, 62), (2, 68, 98, 128))), tmp_path)[0]
+    assert any('cycle 2: hot temperature 90 °C, baseline 120 °C' in w for w in run_()['warnings'])
+    no(run_(condition_tolerance_c=1)['results']['stability']['entries'][1]['retention'], 'Not matched: hot temperature 90 °C')
+
+
+@pytest.mark.parametrize('channel', ['temperature', 'length'])
+def test_extrapolated_input_marks_every_result_and_figure(tmp_path, channel):
+    src = source(tmp_path, 'e.csv', TTL, ramp(45))
+    next(c for c in src['columns'] if c['channel'] == channel)['origin'] = 'extrapolated'
+    act = {**ACT, 'transition_fractions': [.5], 'compare_at_temperatures_c': [70], 'loop_closure_c': 1}
+    r, figs = pipeline.analyze(config(src, {'actuation': act}, cycles=cycles((1, 2, 47, 92))), tmp_path)
+    c = r['results']['actuation']['cycles'][0]
+    q = [c['transition'][0]['heating'], c['transition'][0]['hysteresis'], c['at_temperature'][0]['cooling'], c['at_temperature'][0]['hysteresis'], c['hysteresis_area']]
+    assert [x['state'] for x in q] == ['extrapolated'] * 5
+    # A single-row length does not use the temperature value.
+    want = {'strain_temperature': 'extrapolated', 'cycle_amplitude': 'derived' if channel == 'temperature' else 'extrapolated'}
+    assert {f['figure_id']: f['series'][0]['state'] for f in figs} == want
+    specimen(tmp_path, 'X', [], src=src, cycles=cycles((1, 2, 47, 92)))
+    if channel == 'length':
+        assert 'extrapolated values are not compared' in comparison(tmp_path, ['X'], 'all_included')['unmatched'][0]['reason']
+
+
+MECH = ('time', 'temperature', 'length', 'force')
+
+
+def density(folder, l0, **geometry):
+    work = {'path': 'force_length', 'force': {'mode': 'column', 'force_zero': {'mode': 'declared', 'force_n': 0}}, 'reference_configuration': 'cold',
+            'reference_length_mm': l0, 'loop_closure_mm': .1, 'gaps': {'max_gap_s': 1.5}}
+    src = source(folder, 'w.csv', MECH, [(t, 30 + t, 20 - .1 * t, .2) for t in range(11)])
+    return pipeline.analyze(config(src, {'work': work}, 'constant_load', cycles=cycles((1, 2, 12, None)),
+                                   geometry={'width_mm': 5, 'thickness_mm': .4, 'configuration': 'cold', **geometry}), folder)[0]
+
+
+def test_reference_length_is_checked_against_the_measured_one(tmp_path):
+    r = density(tmp_path, 20, gauge_length_mm=20)
+    assert val(r['results']['work']['cycles'][0]['start_to_turn']['output_density']) == pytest.approx(5) and not r['warnings']     # 0.2 mJ / 40 mm³
+    assert any('200 mm, but the measured cold length reaches 20 mm' in w and 'factor 10' in w for w in density(tmp_path, 200)['warnings'])
+    with pytest.raises(LCEError, match='gauge_length_mm is 20 mm'):
+        density(tmp_path, 200, gauge_length_mm=20)
+
+
+def test_length_change_before_the_window_is_not_blocked(tmp_path):
+    src = source(tmp_path, 'k.csv', MECH, [(t, 30 + 3 * t, 20 - .2 * min(t, 20), .5 * t / 30) for t in range(31)])
+    base = {**BLOCK, 'statistic': 'max', 'time_window_s': [21, 30]}
+    run_ = lambda **kw: pipeline.analyze(config(src, {'blocking': {**base, **kw}}, 'blocked'), tmp_path)[0]
+    for kw in ({'preload': {'mode': 'rows', 'first': 'record-2', 'last': 'record-2'}}, {'held_from_row': 'record-2'}):
+        no(run_(**kw)['results']['blocking']['force'], 'changes by 20 % between record-2')
+    r = run_()          # nothing says when the hold began, so it is reported
+    assert val(r['results']['blocking']['force']) == pytest.approx(.5) and any('20 % between the first row and the window' in w for w in r['warnings'])
+    assert val(run_(held_from_row='record-22')['results']['blocking']['force']) == pytest.approx(.5)
+
+
+def test_efficiency_above_100_percent_is_reported(tmp_path):
+    src = source(tmp_path, 'eff.csv', (*MECH, 'voltage', 'current'), [(t, 30 + t, 20 - .1 * t, 200, 1, .001) for t in range(11)])
+    work = {'path': 'force_length', 'force': {'mode': 'column', 'force_zero': {'mode': 'declared', 'force_n': 0}}, 'reference_configuration': 'cold',
+            'reference_length_mm': None, 'loop_closure_mm': .1, 'gaps': {'max_gap_s': 1.5}}
+    el = {'signal_type': 'dc_instantaneous', 'interpolation': 'linear', 'window_s': [0, 10], 'gaps': {'max_gap_s': 1.5}, 'efficiency': {'leg': 'start_to_turn'}}
+    r, _ = pipeline.analyze(config(src, {'work': work, 'electrical': el}, 'electrothermal', cycles=cycles((1, 2, 12, None))), tmp_path)
+    assert val(r['results']['electrical']['efficiency'][0]['efficiency']) == pytest.approx(2000)       # 200 mJ / 0.01 J
+    assert any('2000 % is above 100 %' in w for w in r['warnings'])
+
+
+def test_additional_source_belongs_to_the_same_test(tmp_path):
+    main_ = source(tmp_path, 'm.csv', ('time', 'temperature'), [(t, 30) for t in range(11)])
+    el = {'signal_type': 'dc_instantaneous', 'interpolation': 'linear', 'window_s': [0, 10], 'gaps': {'max_gap_s': 1.5}}
+
+    def run_(**ids):
+        s = source(tmp_path, 'v.csv', VI, [(t, 1, 1) for t in range(11)], clock_offset_s=0, max_gap_s=2, basis='trigger', **ids)
+        return pipeline.analyze(config(main_, {'electrical': el}, 'electrothermal', additional_sources=[s]), tmp_path)[0]['manifest']
+    assert any('v.csv: no experiment_id or specimen_id is stated' in x for x in run_()['limitations'])
+    assert not any('is stated' in x for x in run_(experiment_id='e1', specimen_id='S1')['limitations'])
+    with pytest.raises(LCEError, match="belongs to specimen_id 'S2'"):
+        run_(specimen_id='S2')

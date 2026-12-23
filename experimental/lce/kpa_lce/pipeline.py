@@ -9,7 +9,7 @@ import numpy as np
 from . import VERSION, actuation, compare as cmp, cycles as cyc, electro, headers as hdr, mechanics, stability
 from ._library import code_digest, identity, tool
 from .contract import (CHANNELS, MEASUREMENT_KINDS, build_track, check_flags, check_specimen, gauge_length)
-from .quantities import (STATES, LCEError, available, choice, keys, number, qualification, result, walk)
+from .quantities import (STATES, LCEError, available, choice, keys, number, qualification, result, walk, weakest)
 
 CONFIG_SCHEMA, RESULT_SCHEMA = 'kpa-lce-config-1', 'kpa-lce-result-2'
 DEFINITIONS = {k: v for m in (actuation, cyc, stability, mechanics, electro) for k, v in m.DEFINITIONS.items()}
@@ -35,7 +35,7 @@ def load_track(spec, base, dataset_id, excluded_rows=None):
     """Read one file through WB-IMPORT-01. Returns (track, provenance)."""
     fmt = choice(spec.get('format') if isinstance(spec, dict) else None, 'source.format', ('csv', 'xlsx'))
     extra = _TEXT if fmt == 'csv' else _XLSX
-    keys(spec, 'source', _SOURCE + extra, ('clock_offset_s', 'max_gap_s', 'basis'))
+    keys(spec, 'source', _SOURCE + extra, ('clock_offset_s', 'max_gap_s', 'basis', 'experiment_id', 'specimen_id'))
     path = File(base)/spec['file']
     if not path.is_file():
         raise LCEError(f'Source file not found: {path}')
@@ -124,9 +124,14 @@ def prepare(config, base):
         for k in ('clock_offset_s', 'max_gap_s', 'basis'):
             if k not in s:
                 raise LCEError(f'additional_sources: {k} is required; clocks are never assumed equal')
+        mine = {'experiment_id': config['experiment_id'], 'specimen_id': config['specimen']['specimen_id']}
+        for k, v in mine.items():
+            if s.get(k) not in (None, v):
+                raise LCEError(f'additional_sources: {s["file"]} belongs to {k} {s[k]!r}, the main file to {v!r}')
         other, p = load_track(s, base, f'{config["dataset_id"]}.{i}')
         track = electro.align(track, other, offset_s=s['clock_offset_s'], max_gap_s=s['max_gap_s'], basis=s['basis'])
-        sources.append({**p, 'clock_offset_s': s['clock_offset_s'], 'max_gap_s': s['max_gap_s'], 'offset_basis': s['basis']})
+        sources.append({**p, 'clock_offset_s': s['clock_offset_s'], 'max_gap_s': s['max_gap_s'], 'offset_basis': s['basis'],
+                        **{k: s.get(k) for k in mine}})
     L = gauge_length(track, config['length_source']) if config.get('length_source') else (None, None, None)
     return track, sources, L
 
@@ -148,6 +153,10 @@ def _selection(config, base, track, sources):
     if pinned and pinned != sources[0]['dataset_sha256']:
         raise LCEError('The cycles were selected on different data (source or mapping changed). Propose and review them again')
     return sel, checked
+
+
+def _worst(quantities):
+    return weakest('derived', *(q['state'] for q in quantities))
 
 
 def _print_of(values):
@@ -178,8 +187,12 @@ def analyze(config, base='.'):
     if not A:
         raise LCEError('analyses: request at least one')
     kind, geo, flags = config['measurement_kind'], config.get('geometry'), config.get('flags') or []
-    syn, fid = config['specimen']['synthetic'], config['specimen']['specimen_id']
     R, figs, warnings, limits = {}, [], list(track.warnings), []
+    for p in sources[1:]:
+        gone = [k for k in ('experiment_id', 'specimen_id') if p[k] is None]
+        if gone:
+            limits.append(f'{p["file"]}: no {" or ".join(gone)} is stated; that it belongs to the same test is assumed.')
+    syn, fid = config['specimen']['synthetic'], config['specimen']['specimen_id']
 
     def need_cycles(name):
         if cy is None:
@@ -204,11 +217,11 @@ def analyze(config, base='.'):
         pos = A['actuation']['positive'].capitalize()
         figs.append(cmp.figure('strain_temperature', f'{pos} against temperature', ('Temperature', '°C'), (pos, '%'), [
             {'label': f'cycle {c["cycle"]} {c["leg"]}', 'x': c['x'].tolist(), 'y': c['y'].tolist(), 'rows': c['rows'],
-             'segment': c['segment'].tolist(), 'state': 'derived', 'connect': True, 'included': [c['included']] * len(c['rows'])}
+             'segment': c['segment'].tolist(), 'state': c['state'], 'connect': True, 'included': [c['included']] * len(c['rows'])}
             for c in curves], ['Segments are separated by gaps; do not join them'], syn))
         ok = [r for r in rows if available(r['amplitude'])]
         figs.append(cmp.figure('cycle_amplitude', f'{pos} by original cycle number', ('Cycle', '1'), (f'{pos} amplitude', '%'), [
-            cmp.points(fid, [r['number'] for r in ok], [r['amplitude']['value'] for r in ok], [r['hot'] for r in ok], 'derived',
+            cmp.points(fid, [r['number'] for r in ok], [r['amplitude']['value'] for r in ok], [r['hot'] for r in ok], _worst(r['amplitude'] for r in ok),
                        [r['included'] for r in ok])], ['Cycles of one specimen. Excluded cycles are marked, not removed'], syn))
     if 'repeatability' in A:
         if rows is None:
@@ -233,7 +246,9 @@ def analyze(config, base='.'):
                     raise LCEError('stability: an entry that names a cycle takes its amplitude and inclusion from that cycle')
                 e.pop('cycle')
                 e.update(amplitude=r['amplitude'], included=r['included'], reason=r['reason'],
-                         cold_length_mm=r['cold_length']['value'])
+                         cold_length_mm=r['cold_length']['value'], conditions={
+                             n: r[k]['value'] for n, k in (('cold', 'cold_temperature'), ('hot', 'hot_temperature'), ('peak', 'peak_temperature'))
+                             if available(r[k])}, hot_row_rule=r['row_rules']['hot'])
                 e.setdefault('label', f'cycle {r["number"]}')
             else:
                 e.setdefault('reason', '')
@@ -243,7 +258,7 @@ def analyze(config, base='.'):
         us = [r for r in R['stability']['entries'] if available(r['retention'])]
         figs.append(cmp.figure('hold_stability', 'Retention', ('Cumulative hold' if s['axis'] == 'thermal_hold' else 'Cycle',
                     R['stability']['x_unit']), ('Retention', '%'), [cmp.points(fid, [r['x'] for r in us],
-                    [r['retention']['value'] for r in us], [r['label'] for r in us], 'derived')],
+                    [r['retention']['value'] for r in us], [r['label'] for r in us], _worst(r['retention'] for r in us))],
                     ['Markers only: nothing was measured between the points'], syn))
     if 'programming' in A:
         recs = keys(A['programming'], 'programming', ('records',), ('compare',))
@@ -266,7 +281,7 @@ def analyze(config, base='.'):
         ids = [r for r, k in zip(track.row_ids, ok) if k]
         figs.append(cmp.figure('blocking', 'Held-length response', ('Time', 's'), ('Engineering stress', 'MPa') if area else ('Net force', 'N'),
                     [{'label': fid, 'x': t[ok].tolist(), 'y': (net[ok] / (area or 1)).tolist(), 'rows': ids, 'segment': [0] * len(ids),
-                      'state': 'derived', 'connect': False, 'included': [True] * len(ids)}],
+                      'state': weakest('derived', *(track.origin[k] for k in ('time', 'force'))), 'connect': False, 'included': [True] * len(ids)}],
                     [] if area else ['No geometry: force only'], syn))
     if 'work' in A:
         need_cycles('work')
@@ -277,7 +292,7 @@ def analyze(config, base='.'):
         for leg in ('start_to_turn', 'turn_to_end', 'loop'):
             ok = [c for c in w['cycles'] if available(c[leg][key])]
             series.append(cmp.points(leg, [c['number'] for c in ok], [c[leg][key]['value'] for c in ok],
-                                     [f'cycle {c["number"]}' for c in ok], ok[0][leg][key]['state'] if ok else 'derived', [c['included'] for c in ok]))
+                                     [f'cycle {c["number"]}' for c in ok], _worst(c[leg][key] for c in ok), [c['included'] for c in ok]))
         figs.append(cmp.figure('work_density', 'Output work density by cycle', ('Cycle', '1'), ('Output work density', 'kJ/m³'), series, (), syn))
     if 'electrical' in A:
         s = A['electrical']
@@ -291,6 +306,9 @@ def analyze(config, base='.'):
             by = {c['number']: c for c in R['work']['cycles']}
             e['efficiency'] = [{'number': c['number'], 'included': c['included'], 'efficiency': electro.efficiency(
                 track, c, by[c['number']], R['work']['path'], s['efficiency'], s)} for c in cy]
+            warnings += [f'Cycle {x["number"]}: efficiency {x["efficiency"]["value"]:.4g} % is above 100 %. Electrical energy cannot be the only '
+                         'source of this work: check force units, clocks and wiring, or heat from outside'
+                         for x in e['efficiency'] if available(x['efficiency']) and x['efficiency']['value'] > 100]
         t = track.data['time']
         pt, P, pids, pstate = electro.power_series(track, gaps=s['gaps'], interpolation=s['interpolation'])
         figs.append(cmp.figure('joule_power', 'Joule response: power', ('Time', 's'), ('Power', 'W'), [
@@ -304,7 +322,7 @@ def analyze(config, base='.'):
             ids = [r for r, k in zip(track.row_ids, ok) if k]
             figs.append(cmp.figure(f'joule_{name}', f'Joule response: {name}', ('Time', 's'), (name.capitalize(), unit), [
                 {'label': fid, 'x': t[ok].tolist(), 'y': y[ok].tolist(), 'rows': ids, 'segment': [0] * len(ids), 'state':
-                 lstate if name == 'length' else track.origin[name], 'connect': False, 'included': [True] * len(ids)}], (), syn))
+                 weakest(track.origin['time'], lstate if name == 'length' else track.origin[name]), 'connect': False, 'included': [True] * len(ids)}], (), syn))
     if 'estimate' in A:
         s = dict(A['estimate'])
         fc, bs = s.pop('free_contraction_pct', None), s.pop('blocking_stress_mpa', None)

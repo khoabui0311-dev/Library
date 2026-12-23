@@ -32,7 +32,9 @@ def series(entries, settings):
     axis = choice(settings.get('axis') if isinstance(settings, dict) else None, 'stability.axis', AXES)
     hold = axis == 'thermal_hold'
     keys(settings, 'stability', ('axis', 'baseline') + (('hold_kind', 'hold_unit') if hold else ()),
-         ('fit_range_h', 'retention_thresholds_pct', 'estimate_at_h') if hold else ())
+         ('condition_tolerance_c',) + (('fit_range_h', 'retention_thresholds_pct', 'estimate_at_h') if hold else ()))
+    ctol = settings.get('condition_tolerance_c')
+    ctol = None if ctol is None else number(ctol, 'stability.condition_tolerance_c', nonnegative=True)
     if hold:
         kind = choice(settings['hold_kind'], 'stability.hold_kind', ('incremental', 'cumulative'))
         to_h = unit_rule('time', settings['hold_unit'])[0] / 3600.0
@@ -41,7 +43,7 @@ def series(entries, settings):
     rows, prior, warnings, labels = [], None, [], set()
     for e in entries:
         keys(e, 'stability entry', ('label', 'amplitude', 'included', 'reason', 'hold' if hold else 'cycle_number'),
-             ('cold_length_mm', 'hold_temperature_c', 'cycles_before'))
+             ('cold_length_mm', 'hold_temperature_c', 'cycles_before', 'conditions', 'hot_row_rule'))
         lab = e['label']
         if not isinstance(lab, str) or not lab.strip() or lab in labels:
             raise LCEError('stability: entry labels must be unique text')
@@ -66,14 +68,27 @@ def series(entries, settings):
         rows.append({'label': lab, 'x': x, 'included': e['included'], 'reason': e['reason'] or '', 'amplitude': A,
                      'cold_length_mm': None if e.get('cold_length_mm') is None else
                      number(e['cold_length_mm'], f'{lab}: cold length', positive=True),
-                     'hold_temperature_c': e.get('hold_temperature_c'), 'cycles_before': e.get('cycles_before')})
+                     'hold_temperature_c': e.get('hold_temperature_c'), 'cycles_before': e.get('cycles_before'),
+                     'conditions': dict(e.get('conditions') or {}), 'hot_row_rule': e.get('hot_row_rule')})
     base = next((r for r in rows if r['label'] == settings['baseline']), None)
     if base is None or not base['included'] or not available(base['amplitude']):
         raise LCEError('stability.baseline must name an included entry that has an amplitude')
     a0 = base['amplitude']['value']
     for r in rows:
-        A = r['amplitude']
+        A, off = r['amplitude'], []
+        # A cycle that was heated less contracts less: that is not a loss.
+        for k in sorted(set(r['conditions']) | set(base['conditions'])) if r['included'] else ():
+            a, b = r['conditions'].get(k), base['conditions'].get(k)
+            if a is None or b is None:
+                off.append(f'{k} temperature not recorded for both entries')
+            elif abs(a - b) > (1.0 if ctol is None else ctol):
+                off.append(f'{k} temperature {a:g} °C, baseline {b:g} °C')
+        if r['included'] and r['hot_row_rule'] != base['hot_row_rule']:
+            warnings.append(f'{r["label"]}: the hot row was chosen by another rule than in the baseline')
+        if off and ctol is None:
+            warnings.append(f'{r["label"]}: {"; ".join(off)}. The retention mixes this with the stability; set condition_tolerance_c to leave such entries out')
         r['retention'] = (unavailable('%', 'hold_retention_v1', 'Excluded: ' + r['reason']) if not r['included'] else
+                          unavailable('%', 'hold_retention_v1', 'Not matched: ' + '; '.join(off)) if off and ctol is not None else
                           unavailable('%', 'hold_retention_v1', A['reason']) if not available(A) else
                           unavailable('%', 'hold_retention_v1', 'The baseline amplitude is not positive') if a0 <= 0 else
                           result(100 * A['value'] / a0, '%', 'hold_retention_v1', weakest('derived', A['state'], base['amplitude']['state'])))

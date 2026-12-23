@@ -154,12 +154,13 @@ def cross_section(geometry):
 
     One of: width_mm + thickness_mm | diameter_mm | area_mm2, always with 'configuration'.
     Optional standard uncertainties u_width_mm, u_thickness_mm, u_diameter_mm, u_area_mm2.
+    Optional gauge_length_mm in the same configuration: a check on the reference length of the work density.
     """
     d = 'cross_section_v1'
     if geometry is None:
         return unavailable('mm²', d, 'No specimen geometry was given')
     keys(geometry, 'geometry', (), ('width_mm', 'thickness_mm', 'diameter_mm', 'area_mm2', 'configuration', 'u_width_mm',
-                                    'u_thickness_mm', 'u_diameter_mm', 'u_area_mm2', 'gauge_length_mm', 'u_gauge_length_mm'))
+                                    'u_thickness_mm', 'u_diameter_mm', 'u_area_mm2', 'gauge_length_mm'))
     shapes = [k for k in ('area_mm2', 'diameter_mm') if geometry.get(k) is not None]
     rect = [k for k in ('width_mm', 'thickness_mm') if geometry.get(k) is not None]
     if len(shapes) + bool(rect) > 1:

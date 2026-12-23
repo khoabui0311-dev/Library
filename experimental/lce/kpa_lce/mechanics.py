@@ -21,9 +21,12 @@ DEFINITIONS = {
     'stress_strain_work_v1': '∫ σ dε in row order. Engineering σ with engineering ε of the same reference: per reference volume. '
                              'True σ with true ε: per current volume.',
     'loop_work_v1': 'Net ∫ F dL over a loop whose end length returns to the start within the declared tolerance; '
-                    'positive = dissipated by the specimen.',
+                    'positive = net mechanical work absorbed by the specimen. In a thermally driven loop this is not a dissipation measurement.',
     'blocked_free_estimate_v1': 'Assumption-based: ½ · σ_b · ε_free (linear stress–contraction line) or σ_b · ε_free (rectangle).',
 }
+
+
+LENGTH_SHARE = 0.02      # a declared reference length this far from the measured one is reported
 
 
 def _refused(flags):
@@ -50,10 +53,11 @@ def blocking(track, settings, *, geometry=None, flags=(), measurement_kind, leng
     """Blocking force and engineering stress.
 
     settings: {'force_zero', 'preload', 'statistic': 'max'|'mean', 'time_window_s': [a, b], 'temperature_window_c': [lo, hi],
-               'length_tolerance_pct', 'programmed_strain_pct' (number or None), 'gaps', optional 'u_force_n'}
+               'length_tolerance_pct', 'programmed_strain_pct' (number or None), 'gaps', optional 'u_force_n',
+               'held_from_row': the row from which the length was held; default is the first preload row, if rows were named}
     """
     keys(settings, 'blocking', ('force_zero', 'preload', 'statistic', 'time_window_s', 'temperature_window_c',
-                                'length_tolerance_pct', 'programmed_strain_pct', 'gaps'), ('u_force_n',))
+                                'length_tolerance_pct', 'programmed_strain_pct', 'gaps'), ('u_force_n', 'held_from_row'))
     if measurement_kind != 'blocked':
         raise LCEError(f'Blocking stress needs a blocked (held-length) measurement; this one is declared {measurement_kind}')
     stat = choice(settings['statistic'], 'blocking.statistic', ('max', 'mean'))
@@ -90,6 +94,20 @@ def blocking(track, settings, *, geometry=None, flags=(), measurement_kind, leng
             held = float(100 * (v.max() - v.min()) / v[0])
             if held > tol:
                 why = f'Not blocked: the length changes by {held:.3g} % in the window (limit {tol:g} %)'
+            named = settings.get('held_from_row') or (settings['preload'].get('first') if ps == 'derived' else None)
+            a = track.row(named, 'blocking.held_from_row') if named else 0
+            if a > i[0]:
+                raise LCEError('blocking.held_from_row must not lie after the start of the window')
+            w = length[a:i[-1] + 1]
+            w = w[~np.isnan(w)]
+            since = float(100 * (w.max() - w.min()) / w[0])
+            if named:
+                out['held_from_row'], out['length_change_since_held_pct'] = named, since
+                if since > tol and not why:
+                    why = f'Not blocked: the length changes by {since:.3g} % between {named} and the end of the window (limit {tol:g} %)'
+            elif since > tol and not why:
+                out['warnings'].append(f'The length changes by {since:.3g} % between the first row and the window. If the specimen was already held '
+                                       'then, this is not a blocked test: name held_from_row')
     out['length_change_in_window_pct'] = held
     if why:
         for k, u, d in (('force', 'N', 'blocking_force_v1'), ('force_increment', 'N', 'blocking_force_increment_v1'),
@@ -188,7 +206,17 @@ def work(track, cycles, settings, *, length=None, length_state=None, geometry=No
         elif L0 is None:
             why = 'No reference length was given'
         else:
-            vol, why = area['value'] * number(L0, 'work.reference_length_mm', positive=True), None
+            L0 = number(L0, 'work.reference_length_mm', positive=True)
+            gauge = geometry.get('gauge_length_mm')
+            if gauge is not None and abs(number(gauge, 'geometry.gauge_length_mm', positive=True) - L0) > LENGTH_SHARE * L0:
+                raise LCEError(f'work.reference_length_mm is {L0:g} mm but geometry.gauge_length_mm is {gauge:g} mm for the same {conf} state')
+            vol, why = area['value'] * L0, None
+            at = {'cold': 's', 'hot': 'h'}.get(conf)
+            seen = [float(length[c[at]]) for c in cycles if at and c['included'] and not np.isnan(length[c[at]])]
+            off = max(seen, key=lambda v: abs(v - L0), default=L0)
+            if abs(off - L0) > LENGTH_SHARE * L0:
+                out['warnings'].append(f'The reference length for the work density is {L0:g} mm, but the measured {conf} length reaches {off:.4g} mm: '
+                                       f'the density changes by the factor {L0 / off:.3g} if the measured length is right')
         out['reference_volume'] = result(vol, 'mm³', dd, 'declared', configuration=conf) if vol else unavailable('mm³', dd, why)
         definition = 'work_v1'
     else:

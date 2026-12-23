@@ -72,7 +72,7 @@ def _state_value(track, L, T, a, b, row, window, base, which):
         return unavailable('mm', dl, why), unavailable('°C', dl, why)
     extra = dict(n_rows=len(i), rows=[track.row_ids[i[0]], track.row_ids[i[-1]]])
     sd = float(np.std(L[i], ddof=1)) if len(i) > 1 else None
-    return (result(L[i].mean(), 'mm', dl, weakest(base, 'derived'), row_scatter_sd=sd, **extra),
+    return (result(L[i].mean(), 'mm', dl, weakest(base, track.origin['temperature'], 'derived'), row_scatter_sd=sd, **extra),
             result(T[i].mean(), '°C', dl, weakest(track.origin['temperature'], 'derived'), **extra))
 
 
@@ -178,7 +178,7 @@ def analyze(track, length, length_state, cycles, settings):
     o = _settings(settings)
     T = track.need('temperature')[0]
     has_t = 'time' in track.data
-    base = track.state(base=length_state)
+    base, Ts = track.state(base=length_state), track.origin['temperature']
     rows, curves = [], []
     for c in cycles:
         s, h, e = c['s'], c['h'], c['e']
@@ -268,7 +268,7 @@ def analyze(track, length, length_state, cycles, settings):
                 for name, p in (('heating', heat), ('cooling', cool)):
                     q = unavailable('°C', dt, 'Incomplete cycle: no cooling leg') if p is None else \
                         at_level(p, length, T, level, '°C', dt, o['rule'])
-                    rec[name] = result(q['value'], '°C', dt, weakest(q['state'], base), rows=q['rows'],
+                    rec[name] = result(q['value'], '°C', dt, weakest(q['state'], base, Ts), rows=q['rows'],
                                        n_crossings=q['n_crossings']) if available(q) else q
             ok = available(rec['heating']) and available(rec['cooling'])
             rec['hysteresis'] = result(rec['heating']['value'] - rec['cooling']['value'], '°C', 'thermal_hysteresis_v1',
@@ -283,7 +283,7 @@ def analyze(track, length, length_state, cycles, settings):
             for name, p in (('heating', heat), ('cooling', cool)):
                 q = unavailable('%', dt, 'No strain reference' if eps is None else 'Incomplete cycle: no cooling leg') \
                     if p is None or eps is None else at_level(p, T, eps, t, '%', dt, o['rule'])
-                rec[name] = result(q['value'], '%', dt, weakest(q['state'], base), rows=q['rows']) if available(q) else q
+                rec[name] = result(q['value'], '%', dt, weakest(q['state'], base, Ts), rows=q['rows']) if available(q) else q
             ok = available(rec['heating']) and available(rec['cooling'])
             rec['hysteresis'] = result(rec['cooling']['value'] - rec['heating']['value'], '%', 'strain_hysteresis_v1',
                                        weakest(rec['heating']['state'], rec['cooling']['state'])) if ok else \
@@ -300,7 +300,7 @@ def analyze(track, length, length_state, cycles, settings):
         elif abs(T[e] - T[s]) > o['closure']:
             area = unavailable('%·°C', da, f'Partial loop: the end is {T[e] - T[s]:+.3g} °C from the start temperature')
         else:
-            area = result(path_integral(T, eps, full.idx)[0], '%·°C', da, weakest('derived', base),
+            area = result(path_integral(T, eps, full.idx)[0], '%·°C', da, weakest('derived', base, Ts),
                           strain_closure_pct=float(eps[e] - eps[s]))
         row['hysteresis_area'] = area
         row['warnings'] = warn
@@ -309,5 +309,6 @@ def analyze(track, length, length_state, cycles, settings):
             for name, p in (('heating', heat), ('cooling', cool)):
                 if p is not None and len(p.idx):
                     curves.append({'cycle': c['number'], 'leg': name, 'included': c['included'], 'x': T[p.idx],
-                                   'y': eps[p.idx], 'rows': [track.row_ids[i] for i in p.idx], 'segment': p.segments()})
+                                   'y': eps[p.idx], 'rows': [track.row_ids[i] for i in p.idx], 'segment': p.segments(),
+                                   'state': weakest('derived', base, Ts)})
     return rows, curves

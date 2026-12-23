@@ -60,7 +60,8 @@ def comparison_record(rec, metric):
                 'reason': reason if not included else bad or '', 'conditions': kw['conditions'], 'basis': {**kw['basis'], **own}, 'data': kw['data']}
     if part == 'blocking':
         basis.update(statistic=P['statistic'], area_configuration=P['area'].get('configuration', 'not given'),
-                     held_length='checked' if P['length_change_in_window_pct'] is not None else 'declared')
+                     held_length='declared' if P['length_change_in_window_pct'] is None else
+                     'checked from the held row' if 'held_from_row' in P else 'checked in the window')
         own = {'programmed_strain_pct': P['programmed_strain']['value']} if available(P['programmed_strain']) else {}
         if 'window_temperature_c' in P:
             own.update(zip(('window_lowest_c', 'window_highest_c'), P['window_temperature_c']))

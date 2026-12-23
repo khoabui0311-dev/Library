@@ -83,7 +83,7 @@ def write_demo(folder):
         geometry={**area, 'configuration': 'programmed'}, analyses={'blocking': {
             'force_zero': {'mode': 'rows', 'first': 'record-2', 'last': 'record-6'}, 'preload': {'mode': 'declared', 'force_n': 0.02},
             'statistic': 'mean', 'time_window_s': [650, 900], 'temperature_window_c': [118, 122], 'length_tolerance_pct': 0.1,
-            'programmed_strain_pct': 20, 'u_force_n': 0.002, 'gaps': GAPS}})
+            'programmed_strain_pct': 20, 'held_from_row': 'record-2', 'u_force_n': 0.002, 'gaps': GAPS}})
     # Joule step: 2 V, 0.5 A from 10 s to 70 s; first-order temperature and length.
     rows = []
     for k in range(141):
