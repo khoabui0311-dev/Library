@@ -1,5 +1,6 @@
 """Synthetic REL-LIB-01 contracts for the isolated copies. Qualification pending."""
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -202,9 +203,12 @@ def test_dual_kww_linear_grid_avoids_historical_local_minimum(truth):
     np.testing.assert_allclose(result['popt'], truth, rtol=1e-6)
     search = result['optimization']
     historical = search['trials'][0]
-    assert search['attempted_starts'] == 13
+    assert search['attempted_starts'] > 13
+    assert [trial['origin'] for trial in search['trials']].count('grid') == 13
     assert search['best_rss'] < 1e-15 and historical['rss'] > 1e9*search['best_rss']
-    assert result['flag_codes'] == [] and result['mode_resolution']['status'] == 'no_screening_flag'
+    # Passes every provisional screen, and is still exploratory.
+    assert result['mode_resolution'] == {'status': 'not_established', 'reasons': ['resolution_not_established']}
+    assert result['flag_codes'] == [fit.MODES_UNRESOLVED]
     again = fit.analyze_selected(t, 2*dual_curve(t, *truth), 130., 'Dual_KWW', component='slow')[3]['Fits']['Dual_KWW']
     np.testing.assert_array_equal(again['popt'], result['popt'])
 
@@ -223,11 +227,13 @@ def test_single_process_fitted_as_dual_is_unresolved_and_kept_out_of_kinetics():
                                       mode_resolution=result['mode_resolution'])))
     groups, audit = kin.kinetic_inputs(runs)
     assert not groups and [e['reason'] for e in audit['excluded']] == ['modes_unresolved']*3
-    # Same numbers saved before mode checks: usable, but never without a warning.
+    # Same numbers saved before mode checks: left out too, unless the researcher names them.
     for run in runs:
         run['results'].update(flags=[], flag_codes=[], mode_resolution=None)
-    _, audit = kin.kinetic_inputs(runs)
-    assert len(audit['included']) == 3
+    groups, audit = kin.kinetic_inputs(runs)
+    assert not groups and {e['reason'] for e in audit['excluded']} == {'legacy_mode_resolution_unverified'}
+    _, audit = kin.kinetic_inputs(runs, exploratory=['0', '1', '2'])
+    assert len(audit['included']) == len(audit['unqualified']) == 3
     assert {w['reason'] for w in audit['warnings']} == {'legacy_mode_resolution_unverified'}
 
 
@@ -276,3 +282,132 @@ def test_600_second_fixture_is_unit_invariant(factor):
     recorded = seconds/factor
     _, tau, _, _ = fit.analyze_selected(recorded*factor, 2*np.exp(-seconds/600.), 100., 'Maxwell')
     assert tau == pytest.approx(600., rel=1e-6)
+
+
+# Exact minima the 13-start search missed (review of the frozen candidate, CP1 and CP3).
+WEAK_FAST = [(.049, 11., .59, 820., .87), (.051, 11., .59, 820., .87)]
+MISSED = WEAK_FAST + [(.071, 11.82, .656, 886.4, .801), (.071, 161.3, .625, 1180.6, .888),
+                      (.925, 71.8, .564, 1242.4, .862), (.088, 73.4, .417, 4625.5, .902)]
+
+
+@pytest.mark.parametrize('truth', MISSED)
+def test_dual_kww_recovers_weak_modes(truth):
+    t = np.geomspace(.25, 8000., 243)
+    result = fit.analyze_selected(t, 2*dual_curve(t, *truth), 105., 'Dual_KWW', component='slow')[3]['Fits']['Dual_KWW']
+    np.testing.assert_allclose(result['popt'], truth, rtol=1e-4)
+    exact = dual_curve(t, *truth)
+    residual = fit.conditional_relaxation('Dual_KWW', t, result['popt'], t[0]) - exact/exact[0]
+    assert residual @ residual < 1e-15
+    # The stated 5% amplitude rule now sees the true amplitude.
+    small = min(truth[0], 1-truth[0]) < .05
+    assert ('small_amplitude' in result['mode_resolution']['reasons']) == small
+
+
+class HistoricalSearch(fit.CurveAnalyzer):
+    """Force the reviewed wrong minimum, so that screening is tested apart from the search."""
+    @staticmethod
+    def _dual_kww_fit(prediction, t, g, guess, bounds):
+        return fit._fit_multistart(prediction, t, g, fit.dual_kww_starts(t, g, guess, bounds), bounds,
+                                   fit._ordered_dual, (1, 3), 'dual-KWW', fit.curve_fit)
+
+
+@pytest.mark.parametrize('truth', WEAK_FAST)
+def test_wrong_dual_minimum_cannot_pass_screening(truth):
+    t = np.geomspace(.25, 8000., 243)
+    _, tau, _, record = fit.analyze_selected(t, 2*dual_curve(t, *truth), 105., 'Dual_KWW', component='slow',
+                                             analyzer_type=HistoricalSearch)
+    result = record['Fits']['Dual_KWW']
+    assert result['popt'][1] > 100. and result['success']          # wrong, and still shown
+    assert result['mode_resolution'] == {'status': 'unresolved', 'reasons': ['structured_residuals']}
+    assert fit.MODES_UNRESOLVED in result['flag_codes']
+    run = dict(id='a', curve_id='a', sample_id='s', temperature_c=105., model='Dual_KWW', results=dict(
+        tau_s=tau, flags=result['flags'], flag_codes=result['flag_codes'], mode_resolution=result['mode_resolution']))
+    groups, audit = kin.kinetic_inputs([run])
+    assert not groups and audit['excluded'][0]['reason'] == fit.MODES_UNRESOLVED
+    # The same wrong fit as the frozen candidate saved it is never used without a warning.
+    run['results'].update(flags=[], flag_codes=[], mode_resolution={'status': 'no_screening_flag', 'reasons': []})
+    legacy = 'legacy_mode_resolution_unverified'
+    groups, audit = kin.kinetic_inputs([run])
+    assert not groups and [e['reason'] for e in audit['excluded']] == [legacy] and not audit['unqualified']
+
+
+@pytest.mark.parametrize('codes,reason', [(['modes_unresolved'], 'modes_unresolved'), ([], 'legacy_mode_resolution_unverified'),
+                                          (None, 'legacy_mode_resolution_unverified')])
+def test_researcher_can_choose_unqualified_times_and_they_stay_labelled(codes, reason):
+    def run(key, model='Dual_KWW', flag_codes=codes):
+        return dict(id=key, curve_id=key, sample_id='s', temperature_c=100., model=model, results=dict(
+            tau_s=5., flag_codes=flag_codes, flags=[], fit_time_s=[1., 100.], parameters=[.5, 5., .8, 50., .8]))
+    runs = [run('a'), run('b'), run('c', 'Maxwell', [])]
+    groups, audit = kin.kinetic_inputs(runs, exploratory=['a'])
+    assert audit['included_run_ids'] == ['a', 'c']
+    assert [(e['run_id'], e['reason']) for e in audit['excluded']] == [('b', reason)]
+    assert [(u['run_id'], u['reason']) for u in audit['unqualified']] == [('a', reason)]
+    assert [(w['run_id'], w['reason']) for w in audit['warnings']] == [('a', reason)]
+    assert kin.eligibility_for_sample(audit, 's')['unqualified'] == audit['unqualified']
+    # Naming a run that needs no choice changes nothing, and the time window still applies.
+    assert not kin.kinetic_inputs(runs[2:], exploratory=['c'])[1]['unqualified']
+    outside = run('d', flag_codes=(codes or []) + ['tau_outside_window'])
+    assert not kin.kinetic_inputs([outside], exploratory=['d'])[0]
+    with pytest.raises(ValueError, match='selected run IDs'):
+        kin.kinetic_inputs(runs, exploratory=['unknown'])
+
+
+def test_noise_can_move_the_best_dual_fit_so_passing_screens_is_not_enough():
+    """The best fit beats the generating parameters, passes every screen, and is still wrong."""
+    truth, t = (.766, 7.542, .46, 50.5, .913), np.geomspace(.25, 8000., 243)
+    g = np.maximum(dual_curve(t, *truth) + np.random.default_rng(9).normal(0, .001, len(t)), 1e-6)
+    result = fit.CurveAnalyzer().fit_retained(100., t, g/g[0], g[0], 'Dual_KWW')['Fits']['Dual_KWW']
+    expected = fit.conditional_relaxation('Dual_KWW', t, truth, t[0])
+    assert result['optimization']['best_rss'] < np.sum((g/g[0]-expected)**2)
+    assert result['popt'][1] < 3. and result['popt'][3] < 40.
+    assert result['mode_resolution'] == {'status': 'not_established', 'reasons': ['resolution_not_established']}
+    assert fit.MODES_UNRESOLVED in result['flag_codes']
+
+
+def test_single_mode_and_prony_fits_are_not_blocked():
+    t = np.geomspace(.25, 8000., 243)
+    for model, g in [('Single_KWW', np.exp(-(t/600.)**.67)), ('Maxwell', np.exp(-t/600.)),
+                     (fit.PRONY, .4*np.exp(-t/11.) + .6*np.exp(-t/820.))]:
+        assert fit.CurveAnalyzer().fit_retained(100., t, g/g[0], g[0], model)['Fits'][model]['flag_codes'] == []
+
+
+@pytest.mark.parametrize('t,g', [
+    ([0, 1, 2], ['4', '3', '1']), (['0', '1', '2'], [4, 3, 1]), (np.array(['0', '1', '2']), [4, 3, 1]),
+    ([0, 1, 2], [4, '3', 1]), ([0, 1, 2], [b'4', b'3', b'1']), ([0, 1, 2], [Decimal(4), Decimal(3), Decimal(1)]),
+    ([False, True, 2], [4, 3, 1]), ([0, 1, 2], [4, None, 1]), ([0, 1, 2], [4, 3+0j, 1]),
+    (np.array(['2020', '2021', '2022'], 'M8[Y]'), [4, 3, 1])])
+def test_crossing_rejects_values_that_are_not_real_numbers(t, g):
+    result = cross.observed_crossing(range(3), t, g, .5)
+    assert result['status'] == 'invalid_observations'
+    assert result['reason'] == 'Time and modulus must be numeric'
+    assert result['crossing_time_s'] is result['bracket_raw_indices'] is None
+
+
+STAMPS = np.datetime64('2026-01-01T00:00:00', 'ns') + np.arange(3)*np.timedelta64(1, 's')
+
+
+@pytest.mark.parametrize('values', [
+    STAMPS, STAMPS.astype('M8[s]'), list(STAMPS),
+    STAMPS - STAMPS[0] + np.timedelta64(1, 'ns'), np.array([1, 2, 3], 'm8[s]'), np.array([1, 2, 3], 'm8'),
+    list(np.array([1, 2, 3], 'm8[ns]')), np.array([*np.array([1, 2, 3], 'm8[ns]'), None], object)[:3],
+    [1, 2., np.timedelta64(3, 'ns')]],
+    ids=['datetime_ns', 'datetime_s', 'datetime_ns_list', 'timedelta_ns', 'timedelta_s', 'timedelta_no_unit',
+         'timedelta_ns_list', 'timedelta_ns_objects', 'one_timedelta'])
+def test_crossings_reject_dates_and_durations_in_every_position(values):
+    """NumPy turns nanosecond dates into integers, so they looked like measurements."""
+    results = [cross.observed_crossing(range(3), values, [4., 3., 1.], .5),
+               cross.observed_crossing(range(3), [0., 1., 2.], values[::-1], .5)]
+    diagnostic, tau, plateau = cross.model_crossing('Maxwell', [1.], values, .5, range(3), 0., 1.)
+    assert (tau, plateau) == (1., 0.)
+    for result in [*results, diagnostic]:
+        assert result['status'] == 'invalid_observations'
+        assert result['reason'] == 'Time and modulus must be numeric'
+        assert result['crossing_time_s'] is result['elapsed_interval_s'] is result['bracket_raw_indices'] is None
+
+
+@pytest.mark.parametrize('convert', [list, np.array, lambda v: np.array(v, dtype=np.float32),
+                                     lambda v: [np.int64(x) for x in v], lambda v: [float(x) for x in v]])
+def test_crossing_numeric_types_give_one_result(convert):
+    result = cross.observed_crossing(range(3), convert([0, 1, 2]), convert([4, 3, 1]), .5)
+    assert result['status'] == 'observed_interpolation' and result['crossing_time_s'] == 1.5
+    assert cross.observed_crossing([0, 1, 3], convert([0, 1, 2]), convert([4, 3, 1]), .5)['status'] == 'masked_bracket'
