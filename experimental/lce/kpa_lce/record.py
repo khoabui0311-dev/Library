@@ -1,0 +1,161 @@
+"""Save, reopen and check a result folder. Stale and damaged records are reported, never repaired."""
+import csv
+import hashlib
+import io
+import json
+from pathlib import Path
+
+from ._library import code_digest, identity, tool
+from .pipeline import RESULT_SCHEMA, load_json
+from .quantities import LCEError, walk
+from . import VERSION
+
+BOM = b'\xef\xbb\xbf'     # lets Excel on Windows read °C and µ
+
+
+def _safe(v):
+    """Spreadsheet programs run text that starts like a formula."""
+    return "'" + v if isinstance(v, str) and v[:1] in ('=', '+', '-', '@', '\t', '\r') else v
+
+
+def table(header, rows):
+    buf = io.StringIO(newline='')
+    w = csv.writer(buf)
+    w.writerow([_safe(h) for h in header])
+    w.writerows([['' if v is None else repr(v) if isinstance(v, float) else _safe(v) for v in r] for r in rows])
+    return BOM + buf.getvalue().encode('utf-8')
+
+
+def _cycle_table(record):
+    act = record['results'].get('actuation')
+    if not act:
+        return None
+    cols = [('amplitude', '%'), ('cold_length', 'mm'), ('hot_length', 'mm'), ('cold_end_length', 'mm'), ('cold_temperature', '°C'),
+            ('hot_temperature', '°C'), ('cold_end_temperature', '°C'), ('recovery', '%'), ('cold_end_drift', '%'), ('hysteresis_area', '%·°C')]
+    head = ['cycle', 'included', 'reason', 'start_row', 'hot_row', 'end_row'] + [f'{k} [{u}]' for k, u in cols] + \
+        ['contraction, cold reference [%]', 'contraction, hot reference [%]', 'warnings']
+    rows = [[c['number'], c['included'], c['reason'], c['start'], c['hot'], c['end']] + [c[k]['value'] for k, _ in cols]
+            + [c['contraction'].get(k, {}).get('value') for k in ('cold', 'hot')] + ['; '.join(c['warnings'])] for c in act['cycles']]
+    return table(head, rows)
+
+
+def files(record, figures):
+    """Every output file as bytes, so that the content is fixed before anything is written."""
+    out = {}
+    out['summary.csv'] = table(['quantity', 'value', 'unit', 'state', 'definition', 'reason'],
+                               [[p, q['value'], q['unit'], q['state'], q['definition'], q.get('reason')] for p, q in walk(record['results'])])
+    c = _cycle_table(record)
+    if c:
+        out['cycles.csv'] = c
+    specs = []
+    for f in figures:
+        name = f'series/{f["figure_id"]}.csv'
+        rows = ([s['label'], r, x, y, g, s['state'], s['connect'], i] for s in f['series']
+                for r, x, y, g, i in zip(s['rows'], s['x'], s['y'], s['segment'], s['included']))
+        out[name] = table(['series', 'row', f'{f["x"]["quantity"]} [{f["x"]["unit"]}]', f'{f["y"]["quantity"]} [{f["y"]["unit"]}]',
+                           'segment', 'state', 'connect', 'included'], rows)
+        specs.append({**{k: v for k, v in f.items() if k != 'series'}, 'data': name, 'series': [
+            {'label': s['label'], 'points': len(s['x']), 'state': s['state'], 'connect': s['connect']} for s in f['series']]})
+    out['figures.json'] = json.dumps({'schema': 'kpa-lce-figures-1', 'record_sha256': record['record_sha256'], 'figures': specs},
+                                     ensure_ascii=False, indent=1, allow_nan=False).encode('utf-8')
+    out['context.txt'] = context(record).encode('utf-8')
+    out['result.json'] = json.dumps(record, ensure_ascii=False, indent=1, allow_nan=False).encode('utf-8')
+    out['files.json'] = json.dumps({'schema': 'kpa-lce-files-1', 'record_sha256': record['record_sha256'],
+                                    'files': {k: hashlib.sha256(v).hexdigest() for k, v in out.items()}}, indent=1).encode('utf-8')
+    return out
+
+
+def save(record, figures, folder, *, config_dir='.', replace=False):
+    folder = Path(folder)
+    if (folder/'result.json').exists() and not replace:
+        raise LCEError(f'{folder} already holds a result. Choose a new folder or pass --replace')
+    if folder.exists() and any(folder.iterdir()) and not (folder/'result.json').exists():
+        raise LCEError(f'{folder} is not empty and is not a result folder')
+    old = set(load_json(folder/'files.json')['files']) if (folder/'files.json').is_file() else set()
+    content = files(record, figures)
+    for name, data in content.items():
+        p = folder/name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    for name in old - set(content):     # outputs of the replaced run that this run does not produce
+        if name in ('cycles.csv',) or (name.startswith('series/') and '..' not in name):
+            (folder/name).unlink(missing_ok=True)
+    return {k: len(v) for k, v in content.items()}
+
+
+def reopen(folder):
+    """The saved record, after its digest and schema are checked."""
+    record = load_json(Path(folder)/'result.json')
+    if not isinstance(record, dict) or record.get('schema') != RESULT_SCHEMA:
+        raise LCEError(f'{folder}: not a {RESULT_SCHEMA} record')
+    body = {k: v for k, v in record.items() if k != 'record_sha256'}
+    if tool('kpa_table_import').digest(body) != record.get('record_sha256'):
+        raise LCEError(f'{folder}: the record was changed after it was saved')
+    return record
+
+
+def check(folder, data_dir, config_path=None):
+    """{'status': 'current' | 'stale' | 'damaged' | 'source_missing', 'reasons': [...]}"""
+    folder = Path(folder)
+    try:
+        record = reopen(folder)
+        listed = load_json(folder/'files.json')['files']
+    except (LCEError, OSError, KeyError, TypeError) as exc:
+        return {'status': 'damaged', 'reasons': [str(exc)]}
+    bad = [n for n, h in listed.items() if not (folder/n).is_file() or hashlib.sha256((folder/n).read_bytes()).hexdigest() != h]
+    if bad:
+        return {'status': 'damaged', 'reasons': [f'{n} is missing or was changed' for n in bad]}
+    m, stale, gone = record['manifest'], [], []
+    for s in m['sources']:
+        p = Path(data_dir)/s['file']
+        if not p.is_file():
+            gone.append(f'{s["file"]} not found in {data_dir}')
+        elif hashlib.sha256(p.read_bytes()).hexdigest() != s['sha256']:
+            stale.append(f'{s["file"]} has changed since the analysis')
+    if m['tool']['version'] != VERSION or m['tool']['code_sha256'] != code_digest():
+        stale.append('The analysis code has changed')
+    if m['tool']['library'] != identity():
+        stale.append('A Library tool has changed')
+    if config_path:
+        cfg = load_json(config_path)
+        if tool('kpa_table_import').digest(cfg) != m['config_sha256']:
+            stale.append('The config has changed')
+        ref = cfg.get('cycles')
+        if isinstance(ref, dict) and set(ref) == {'file'}:
+            p = Path(config_path).parent/ref['file']
+            if not p.is_file() or load_json(p) != m['cycle_selection']:
+                stale.append('The cycle selection has changed')
+    status = 'source_missing' if gone else 'stale' if stale else 'current'
+    return {'status': status, 'reasons': gone + stale}
+
+
+def _fmt(q):
+    return 'unavailable (' + q['reason'] + ')' if q['value'] is None else f'{q["value"]:.6g} {q["unit"]} [{q["state"]}]'
+
+
+def context(record):
+    """A short text for a reader or a language model. Traces are left out; the hashes say where they are."""
+    m, R = record['manifest'], record['results']
+    s = m['specimen']
+    out = [f'KPA LCE {m["tool"]["version"]} | {m["dataset_id"]} | experiment {m["experiment_id"]} | {m["measurement_kind"]}',
+           f'specimen {s["specimen_id"]} | sample {s["sample_id"]} | {s["material_class"]}' + (' | SYNTHETIC' if s['synthetic'] else ''),
+           *(f'source {x["file"]} | {x["rows"]} rows | sha256 {x["sha256"]}' for x in m['sources']),
+           f'record {record["record_sha256"]} | {record["qualification"]["status"]} | experimental, not reviewed']
+    if 'actuation' in R:
+        a = R['actuation']
+        out.append(f'cycles, {a["positive"]} positive, reference {a["reference"]["kind"]}: number, amplitude %, recovery %, hot °C')
+        for c in a['cycles']:
+            v = [('n/a' if c[k]['value'] is None else f'{c[k]["value"]:.5g}') for k in ('amplitude', 'recovery', 'hot_temperature')]
+            out.append(f'  {c["number"]}: ' + ', '.join(v) + ('' if c['included'] else f' EXCLUDED: {c["reason"]}'))
+    if 'work' in R:
+        out.append('work per cycle: number, output start→turn, output turn→end, net output of the loop')
+        for c in R['work']['cycles']:
+            q = [c[k].get('output_density') or c[k]['output_work'] for k in ('start_to_turn', 'turn_to_end', 'loop')]
+            out.append(f'  {c["number"]}: ' + '; '.join(map(_fmt, q)) + ('' if c['included'] else ' EXCLUDED'))
+    for name, r in R.items():
+        if name == 'actuation':
+            continue
+        for p, q in walk(r):
+            if name not in ('repeatability', 'work') or not p.startswith('cycles['):
+                out.append(f'{name}.{p}: {_fmt(q)}')
+    return '\n'.join(out + ['warnings:'] + ['  ' + w for w in record['warnings']] + ['limitations:'] + ['  ' + w for w in m['limitations']]) + '\n'

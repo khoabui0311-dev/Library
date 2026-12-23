@@ -1,0 +1,299 @@
+"""Offline command line: demo, inspect, propose, confirm, analyze, check, show, compare, render, benchmark."""
+import argparse
+import hashlib
+import json
+import sys
+import tempfile
+import time
+import warnings
+from pathlib import Path
+
+from . import VERSION, compare as cmp, cycles as cyc, pipeline, record, synthetic
+from ._library import tool
+from .quantities import LCEError, available, keys
+
+METRICS = {
+    'contraction_cold_pct': ('actuation', '%', lambda c: c['contraction'].get('cold')),
+    'contraction_hot_pct': ('actuation', '%', lambda c: c['contraction'].get('hot')),
+    'recovery_pct': ('actuation', '%', lambda c: c['recovery']),
+    'output_density_kj_m3': ('work', 'kJ/m³', lambda c: c['start_to_turn'].get('output_density')),
+    'loop_output_density_kj_m3': ('work', 'kJ/m³', lambda c: c['loop'].get('output_density')),
+    'blocking_stress_mpa': ('blocking', 'MPa', None),
+}
+
+
+def _write(path, obj, replace):
+    p = Path(path)
+    if p.exists() and not replace:
+        raise LCEError(f'{p} exists. Choose another name or pass --replace')
+    p.write_bytes((json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8'))
+    print(f'Wrote {p}')
+
+
+def comparison_record(rec, metric):
+    """One comparison record from one saved result. Estimates and extrapolated values are not compared."""
+    if metric not in METRICS:
+        raise LCEError(f'metric must be one of: {", ".join(METRICS)}')
+    part, _, get = METRICS[metric]
+    m, R = rec['manifest'], rec['results']
+    if part not in R:
+        raise LCEError(f'{m["dataset_id"]}: the result has no {part} analysis')
+    usable = lambda q: available(q) and q['state'] not in ('estimate', 'extrapolated')
+    if get is None:
+        q = R['blocking']['stress']
+        rows = [{'number': 0, 'value': q['value'] if usable(q) else None, 'included': True, 'reason': ''}]
+    else:
+        rows = [{'number': c['number'], 'value': get(c)['value'] if usable(get(c)) else None, 'included': c['included'],
+                 'reason': c['reason']} for c in R[part]['cycles']]
+    cond = dict(m['conditions'])
+    for name in ('hot_temperature', 'cold_temperature'):
+        v = [c[name]['value'] for c in R.get('actuation', {}).get('cycles', []) if c['included'] and available(c[name])]
+        if v:
+            cond[name + '_c'] = sum(v) / len(v)
+    s = m['specimen']
+    return {'specimen_id': s['specimen_id'], 'sample_id': s['sample_id'], 'material_class': s['material_class'], 'synthetic': s['synthetic'],
+            'conditions': cond, 'cycles': rows, 'source_sha256': m['sources'][0]['sha256'], 'record_digest': rec['record_sha256']}
+
+
+def run_compare(cfg, base):
+
+    keys(cfg, 'compare config', ('schema', 'records', 'metric', 'reference_conditions', 'tolerances', 'cycles'))
+    if cfg['schema'] != 'kpa-lce-compare-1' or cfg['metric'] not in METRICS:
+        raise LCEError(f'compare: schema kpa-lce-compare-1 and a metric from {", ".join(METRICS)} are required')
+    recs = [comparison_record(record.reopen(Path(base)/r), cfg['metric']) for r in cfg['records']]
+    unit = METRICS[cfg['metric']][1]
+    out = cmp.compare(recs, {'metric': cfg['metric'], 'unit': unit, **{k: cfg[k] for k in ('reference_conditions', 'tolerances', 'cycles')}})
+    out['inputs'] = [{k: r[k] for k in ('specimen_id', 'source_sha256', 'record_digest', 'conditions')} for r in recs]
+    out['tool_version'] = VERSION
+    names = list(out['groups'])
+    series = [cmp.points(g, [names.index(g) + 1] * len(v['specimens']), [p['mean'] for p in v['specimens']],
+                         [p['specimen_id'] for p in v['specimens']], 'derived') for g, v in out['groups'].items()]
+    out['figure'] = cmp.figure('comparison', cfg['metric'], ('Material (1 = ' + ', '.join(f'{n}' for n in names[:1]) + ' ...)', '1'),
+                               (cfg['metric'], unit), series, ['One point per specimen (mean of its cycles)', 'x order: ' + ', '.join(names)], out['synthetic'])
+    out['comparison_sha256'] = tool('kpa_table_import').digest(out)
+    return out
+
+
+def render(folder, dpi=200):
+    """Quick look at every figure with the Library overlay tool (KPA-OVERLAY-01). Gaps stay open; points stay points."""
+    folder = Path(folder)
+    rec = record.reopen(folder)
+    import csv
+    overlay = tool('kpa_overlay_plot').overlay
+    (folder/'preview').mkdir(exist_ok=True)
+    made = []
+    for f in pipeline.load_json(folder/'figures.json')['figures']:
+        with open(folder/f['data'], encoding='utf-8-sig', newline='') as fh:
+            rows = list(csv.reader(fh))[1:]
+        data = []
+        for s in f['series']:
+            x, y, prev = [], [], None
+            for r in rows:
+                if r[0] != s['label'] or r[7] != 'True':
+                    continue
+                if prev is not None and r[4] != prev:
+                    x.append(x[-1])
+                    y.append(None)
+                x.append(float(r[2]))
+                y.append(float(r[3]))
+                prev = r[4]
+            if x:
+                data.append(({'x': x, 'y': y, 'label': s['label']}, s['connect']))
+        if not data:
+            continue
+        path = folder/'preview'/f'{f["figure_id"]}.png'
+        lab = lambda a: a['quantity'] + ('' if a['unit'] == '1' else f' ({a["unit"]})')
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', UserWarning)    # the tool's own first draft with a very long legend, replaced below
+            _, fig, ax = overlay([d for d, _ in data], xlabel=lab(f['x']), ylabel=lab(f['y']), output=path, dpi=dpi)
+        for line, (_, connect) in zip(ax.get_lines(), data):
+            if not connect:
+                line.set(linestyle='none', marker='o', markersize=3)
+        if ax.get_legend() is not None:
+            ax.get_legend().remove()
+        if 1 < len(data) <= 8:
+            ax.legend(frameon=False, fontsize=7)
+        fig.savefig(path, dpi=dpi)
+        made.append(path)
+    print(f'{len(made)} preview(s) of record {rec["record_sha256"][:12]} in {folder/"preview"}')
+    return made
+
+
+def benchmark(sizes, folder=None):
+    """Wall time and size of the whole path import → analyze → save → reopen on synthetic cycles. One run per size."""
+    out = []
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        for n in sizes:
+            d = Path(tmp)/str(n)
+            d.mkdir()
+            per_leg = 50
+            k = max(1, round((n - 1) / (2 * per_leg)))
+            raw = synthetic.cycles_csv([0.3] * k, per_leg=per_leg, force=0.05).encode()
+            (d/'b.csv').write_bytes(raw)
+            cfg = synthetic.config('bench', 'b.csv', synthetic.TTL + [synthetic.FORCE], kind='constant_load',
+                                   length_source={'source': 'length'}, analyses={'actuation': synthetic.ACTUATION})
+            if k > 1:
+                cfg['analyses']['repeatability'] = {'baseline_cycle': 1, 'cold_tolerance_c': 1, 'hot_tolerance_c': 1}
+            t = [time.perf_counter()]
+            p = pipeline.propose(cfg, d, method='temperature', cold_at_or_below_c=31, hot_at_or_above_c=119, hot_row='last_at_maximum')
+            cfg['cycles'] = cyc.confirm(p, confirmed_by='benchmark')
+            t.append(time.perf_counter())
+            rec, figs = pipeline.analyze(cfg, d)
+            t.append(time.perf_counter())
+            sizes_ = record.save(rec, figs, d/'out')
+            t.append(time.perf_counter())
+            assert record.reopen(d/'out') == rec
+            t.append(time.perf_counter())
+            s = [b - a for a, b in zip(t, t[1:])]
+            out.append({'rows': raw.count(b'\n') - 1, 'cycles': k, 'propose_s': round(s[0], 3), 'analyze_s': round(s[1], 3), 'save_s': round(s[2], 3),
+                        'reopen_s': round(s[3], 3), 'total_s': round(sum(s), 3), 'raw_bytes': len(raw), 'output_bytes': sum(sizes_.values()),
+                        'result_json_bytes': sizes_['result.json'], 'context_bytes': sizes_['context.txt'],
+                        'context_vs_raw': round(sizes_['context.txt'] / len(raw), 5)})
+    return out
+
+
+def _parser():
+    p = argparse.ArgumentParser(prog='kpa_lce', description=f'KPA LCE analysis {VERSION}. Offline. Experimental: check results before use.')
+    sub = p.add_subparsers(dest='cmd', required=True)
+    c = sub.add_parser('demo', help='write synthetic example data and configs')
+    c.add_argument('folder')
+    c.add_argument('--run', action='store_true', help='also propose, confirm, analyze and compare everything')
+    c = sub.add_parser('inspect', help='show the first lines, size and SHA-256 of a text file')
+    c.add_argument('file')
+    c.add_argument('--encoding', default='utf-8')
+    c = sub.add_parser('propose', help='propose cycles for review')
+    c.add_argument('config')
+    c.add_argument('--out', required=True)
+    c.add_argument('--marker', action='store_true', help='use the cycle_marker column')
+    c.add_argument('--cold', type=float, help='cold threshold in °C')
+    c.add_argument('--hot', type=float, help='hot threshold in °C')
+    c.add_argument('--hot-row', choices=('peak', 'last'), default='peak',
+                   help='hot row: last row at the peak temperature (default), or last row above --hot (after a dwell)')
+    c.add_argument('--first-number', type=int, default=1)
+    c.add_argument('--replace', action='store_true')
+    c = sub.add_parser('confirm', help='confirm reviewed cycles; exclusions keep the original numbers')
+    c.add_argument('cycles')
+    c.add_argument('--by', required=True)
+    c.add_argument('--exclude', action='append', default=[], metavar='N=REASON')
+    c = sub.add_parser('analyze', help='run the analyses in a config and save a result folder')
+    c.add_argument('config')
+    c.add_argument('--out', required=True)
+    c.add_argument('--replace', action='store_true')
+    c = sub.add_parser('check', help='is a saved result current, stale or damaged?')
+    c.add_argument('result')
+    c.add_argument('--data', required=True, help='folder of the config, which the source paths refer to')
+    c.add_argument('--config')
+    c = sub.add_parser('show', help='print the short summary of a saved result')
+    c.add_argument('result')
+    c = sub.add_parser('compare', help='compare saved results of different specimens')
+    c.add_argument('config')
+    c.add_argument('--out', required=True)
+    c.add_argument('--replace', action='store_true')
+    c = sub.add_parser('render', help='PNG previews (needs matplotlib)')
+    c.add_argument('result')
+    c = sub.add_parser('benchmark', help='time synthetic data on this computer')
+    c.add_argument('--rows', type=int, nargs='+', default=[1000, 10000, 100000])
+    return p
+
+
+def _demo_run(d, names):
+    ex = {'cycles20': [{'number': 1, 'reason': 'conditioning cycle'}, {'number': 11, 'reason': 'specimen touched during the run'}]}
+    for n in ['cycles20', 'holds', 'blocked', 'joule'] + names:
+        cfg = pipeline.load_json(d/f'{n}.config.json')
+        sel = cfg.get('cycles')
+        if sel:
+            lone = {k: v for k, v in cfg.items() if k != 'cycles'}
+            hot = 100
+            p = pipeline.propose(lone, d, method='temperature', cold_at_or_below_c=30.5, hot_at_or_above_c=hot, hot_row='last_at_maximum') if n != 'joule' else {
+                'method': 'manual', 'confirmed': False, 'items': [{'number': 1, 'start': 'record-2', 'hot': 'record-72', 'end': 'record-142',
+                                                                  'included': True, 'reason': ''}]}
+            # The demo confirms by itself because its data are synthetic. Real cycles are for the user to review.
+            _write(d/sel['file'], cyc.confirm(p, confirmed_by='synthetic demo', exclude=ex.get(n, [])), True)
+        rec, figs = pipeline.analyze(cfg, d)
+        record.save(rec, figs, d/'results'/n, replace=True)
+        print(f'{n}: {rec["qualification"]["status"]}, {len(rec["warnings"])} warning(s)')
+    _write(d/'results'/'comparison.json', run_compare(pipeline.load_json(d/'compare.json'), d), True)
+
+
+def run(argv=None):
+    a = _parser().parse_args(argv)
+    if a.cmd == 'demo':
+        d = Path(a.folder)
+        if d.exists() and any(d.iterdir()):
+            raise LCEError(f'{d} is not empty')
+        files, names = synthetic.write_demo(d)
+        print(f'Wrote {len(files)} synthetic files to {d}')
+        if a.run:
+            _demo_run(d, names)
+    elif a.cmd == 'inspect':
+        raw = Path(a.file).read_bytes()
+        print(f'{a.file}: {len(raw)} bytes, sha256 {hashlib.sha256(raw).hexdigest()}')
+        try:
+            lines = raw.decode(a.encoding).splitlines()
+        except UnicodeDecodeError as exc:
+            raise LCEError(f'Not readable as {a.encoding}; try --encoding utf-16 or cp1252 (Excel files: map them by sheet and bounds)') from exc
+        print(f'{len(lines)} lines. In results, line N is row record-N (when no cell contains a line break)')
+        for i, line in enumerate(lines[:8], 1):
+            print(f'{i:>4}  {line[:200]}')
+    elif a.cmd == 'propose':
+        cfg = pipeline.load_json(a.config)
+        cfg.pop('cycles', None)
+        if a.marker:
+            if a.cold is not None or a.hot is not None:
+                raise LCEError('Use either --marker or --cold and --hot')
+            p = pipeline.propose(cfg, Path(a.config).parent, method='marker')
+        else:
+            if a.cold is None or a.hot is None:
+                raise LCEError('Give --cold and --hot, or --marker')
+            p = pipeline.propose(cfg, Path(a.config).parent, method='temperature', cold_at_or_below_c=a.cold, hot_at_or_above_c=a.hot,
+                                 hot_row={'peak': 'last_at_maximum', 'last': 'last_in_range'}[a.hot_row],
+                                 first_number=a.first_number)
+        for c in p['items']:
+            print(f'  cycle {c["number"]}: {c["start"]} → {c["hot"]} → {c["end"] or "no end"}' + (f'  ! {"; ".join(c["notes"])}' if c['notes'] else ''))
+        for n in p['notes']:
+            print('  note:', n)
+        _write(a.out, p, a.replace)
+        print('This is a proposal. Review it, then run confirm.')
+    elif a.cmd == 'confirm':
+        ex = []
+        for e in a.exclude:
+            n, sep, why = e.partition('=')
+            if not sep or not n.strip().isdigit():
+                raise LCEError('--exclude needs NUMBER=REASON, for example --exclude "11=grip slipped"')
+            ex.append({'number': int(n), 'reason': why})
+        _write(a.cycles, cyc.confirm(pipeline.load_json(a.cycles), confirmed_by=a.by, exclude=ex), True)
+    elif a.cmd == 'analyze':
+        rec, figs = pipeline.analyze(pipeline.load_json(a.config), Path(a.config).parent)
+        sizes = record.save(rec, figs, a.out, replace=a.replace)
+        print(record.context(rec))
+        print(f'Saved {len(sizes)} files in {a.out}. Open cycles.csv and summary.csv in Excel.')
+    elif a.cmd == 'check':
+        r = record.check(a.result, a.data, a.config)
+        print(r['status'], *('- ' + x for x in r['reasons']), sep='\n')
+        return 0 if r['status'] == 'current' else 1
+    elif a.cmd == 'show':
+        print(record.context(record.reopen(a.result)))
+    elif a.cmd == 'compare':
+        out = run_compare(pipeline.load_json(a.config), Path(a.config).parent)
+        for g, v in out['groups'].items():
+            sd = v['sd']['value']
+            print(f'{g}: mean {v["mean"]["value"]:.4g} {out["unit"]}, SD {"n/a" if sd is None else f"{sd:.3g}"}, n = {v["n"]} specimen(s)')
+        for u in out['unmatched']:
+            print(f'not matched: {u["specimen_id"]}: {u["reason"]}')
+        _write(a.out, out, a.replace)
+    elif a.cmd == 'render':
+        render(a.result)
+    else:
+        print(json.dumps(benchmark(a.rows), indent=1))
+    return 0
+
+
+def main(argv=None):
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, 'reconfigure'):       # Windows consoles may use a code page without ° or →
+            s.reconfigure(encoding='utf-8', errors='replace')
+    try:
+        return run(argv)
+    except (LCEError, ValueError, OSError) as exc:
+        print(f'Stopped: {exc}', file=sys.stderr)
+        return 2
