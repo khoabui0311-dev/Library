@@ -1,15 +1,14 @@
 """Config → import → analysis → one deterministic record and figure-ready series. No clock, network or hidden default."""
 import json
 import platform
-import re
 from pathlib import Path as File
 
 import numpy as np
 
-from . import VERSION, actuation, compare as cmp, cycles as cyc, electro, mechanics, stability
+from . import VERSION, actuation, compare as cmp, cycles as cyc, electro, headers as hdr, mechanics, stability
 from ._library import code_digest, identity, tool
 from .contract import (CHANNELS, MEASUREMENT_KINDS, build_track, check_flags, check_specimen, gauge_length)
-from .quantities import (STATES, UNITS, LCEError, available, choice, keys, number, qualification, result, walk)
+from .quantities import (STATES, LCEError, available, choice, keys, number, qualification, result, walk)
 
 CONFIG_SCHEMA, RESULT_SCHEMA = 'kpa-lce-config-1', 'kpa-lce-result-1'
 DEFINITIONS = {k: v for m in (actuation, cyc, stability, mechanics, electro) for k, v in m.DEFINITIONS.items()}
@@ -29,14 +28,6 @@ def load_json(path):
         return json.loads(File(path).read_text(encoding='utf-8-sig'), parse_constant=refuse)
     except json.JSONDecodeError as exc:
         raise LCEError(f'{path}: not valid JSON (line {exc.lineno}, column {exc.colno}: {exc.msg})') from exc
-
-
-def _header_unit(header, quantity, unit, where):
-    """Refuse a declared unit that contradicts a unit written in the header; never use the header to fill one in."""
-    m = re.search(r'[\[(]\s*([^\[\]()]+?)\s*[\])]\s*$', header)
-    written = m.group(1) if m else None
-    if written in UNITS[quantity] and UNITS[quantity][written] != UNITS[quantity].get(unit):
-        raise LCEError(f'{where}: the header says {written!r} but the config says {unit!r}')
 
 
 def load_track(spec, base, dataset_id, excluded_rows=None):
@@ -62,7 +53,7 @@ def load_track(spec, base, dataset_id, excluded_rows=None):
         headers = None
     mapping, seen = [], set()
     for c in spec['columns']:
-        keys(c, 'source.columns entry', ('column', 'channel', 'unit', 'origin'))
+        keys(c, 'source.columns entry', ('column', 'channel', 'unit', 'origin'), ('unit_basis',))
         ch = c['channel']
         if ch not in CHANNELS or ch in seen:
             raise LCEError(f'source.columns: channel {ch!r} is unknown or mapped twice; use {", ".join(CHANNELS)}')
@@ -88,8 +79,8 @@ def load_track(spec, base, dataset_id, excluded_rows=None):
         raise
     except ValueError as exc:
         raise LCEError(f'{path.name}: {exc}') from exc
-    for m, c in zip(mapping, spec['columns']):
-        _header_unit(rec['headers'][m['index']], m['quantity'], c['unit'], f'{path.name}, column {m["index"] + 1}')
+    proof = [hdr.check(rec['headers'][m['index']], m['quantity'], c['unit'], f'{path.name}, column {m["index"] + 1}', c.get('unit_basis'))
+             for m, c in zip(mapping, spec['columns'])]
     values = {c['id']: c['values'] for c in book['columns']}
     track = build_track(dataset_id, book['row_ids'], {c['channel']: {'values': values[c['channel']], 'unit': c['unit'],
                                                                    'origin': c['origin']} for c in spec['columns']}, excluded_rows)
@@ -97,8 +88,9 @@ def load_track(spec, base, dataset_id, excluded_rows=None):
             'import_sha256': rec['import_sha256'], 'row_id_kind': rec['row_id_kind'], 'rows': len(track),
             'first_row': track.row_ids[0], 'last_row': track.row_ids[-1],
             'columns': [{'number': m['index'] + 1, 'header': rec['headers'][m['index']], 'channel': c['channel'],
-                         'unit': c['unit'], 'origin': c['origin'], 'empty_cells': track.missing[c['channel']]}
-                        for m, c in zip(mapping, spec['columns'])],
+                         'unit': c['unit'], 'unit_from': u, **({'unit_basis': c['unit_basis']} if c.get('unit_basis') else {}),
+                         'origin': c['origin'], 'empty_cells': track.missing[c['channel']]}
+                        for m, c, u in zip(mapping, spec['columns'], proof)],
             'unused_columns': [rec['headers'][i] for i in rec['omitted_columns']]}
     return track, prov
 

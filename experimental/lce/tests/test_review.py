@@ -93,3 +93,65 @@ def test_coverage_refers_to_the_declared_window(tmp_path, ref):
     e = pipeline.analyze(c, tmp_path)[0]['results']['electrical']['energy']
     assert val(e) == pytest.approx(ref['short_record']['energy']) and e['coverage_pct'] == pytest.approx(ref['short_record']['coverage'])
     assert not e['complete'] and e['gap_examples'][0] == '0–20 s: voltage and current not recorded'
+
+
+# ------------------------------------------------------------------ finding 5: units in headers
+
+def load(folder, header, channel, unit, **extra):
+    (folder/'h.csv').write_text(f'{header}\n50\n51\n', encoding='utf-8')
+    col = {'column': 1, 'channel': channel, 'unit': unit, 'origin': 'measured', **extra}
+    return pipeline.load_track({'file': 'h.csv', 'format': 'csv', 'encoding': 'utf-8', 'delimiter': ';', 'header_rows': 1, 'decimal': '.',
+                                'columns': [col]}, folder, 'x')
+
+
+@pytest.mark.parametrize('header,channel,unit', [
+    ('Force (g)', 'force', 'N'), ('Force (gf)', 'force', 'N'), ('Force [kgf]', 'force', 'N'), ('FORCE (G)', 'force', 'N'), ('Force_g', 'force', 'N'), ('Force_g (corrected)', 'force', 'N'),
+    ('Force lbf', 'force', 'N'), ('Force (V)', 'force', 'N'), ('Force (MN)', 'force', 'mN'),
+    ('Temp (F)', 'temperature', 'degC'), ('Temp (°F)', 'temperature', 'degC'), ('Temp (ºF)', 'temperature', 'degC'), ('Temp (℉)', 'temperature', 'degC'),
+    ('Temp (deg. F)', 'temperature', 'degC'), ('T/°F', 'temperature', 'degC'), ('Temp_F', 'temperature', 'degC'), ('temperature deg f', 'temperature', 'K'),
+    ('Temp (Fahrenheit)', 'temperature', 'degC'), ('Temp (K)', 'temperature', 'degC'), ('Stress (psi)', 'stress', 'MPa'), ('Stress (PSI)', 'stress', 'MPa'),
+    ('Stress (mPa)', 'stress', 'MPa'), ('Stress (N/m²)', 'stress', 'MPa'), ('Time (m)', 'time', 's'), ('Time (min)', 'time', 's'), ('L (in)', 'length', 'mm'),
+    ('L (%)', 'length', 'mm'), ('Strain (%)', 'strain', '1'), ('Strain (µε)', 'strain', '%'), ('Length (µm) channel 2', 'length', 'mm')])
+def test_contradicting_header_unit_is_refused(tmp_path, header, channel, unit):
+    for extra in ({}, {'unit_basis': 'I am sure'}):          # a statement cannot override what the header says
+        with pytest.raises(LCEError, match='header'):
+            load(tmp_path, header, channel, unit, **extra)
+
+
+@pytest.mark.parametrize('header,channel,unit,value', [
+    ('Force (N)', 'force', 'N', 50), ('Force (mN)', 'force', 'mN', .05), ('Temp (℃)', 'temperature', 'degC', 50), ('Temp (ºC)', 'temperature', 'C', 50),
+    ('Temp (deg C)', 'temperature', '°C', 50), ('TEMP (CELSIUS)', 'temperature', 'degC', 50), ('T/°C', 'temperature', 'degC', 50),
+    ('Stress (N/mm²)', 'stress', 'MPa', 50), ('Stress [MPa]', 'stress', 'N/mm2', 50), ('Length (μm)', 'length', 'um', .05), ('Length (µm)', 'length', 'um', .05),
+    ('LENGTH (MM)', 'length', 'mm', 50), ('Length_mm', 'length', 'mm', 50), ('Time (sec)', 'time', 's', 50), ('Strain (percent)', 'strain', '%', .5),
+    ('Force, corrected (N)', 'force', 'N', 50), ('Force (N, corrected)', 'force', 'N', 50)])
+def test_equivalent_header_unit_is_accepted(tmp_path, header, channel, unit, value):
+    t, p = load(tmp_path, header, channel, unit)
+    assert t.data[channel][0] == pytest.approx(value) and p['columns'][0]['unit_from'] == 'header'
+
+
+@pytest.mark.parametrize('header,channel,unit', [('Force', 'force', 'N'), ('Value 3', 'force', 'N'), ('Load cell A', 'force', 'N'), ('Temp (sample)', 'temperature', 'degC'),
+                                                 ('Stress (mpa)', 'stress', 'MPa'), ('Force (mn)', 'force', 'mN'), ('Time (m)', 'time', 'min'), ('Strain', 'strain', '%'), ('Strain 1', 'strain', '1')])
+def test_generic_or_ambiguous_header_needs_a_statement(tmp_path, header, channel, unit):
+    with pytest.raises(LCEError, match='unit_basis'):
+        load(tmp_path, header, channel, unit)
+    _, p = load(tmp_path, header, channel, unit, unit_basis='instrument export settings, screenshot in notebook')
+    assert p['columns'][0]['unit_from'] == 'owner' and p['columns'][0]['unit_basis'].startswith('instrument')
+
+
+def test_duplicate_headers(tmp_path):
+    (tmp_path/'d.csv').write_text('Force (N),Force (N),Force (g)\n1,2,3\n', encoding='utf-8')
+    spec = lambda col: {'file': 'd.csv', 'format': 'csv', 'encoding': 'utf-8', 'delimiter': ',', 'header_rows': 1, 'decimal': '.',
+                        'columns': [{'column': col, 'channel': 'force', 'unit': 'N', 'origin': 'measured'}]}
+    with pytest.raises(LCEError, match='appears 2 times'):
+        pipeline.load_track(spec('Force (N)'), tmp_path, 'x')
+    t, p = pipeline.load_track(spec(2), tmp_path, 'x')
+    assert t.data['force'][0] == 2 and p['columns'][0]['number'] == 2
+    with pytest.raises(LCEError, match='says'):
+        pipeline.load_track(spec(3), tmp_path, 'x')
+
+
+def test_unit_in_a_second_header_row(tmp_path):
+    (tmp_path/'u.csv').write_text('Force\ng\n1\n', encoding='utf-8')
+    with pytest.raises(LCEError, match='says'):
+        pipeline.load_track({'file': 'u.csv', 'format': 'csv', 'encoding': 'utf-8', 'delimiter': ',', 'header_rows': 2, 'decimal': '.',
+                             'columns': [{'column': 1, 'channel': 'force', 'unit': 'N', 'origin': 'measured'}]}, tmp_path, 'x')

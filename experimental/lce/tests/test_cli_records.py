@@ -70,7 +70,7 @@ def test_manifest_content(demo):
     import hashlib
     s = m['sources'][0]
     assert s['sha256'] == hashlib.sha256((demo/'cycles20.csv').read_bytes()).hexdigest() and s['rows'] == 1201
-    assert s['columns'][1] == {'number': 2, 'header': 'Temperature (degC)', 'channel': 'temperature', 'unit': 'degC', 'origin': 'measured', 'empty_cells': 0}
+    assert s['columns'][1] == {'number': 2, 'header': 'Temperature (degC)', 'channel': 'temperature', 'unit': 'degC', 'unit_from': 'header', 'origin': 'measured', 'empty_cells': 0}
     assert m['cycle_selection']['items'][10]['number'] == 11 and m['config_sha256'] and m['limitations'] and m['tool']['code_sha256']
     assert set(q['definition'] for _, q in walk(record.reopen(demo/'results'/'cycles20')['results'])) == set(m['definitions'])
     assert len(table(demo/'results'/'cycles20'/'series'/'strain_temperature.csv')) == 1201 + 20 + 19      # each turn and shared cold row in both legs
@@ -112,7 +112,7 @@ def edit(demo, name, f):
 
 
 @pytest.mark.parametrize('f,text', [
-    (lambda c: c['source']['columns'][2].update(unit='um'), 'header says'),
+    (lambda c: c['source']['columns'][2].update(unit='um'), "says 'mm' but the config says 'um'"),
     (lambda c: c['source']['columns'][2].update(column='Length'), 'appears 0 times'),
     (lambda c: c['source']['columns'][0].pop('origin'), 'missing origin'),
     (lambda c: c.update(anlyses={}), 'unknown setting'),
