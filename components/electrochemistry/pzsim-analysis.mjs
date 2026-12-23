@@ -4,6 +4,7 @@
 //   voltage contributions: the leave-one-out runs of the original page, and an exact split of the potential along a path
 //   simulation against measurement: the original's numbers, and residuals with stated alignment, window and weights
 //   conservation of salt, liquid and charge; finer time steps of the mechanics; a refinement study of three or more levels
+//   voltages the engine does not resolve (unresolvedVoltage); size of the electro-osmotic feedback it leaves out (feedback)
 //   cost and memory of a run; why resolved double layers in 3D are not offered
 // PORTED from Thuan PHAM, piezoionic-analysis-simulation V3 (used with the author's permission; no open-source license is
 // asserted): FIELDS, flowAt, values, SPLIT, renderSplit, compareMeasured. Everything else is KPA code. SI units throughout.
@@ -19,7 +20,7 @@ const FIELDS = {
   cp: ['Cation concentration', 'mol/m3', 'seq'], cm: ['Anion concentration', 'mol/m3', 'seq'],
   dcp: ['Cation concentration change', '%', 'div'], dcm: ['Anion concentration change', '%', 'div'],
   psi: ['Electric potential', 'V', 'div'], p: ['Liquid pressure', 'Pa', 'seq'], phi: ['Liquid fraction', '1', 'seq'], dphi: ['Liquid fraction change', '%', 'div'],
-  rho: ['Space charge / F', 'mol/m3', 'div'], w: ['Liquid flux (Darcy velocity)', 'm/s', 'seq'], ic: ['Current carried by the liquid', 'A/m2', 'div'],
+  rho: ['Space charge / F', 'mol/m3', 'div'], w: ['Liquid flux (Darcy velocity)', 'm/s', 'seq'], ic: ['Convection current, one component', 'A/m2', 'div'],
 };
 const hasPressure = sim => !!sim.mech() || sim.P.load.kind === 'gradient';
 /* '' when a field exists in this simulation, else the reason */
@@ -30,6 +31,8 @@ function fieldProblem(sim, key) {
   if ((key === 'w' || key === 'ic') && !(sim.mech() && sim.P.coupling.flow)) return 'the liquid does not flow in this model';
   return '';
 }
+/* the name of a field in this geometry: `ic` is one component of a vector, the one between the electrodes */
+const nameOf = (sim, key) => (key === 'ic' ? `Convection current, ${sim.G.mode === '3d' ? 'along the strip' : 'upwards'}` : FIELDS[key][0]);
 const fieldsOf = sim => Object.keys(FIELDS).filter(k => !fieldProblem(sim, k));
 /* w = -k grad p between the centres of the neighbouring cells, and its component between the electrodes (the original's flowAt) */
 function flowAt(sim, f) {
@@ -87,7 +90,7 @@ function sectionCells(sim, view, at = null) {
 function section(sim, step, key, view, at = null) {
   const c = sectionCells(sim, view, at), v = fieldValues(sim, key, step), nx = c.x.centres.length, ny = c.y.centres.length, values = new Float64Array(nx * ny), cells = new Int32Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = c.cell(i, j); cells[j * nx + i] = k; values[j * nx + i] = v[k]; }
-  const [name, unit, kind] = FIELDS[key], G = sim.G, o = sim.out;
+  const [, unit, kind] = FIELDS[key], name = nameOf(sim, key), G = sim.G, o = sim.out;
   return { field: key, name, unit, kind, view, plane: c.plane, at: c.at, step, t: o.t[step], q: o.q[step], V: o.V[step], x: c.x, y: c.y, nx, ny, values, cells, min: min(values), max: max(values),
     mesh: { mode: modeOf(sim), cells: G.N, counts: G.mode === '3d' ? [G.nx, G.ny, G.nz] : [G.nr, G.nz], steps: o.t.length - 1 } };
 }
@@ -96,7 +99,7 @@ function section(sim, step, key, view, at = null) {
 function kymograph(sim, key) {
   const G = sim.G, three = G.mode === '3d', n = three ? G.nx : G.nz, S = sim.out.t.length, line = Array.from({ length: n }, (_, i) => (three ? G.cell(i, 0, 0) : G.cell(0, i))), values = new Float64Array(n * (S - 1));
   for (let s = 1; s < S; s++) { const v = fieldValues(sim, key, s); for (let i = 0; i < n; i++) values[i * (S - 1) + s - 1] = v[line[i]]; }
-  const [name, unit, kind] = FIELDS[key];
+  const [, unit, kind] = FIELDS[key], name = nameOf(sim, key);
   return { field: key, name, unit, kind, view: 'time', plane: three ? 'the bottom of the gel on the middle line' : G.nr > 1 ? 'the axis' : 'the thickness of the layer', x: { name: 'Time', edges: Float64Array.from(sim.out.t), centres: Float64Array.from(sim.out.t).slice(1) }, y: three ? { name: 'Position along the strip', edges: G.x, centres: G.xc } : { name: 'Height above the bottom', edges: G.z, centres: G.zc }, nx: S - 1, ny: n, values, cells: line, min: min(values), max: max(values) };
 }
 /* lowest and highest value of a field over all cells and stored steps (one colour scale for a whole run) */
@@ -133,6 +136,9 @@ function splitResult(full, runs, none = null) {
    cbar = cP + theta (cQ - cP), theta = (1 - B(x))/x, x = v d/D (B: Bernoulli). It is an identity of the Scharfetter-Gummel
    flux, so i/F = sum z N gives dpsi of the face as a sum of four terms with nothing left over:
      convection (streaming), diffusion (junction), barodiffusion, and the ohmic drop of the current that flows.
+   So the sum gives V by construction, and what is left at the half cells of the electrodes is counted as ohmic: a small
+   `closure` shows that the bookkeeping is complete, not that a term is right. The terms are tested against closed forms, and
+   against ohmic = 0 in 1D at open circuit.
    Along a path from the reference to the floating electrode they add up, with the change of the two double layers, to V.
    1D: the path is unique. 2D, 3D: the sum is the same for every path, the terms are not: they belong to the path. */
 const theta = x => { const a = Math.abs(x); if (a < 1e-4) return 0.5 - x / 12; const b = x > 700 ? 0 : x / Math.expm1(x); return (1 - b) / x; };
@@ -213,22 +219,35 @@ function compareOriginal(sim, meas, { shift, t0 }) {
 }
 const WEIGHTS = { points: 'every measured point counts the same', time: 'every second counts the same (each point weighs half the time to its neighbours)' };
 const ALIGN = { none: 'as recorded', value: 'a stated rest voltage is taken off', at: 'the recording is taken from its value at a stated time', fit: 'the offset that fits best is taken off (one fitted number)' };
+/* a stretch without points under weights of time: the user states what it counts */
+const GAPS = { span: 'the two points beside a stretch without points stand for all of its time', cut: 'a stretch without points longer than a stated time counts nothing' };
 /* residuals = measured - simulated at the measured times inside the window; the simulation is read between its steps.
    opts, all to be stated by the caller, nothing is assumed: shift (s, added to the time of the recording), window [from, to]
    (s, on the clock of the simulation), weights 'points'|'time', align 'none'|'value'|'at'|'fit' with value (V) or at (s, clock of
-   the simulation), scale true|false (also fit one factor on the simulation).
+   the simulation), scale true|false (also fit one factor on the simulation); with weights 'time' also gaps 'span'|'cut', and with
+   'cut' gapMax (s). leftAfter: for each point of the recording the rows left out before the next one, only reported.
+   Nothing is filled in.
    -> { n, t, measured (V, shifted and aligned), simulated (V, times the factor), residual, w, rms, bias, worst: { t, V }, R2, r,
-        offset (V, what was taken off), k (factor or 1), fitted (count), rmsOriginal } */
+        offset (V, what was taken off), k (factor or 1), fitted (count), span (V),
+        weighting: { sum, largest: { w, t, timesMedian }, zero (points without weight), covered [first, last point] (s), left (rows
+          left out between the points of the window), stretches: up to 5 longest between neighbouring points { from, to, length, left, share: part of
+          the whole weight that comes from this stretch (null with weights 'points'), counted } } }
+   rms, bias, R2, r and the fitted numbers use the normalised weights w (sum 1); worst looks at points with a weight. */
 function score(sim, meas, opts = {}) {
   inOrder(meas.t, meas.V, 'recording'); inOrder(sim.t, sim.V, 'simulation');
   const { shift, window: W, weights, align, scale } = opts;
   need(isNum(shift), 'state the time shift (s)'); need(Array.isArray(W) && W.length === 2 && W.every(isNum) && W[1] > W[0], 'state the window as two times (s), the second later than the first');
   need(WEIGHTS[weights], `state the weights: ${Object.keys(WEIGHTS).join(' or ')}`); need(ALIGN[align], `state the alignment: ${Object.keys(ALIGN).join(', ')}`); need(typeof scale === 'boolean', 'state whether a factor is fitted');
+  if (weights === 'time') { need(GAPS[opts.gaps], `state what a stretch without points counts: ${Object.keys(GAPS).join(' or ')}`); if (opts.gaps === 'cut') need(isNum(opts.gapMax) && opts.gapMax > 0, 'state the longest time between two points that still counts (s)'); }
   need(W[0] >= sim.t[0] && W[1] <= sim.t[sim.t.length - 1] * (1 + 1e-9), `the window must lie inside the simulation, ${sim.t[0]} to ${sim.t[sim.t.length - 1]} s`);
-  const t = [], raw = []; for (let i = 0; i < meas.t.length; i++) { const x = meas.t[i] + shift; if (x >= W[0] && x <= W[1]) { t.push(x); raw.push(meas.V[i]); } }
+  need(!opts.leftAfter || opts.leftAfter.length === meas.t.length, 'leftAfter needs one number for each point of the recording');
+  const t = [], raw = [], after = []; for (let i = 0; i < meas.t.length; i++) { const x = meas.t[i] + shift; if (x >= W[0] && x <= W[1]) { t.push(x); raw.push(meas.V[i]); after.push(opts.leftAfter ? opts.leftAfter[i] : 0); } }
   need(t.length >= 5, `only ${t.length} measured points lie in the window; at least 5 are needed`);
   const n = t.length, s = interpolate(sim.t, sim.V, Float64Array.from(t, x => Math.min(x, sim.t[sim.t.length - 1]))), w = new Float64Array(n);
-  for (let i = 0; i < n; i++) w[i] = weights === 'points' ? 1 / n : (t[Math.min(n - 1, i + 1)] - t[Math.max(0, i - 1)]) / (2 * (t[n - 1] - t[0]));
+  const kept = d => weights !== 'time' || opts.gaps === 'span' || d <= opts.gapMax * (1 + 1e-9);
+  if (weights === 'points') w.fill(1 / n);
+  else { let all = 0; for (let i = 1; i < n; i++) { const d = t[i] - t[i - 1]; if (kept(d)) { all += d; w[i - 1] += d / 2; w[i] += d / 2; } } need(all > 0, 'every stretch between two points is longer than the stated time: nothing is left to compare'); for (let i = 0; i < n; i++) w[i] /= all; }
+  const zero = w.reduce((c, v) => c + (v === 0), 0); need(n - zero >= 5, `only ${n - zero} points have a weight; at least 5 are needed`);
   const avg = a => { let q = 0; for (let i = 0; i < n; i++) q += w[i] * a(i); return q; };
   let offset = 0, k = 1;
   if (align === 'value') { need(isNum(opts.value), 'state the rest voltage (V)'); offset = opts.value; }
@@ -239,8 +258,11 @@ function score(sim, meas, opts = {}) {
   else if (scale) { const vv = avg(i => s[i] ** 2); need(vv > 0, 'the simulated voltage is zero in the window: no factor can be fitted'); k = avg(i => s[i] * (raw[i] - offset)) / vv; }
   const measured = Float64Array.from(raw, v => v - offset), simulated = s.map(v => k * v), residual = measured.map((v, i) => v - simulated[i]);
   const mm = avg(i => measured[i]), sst = avg(i => (measured[i] - mm) ** 2), sse = avg(i => residual[i] ** 2), sm = avg(i => simulated[i]), vs = avg(i => (simulated[i] - sm) ** 2), cov = avg(i => (simulated[i] - sm) * (measured[i] - mm));
-  let iw = 0; for (let i = 0; i < n; i++) if (Math.abs(residual[i]) > Math.abs(residual[iw])) iw = i;
-  return { n, t: Float64Array.from(t), measured, simulated, residual, w, rms: Math.sqrt(sse), bias: avg(i => residual[i]), worst: { t: t[iw], V: residual[iw] }, R2: sst > 0 ? 1 - sse / sst : NaN, r: sst > 0 && vs > 0 ? cov / Math.sqrt(sst * vs) : NaN, offset, k, fitted: (align === 'fit') + scale, span: max(measured) - min(measured) };
+  let iw = -1, big = 0; for (let i = 0; i < n; i++) { if (w[i] > 0 && (iw < 0 || Math.abs(residual[i]) > Math.abs(residual[iw]))) iw = i; if (w[i] > w[big]) big = i; }
+  const total = t.reduce((q, x, i) => q + (i && kept(x - t[i - 1]) ? x - t[i - 1] : 0), 0), order = Float64Array.from(w).sort(), median = (order[(n - 1) >> 1] + order[n >> 1]) / 2;
+  const stretches = Array.from({ length: n - 1 }, (_, i) => ({ from: t[i], to: t[i + 1], length: t[i + 1] - t[i], left: after[i] })).sort((p, q) => q.length - p.length).slice(0, 5).map(q => ({ ...q, share: weights === 'points' ? null : kept(q.length) ? q.length / total : 0, counted: kept(q.length) }));
+  const weighting = { sum: w.reduce((p, q) => p + q, 0), largest: { w: w[big], t: t[big], timesMedian: median > 0 ? w[big] / median : NaN }, zero, covered: [t[0], t[n - 1]], left: after.slice(0, -1).reduce((p, q) => p + q, 0), stretches };
+  return { n, t: Float64Array.from(t), measured, simulated, residual, w, rms: Math.sqrt(sse), bias: avg(i => residual[i]), worst: { t: t[iw], V: residual[iw] }, R2: sst > 0 ? 1 - sse / sst : NaN, r: sst > 0 && vs > 0 ? cov / Math.sqrt(sst * vs) : NaN, offset, k, fitted: (align === 'fit') + scale, span: max(measured) - min(measured), weighting };
 }
 
 /* ---------- conservation ---------- */
@@ -316,6 +338,33 @@ function drainageLayer(sim) {
   const { cv } = sim.scales, G = sim.G; if (!sim.mech() || !(cv > 0)) return null; const depth = Math.sqrt(cv * sim.prog.ramp), h = G.mode === '3d' ? Math.max(G.x[1] - G.x[0], G.z[1] - G.z[0]) : G.nr > 1 ? Math.max(G.r[1] - G.r[0], G.z[1] - G.z[0]) : G.z[1] - G.z[0]; return { depth, cell: h, cells: depth / h };
 }
 
+/* ---------- what the engine does not resolve or leaves out ---------- */
+/* An electrode whose capacitance follows the pressure (kC) and that lets liquid out has p = 0 at its wall, so kC does nothing
+   there. The engine takes the pressure of the centre of the last cell, not of the wall, and makes a voltage of about
+   U0 kC p(last cell) out of it. The cells would have to be much thinner than the layer drained during a ramp; a finer mesh
+   changes the number little until then, so a mesh study does not show the error. P: the engine's parameters (sim.P).
+   -> null, or { electrodes: ['top', 'bottom', 'pads' or 'ends'], evidence: one measured case, not a correction } */
+function unresolvedVoltage(P) {
+  const el = P.elec || {}, g = P.geom, dr = g.drain || {}, three = g.mode === '3d'; if (!el.kC || (el.model === 'pnp' && !three) || P.load?.kind === 'gradient') return null;
+  const electrodes = three ? (dr.bottom ? [g.eType === 'ends' ? 'ends' : 'pads'] : []) : [...(dr.top ? ['top'] : []), ...(dr.bottom && el.pSide !== 'top' ? ['bottom'] : [])];
+  return electrodes.length ? { electrodes, evidence: { case: 'eutecto', dim: '1d', drained: 'top', load: 1e4, ramp: 0.3, engine: [{ cells: 40, V: 0.346e-3 }, { cells: 80, V: 0.342e-3 }, { cells: 1280, V: 0.117e-3 }], independent: 0.0022e-3 } } : null;
+}
+/* The engine moves the liquid with the pressure alone, w = -k grad p. The liquid in a charged gel carries the charge
+   rho = F(c+ - c-) per volume, so an electric field also pushes it: the balance of the forces on the liquid (friction w/k, as in
+   Darcy's law) is w = -k(grad p + rho grad psi). With the current i = rho w - sigma grad psi = 0 (open circuit, no concentration
+   gradient) this gives grad psi = -k rho grad p / (sigma + k rho^2), against the engine's -k rho grad p / sigma: smaller by 1 + N,
+     N = k rho^2 / sigma,   and always |grad psi| < |grad p| / rho.
+   This holds if k is the permeability without an electric field. A permeability measured with no current is k/(1 + N) and then
+   gives a number below 1; inputs with a number of 1 or more cannot be such a permeability in this force balance.
+   Local and linear, for the gel at rest, uniform, with both ions moving with the liquid (hp = hm = 1); no osmotic or Donnan
+   stress. It says how large the left-out term is in the inputs; it is not a correction of a simulated voltage.
+   P: the engine's parameters (SI) -> { N, k (m2/(Pa s)), rho (C/m3), sigma (S/m) } or { N: null, why } */
+function feedback(P) {
+  const io = P.ions, k = P.mech?.k, h = [io.hp ?? 1, io.hm ?? 1], cF = io.zF ? io.cF : 0, T = io.T || 298.15; if (!P.coupling?.flow || P.load?.kind === 'gradient') return { N: null, why: 'the liquid does not flow in this model' };
+  if (h[0] !== 1 || h[1] !== 1) return { N: null, why: 'an ion is held back by the network (h is not 1): the force balance used for this number does not cover that' };
+  const cp = io.c0 + (io.zF < 0 ? cF : 0), cm = io.c0 + (io.zF > 0 ? cF : 0), rho = FC * (cp - cm), sigma = FC * FC * io.phi0 * (io.Dp * cp + io.Dm * cm) / (RG * T); return { N: k * rho * rho / sigma, k, rho, sigma };
+}
+
 /* ---------- cost ---------- */
 /* memory of the band matrices and stored steps, from the layouts of the engine (bytes), and the work of one factorisation */
 function cost(counts, { mode, pnp = false, steps = 300 }) {
@@ -334,4 +383,4 @@ function resolvedLayers3D(PzSim, P, { ratio = null } = {}) {
   return { offered: false, lamD: s.lamD, lamUsed: lam, capacitance: C, capacitanceStated: P.elec.Cdl, capacitanceFactor: C / P.elec.Cdl, ionSize: Math.max(size(io.Op), size(io.Om)), cells: n, cost: c, missing: sx };
 }
 
-export { FIELDS, VIEWS, fieldsOf, fieldProblem, fieldValues, stepAt, section, kymograph, runRange, MECHANISMS, mechanismsOf, without, splitResult, TERMS, electrodePath, pathTerms, meanTerms, interpolate, compareOriginal, WEIGHTS, ALIGN, score, conservation, mechanicsSteps, mechanicsResponse, CONVERGENCE, refinement, drainageLayer, cost, resolvedLayers3D };
+export { FIELDS, VIEWS, fieldsOf, fieldProblem, fieldValues, stepAt, section, kymograph, runRange, MECHANISMS, mechanismsOf, without, splitResult, TERMS, electrodePath, pathTerms, meanTerms, interpolate, compareOriginal, WEIGHTS, GAPS, ALIGN, score, conservation, mechanicsSteps, mechanicsResponse, CONVERGENCE, refinement, drainageLayer, unresolvedVoltage, feedback, cost, resolvedLayers3D };

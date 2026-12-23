@@ -14,7 +14,8 @@ here are simulated. **Nothing here compares the model with a real recording**, s
 | Ions, 1D, 2D, 3D | Qualified without load | A salt profile decays at the exact rate (2 %, and closer on a finer mesh) in `z`, in `r z` and in `x y z` |
 | Voltage, 1D, thin layers | Converges to the reference, slowly | `charged` and `neutral`, 40 cells: 32 to 43 % low at the end of a 0.3 s ramp, 1 to 4 % low after 60 s. 1280 cells: 0.5 to 3 % and under 1 % |
 | Voltage, 2D, thin layers | Converges to the reference, slowly | 30 × 12 cells: 14 to 18 % low at the end of the ramp. 120 × 48 cells: 2 to 5 % low, within 1 % after 60 s (with 32 mechanics steps) |
-| Voltage of an electrode whose capacitance follows the pressure, drained | **Not resolved** | `eutecto`, 1D, end of the ramp: 0.35 mV at 40 cells, 0.12 at 1280, reference 0.002. The engine takes the pressure of the cell centre, not of the wall |
+| Voltage of an electrode whose capacitance follows the pressure and that lets liquid out | **Not resolved** | `eutecto`, 1D, end of the ramp: 0.35 mV at 40 cells, 0.12 at 1280, reference 0.002: far too **high**. See limit 5 |
+| The same electrode, closed | Agrees | 1D: 0.694 mV, reference 0.692. 2D: 0.0978, reference 0.0978 |
 | Voltage, 3D strip | **Exploratory** | 20 to 80 cells along the strip: 0.138, 0.129, 0.131, 0.134 mV at the end of the ramp, not in one direction. The reference has not settled either (0.187, 0.117 mV) |
 | Resolved layers, 1D | Only for thin cells | See below |
 | Resolved layers, 3D | **Closed** | See below |
@@ -43,6 +44,41 @@ No row says "converged": a limit is claimed only where a closed form or the inde
 | Electrode, resolved | blocking; `ψ` of the metal at the wall |
 | Voltage | the floating electrode carries no net current (or that of the voltmeter) |
 
+### What the equations leave out
+
+The engine and the reference solve the same equations, so their agreement tests none of this:
+
+- **One-way coupling.** Pressure moves the liquid and the liquid moves the ions, but nothing acts back. The electric field does
+  not push the charged liquid (no electro-osmotic flow), and neither ions nor fixed charge change the stress (no Donnan or
+  osmotic pressure on the network). The mechanics is solved once, before the ions.
+- Half of the electrode current is carried by each ion.
+- Ideal dilute Nernst–Planck with `φD`; no tortuosity, activity or ion–ion friction.
+- Incompressible liquid and polymer, small strain, constant permeability, one temperature.
+- Fixed charge per liquid volume follows `φ0/φ`.
+- Thin layer: `C(p)` acts on `x − U0`; resolved layer: ε from `L/λ_D`.
+
+**How large is the first one?** The balance of forces on the liquid, with the friction `w/k` of Darcy's law and the charge
+`ρ = F(c+ − c−)` of the liquid, is `w = −k(∇p + ρ∇ψ)`. With the current `i = ρw − σ∇ψ = 0` it follows that
+
+`∇ψ = −kρ∇p / (σ + kρ²)`, where the engine has `−kρ∇p / σ`: smaller by `1 + N`, with `N = kρ²/σ`, and always `|∇ψ| < |∇p|/ρ`.
+
+| Example | k (m²/(Pa s)) | ρ (C/m³) | σ (S/m) | N |
+|---|---|---|---|---|
+| `charged`, `plane` | 2e-14 | 2.9e7 | 0.095 | 177 |
+| `eutecto` | 2.5e-16 | 0 | 0.18 | 0 |
+| `neutral` | 2e-15 | – | – | not given: one ion is held back (h = 0.95) |
+
+So the streaming voltages of the charged examples (60 mV in 1D) are those of the engine's equations, not a prediction for a gel
+with these inputs. Limits of the number: local, linear, uniform gel at rest, open circuit, no concentration gradient, both ions
+moving with the liquid (`h = 1`), and `k` taken as the permeability without an electric field. A permeability measured with no
+current is `k/(1 + N)` and gives a number below 1; the charged inputs cannot be one in this balance. `N` is reported without a
+threshold and is not used to correct anything. It is `feedback(P)` in KPA-PZSIM-02.
+
+*Sources.* The derivation above is complete in itself. The review of this work names Frank and Grodzinsky, J. Biomech. 20
+(1987) 629, and Lai, Hou and Mow, J. Biomech. Eng. 113 (1991) 245, for the coupled theory. **Their full texts could not be opened
+from here, so the equations were not compared with them.** A reviewer with access should do that, in particular for `h ≠ 1`, for
+the meaning of the permeability, and for the Donnan stress.
+
 ## The independent reference
 
 [`pzref.py`](pzref.py): Taylor–Hood elements (Q2/Q1) for the network, Q1 for the ions, graded meshes, its own time grid, the
@@ -65,6 +101,23 @@ Written by the same author as the tests of KPA-PZSIM-02. It is independent of th
 3. **Eight mechanics steps per doubling.** They leave 4 % on the hold voltage of the charged disc. No setting of the page
    changes them, so its "finer mesh and time step" check does not see this. `mechanicsResponse` of KPA-PZSIM-02 does.
 4. **Salt and liquid** are kept to the single precision of the stored fields (below 2e-7) and charge to rounding.
+5. **An electrode whose capacitance follows the pressure (`k_C`) and that lets liquid out.** `p = 0` at its wall, so `k_C` can
+   do nothing there: the reference gives the same voltage with and without it. The engine uses the pressure of the centre of
+   the last cell and makes about `U0 k_C p(last cell)` out of it. Whatever it adds with `k_C` is error:
+
+   | End of a 0.3 s ramp, scaled to 10 kPa | cells | with `k_C` (mV) | without (mV) | exact effect of `k_C` |
+   |---|---|---|---|---|
+   | `eutecto`, 1D, open | 40 / 80 / 320 / 1280 | 0.346 / 0.342 / 0.281 / 0.117 | 0.0006 / 0.0006 / 0.0008 / 0.0016 | 0 |
+   | `eutecto`, 2D, press open | 15×6 / 30×12 / 60×24 | 0.0503 / 0.0495 / 0.0491 | 0.0001 | 0 |
+   | `plane` with `k_C`, 3D, pads open | 20×4×2 / 40×6×4 | 0.0908 / 0.0724 | 0.0919 / 0.0732 | 0 |
+   | `eutecto`, 1D, closed (control) | 40 / 320 | 0.6938 / 0.6936 | −0.0006 / −0.0008 | reference 0.6944 |
+
+   From 40 to 80 cells the 1D number changes by 1 %, so **a finer mesh does not show the error**. The comparison is like for like:
+   the same load and ramp, and the engine is linear to 0.3 % from 0.1 to 10 kPa at the end of the ramp; 24 to 384 ion steps per
+   ramp and 8 to 32 mechanics steps change it by less than 1 %. The value after the hold is close to the reference at a small
+   load (−0.0034 against −0.0033 mV) but not at 10 kPa (−0.0027). `unresolvedVoltage(P)` finds the case.
+   The potential that follows the pressure (`s_p`) uses the same cell pressure: with 100 mV/MPa and a leak, 1D, 40 cells, the
+   engine gives 0.22 mV after 60 s, the reference −0.003. No example uses it, and `unresolvedVoltage` does **not** report it.
 
 ## Resolved double layers
 
@@ -100,13 +153,17 @@ towards the pads with an iterative solver; a 2D strip benchmark first.
 | `FIELDS`, `flowAt`, `values`, plan and section views, kymograph, scale of one map or of the run | `section`, `kymograph`, `fieldValues`, `runRange`: values of the solver's cells, no smoothing |
 | `SPLIT`, `renderSplit` | `mechanismsOf`, `without`, `splitResult`. The original calls the leftover "the rest"; here it is separated into interaction and what remains without all of them |
 | `compareMeasured` | `compareOriginal`, same numbers; `score` for a stated window, weights and alignment |
-| – | `pathTerms`, `meanTerms`: exact split of the potential along a path |
-| – | `conservation`, `mechanicsResponse`, `refinement`, `cost`, `drainageLayer`, `resolvedLayers3D` |
+| – | `pathTerms`, `meanTerms`: split of the potential along a path |
+| – | `unresolvedVoltage`, `feedback`, `conservation`, `mechanicsResponse`, `refinement`, `cost`, `drainageLayer`, `resolvedLayers3D` |
 
 The tests run the original's own lines on the same data and compare.
 
 **A leave-one-out difference is not a share.** "Convection off" also changes the model: the network still compacts, so
 liquid leaves and the ions stay. The path split has no such problem, but in 2D and 3D its terms depend on the path.
+
+**What tests the path split.** That its terms add up to the voltage is algebra: they are the solver's own flux, rearranged, with
+the rest of the half cells counted as ohmic. The sum cannot show an error. What can: the streaming, barodiffusion and junction
+terms against closed forms, and an ohmic term of zero in 1D at open circuit (below the rounding of the stored potentials).
 
 ## For the reviewer
 
@@ -114,15 +171,19 @@ liquid leaves and the ions stay. The path split has no such problem, but in 2D a
    the solver's flux; the choice is what to call each term.)
 2. Is it right that half of the electrode current is carried by each ion? The reference copies this from the engine, so the
    comparison cannot test it.
-3. Should limits 1 and 2 be corrected in the engine? That changes the numbers of the original page, so it was not done.
+3. Should limits 1, 2 and 5 be corrected in the engine? That changes the numbers of the original page, so it was not done.
 4. Is one real recording with known geometry, stiffness and permeability available? Without it absolute 2D and 3D voltages
    stay exploratory.
+
+5. Should the engine get the electric force on the liquid? With `N` = 177 it would change the charged examples most. That is a
+   decision about the model of the original page.
+6. Should `s_p` at an open electrode be reported like `k_C`?
 
 ## Run it again
 
 ```
 python layer.py;  python disc.py charged 2 32;  python strip.py 1 4
 node engine_runs.mjs charged 2d 32 15x6 30x12 60x24     # one JSON line per run
-node engine_checks.mjs pnp;  node engine_checks.mjs wall
+node engine_checks.mjs pnp;  node engine_checks.mjs wall;  node engine_checks.mjs kc
 python collect.py <folder of the .jsonl files>;  python plots.py
 ```

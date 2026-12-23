@@ -935,5 +935,185 @@
 "grow": 1.01,
 "lost": 0.27988277948813695
 }
+],
+"pressure_electrode": [
+{
+"case": "eutecto",
+"dim": "1d",
+"electrode": "open",
+"mesh": [
+40
+],
+"ramp": 0.3463774189489921,
+"hold": -0.00373452347447895,
+"ramp_without_kC": 0.0005881165382864567,
+"hold_without_kC": -0.0011489415477846131
+},
+{
+"case": "eutecto",
+"dim": "1d",
+"electrode": "open",
+"mesh": [
+80
+],
+"ramp": 0.3421982508243163,
+"hold": -0.003669027775645586,
+"ramp_without_kC": 0.0006032488664384216,
+"hold_without_kC": -0.002187439140001375
+},
+{
+"case": "eutecto",
+"dim": "1d",
+"electrode": "open",
+"mesh": [
+320
+],
+"ramp": 0.2807051427746497,
+"hold": -0.0034282767958755665,
+"ramp_without_kC": 0.0008440874461857822,
+"hold_without_kC": -0.003045556431872326
+},
+{
+"case": "eutecto",
+"dim": "1d",
+"electrode": "open",
+"mesh": [
+1280
+],
+"ramp": 0.1170288421816987,
+"hold": -0.003358447007160476,
+"ramp_without_kC": 0.0016380465895829825,
+"hold_without_kC": -0.0032625803499637383
+},
+{
+"case": "eutecto",
+"dim": "1d",
+"electrode": "closed",
+"mesh": [
+40
+],
+"ramp": 0.6938341732225298,
+"hold": 0.0011489534514881141,
+"ramp_without_kC": -0.0005881165387174719,
+"hold_without_kC": 0.001148953277004837
+},
+{
+"case": "eutecto",
+"dim": "1d",
+"electrode": "closed",
+"mesh": [
+320
+],
+"ramp": 0.6935782023338637,
+"hold": 0.0030455569835150837,
+"ramp_without_kC": -0.0008440874499620659,
+"hold_without_kC": 0.0030455568064454643
+},
+{
+"case": "eutecto",
+"dim": "2d",
+"electrode": "open",
+"mesh": [
+15,
+6
+],
+"ramp": 0.05031428867267806,
+"hold": 2.779519943009051e-05,
+"ramp_without_kC": 9.69443008124629e-05,
+"hold_without_kC": 8.670484500288678e-05
+},
+{
+"case": "eutecto",
+"dim": "2d",
+"electrode": "closed",
+"mesh": [
+15,
+6
+],
+"ramp": 0.09884051766754345,
+"hold": 1.5177455573464008e-05,
+"ramp_without_kC": 1.4759623479963227e-05,
+"hold_without_kC": 1.3757324549851905e-05
+},
+{
+"case": "eutecto",
+"dim": "2d",
+"electrode": "open",
+"mesh": [
+30,
+12
+],
+"ramp": 0.049526206423116656,
+"hold": -0.00013052450946880506,
+"ramp_without_kC": 9.957083993435461e-05,
+"hold_without_kC": 6.167632676963869e-05
+},
+{
+"case": "eutecto",
+"dim": "2d",
+"electrode": "closed",
+"mesh": [
+30,
+12
+],
+"ramp": 0.09810771385000627,
+"hold": 1.8199377338730235e-05,
+"ramp_without_kC": 1.7643779948079138e-05,
+"hold_without_kC": 1.562079430850306e-05
+},
+{
+"case": "eutecto",
+"dim": "2d",
+"electrode": "open",
+"mesh": [
+60,
+24
+],
+"ramp": 0.04913001649463833,
+"hold": -0.0004115928508090052,
+"ramp_without_kC": 0.00010156742674620265,
+"hold_without_kC": -2.6187178154793173e-05
+},
+{
+"case": "eutecto",
+"dim": "2d",
+"electrode": "closed",
+"mesh": [
+60,
+24
+],
+"ramp": 0.09783134739816861,
+"hold": 1.9619464301491385e-05,
+"ramp_without_kC": 1.9459545736550498e-05,
+"hold_without_kC": 1.573449387365319e-05
+},
+{
+"case": "plane",
+"dim": "3d",
+"electrode": "open",
+"mesh": [
+20,
+4,
+2
+],
+"ramp": 0.09083985394339984,
+"hold": 0.026413107669015223,
+"ramp_without_kC": 0.09188239685170013,
+"hold_without_kC": 0.026398775563677503
+},
+{
+"case": "plane",
+"dim": "3d",
+"electrode": "open",
+"mesh": [
+40,
+6,
+4
+],
+"ramp": 0.07237141180380038,
+"hold": 0.017901265867026006,
+"ramp_without_kC": 0.07320192603081348,
+"hold_without_kC": 0.017890962747007282
+}
 ]
 }
