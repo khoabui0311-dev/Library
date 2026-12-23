@@ -42,9 +42,17 @@ def _cycle_table(record):
     return table(head, rows)
 
 
+def _coverage(q):
+    if q.get('coverage_pct') is None or q['value'] is None:
+        return None
+    r = ', '.join(f'{n}: {x["rule"]}' for n, x in q['signals'].items())
+    other = '' if q['other_rule_j'] is None else f'; {q["other_rule_j"]:.6g} J with the other rule'
+    return f'{q["coverage_pct"]:.4g} % of {q["window_s"][0]:g} to {q["window_s"][1]:g} s observed; between rows {r}{other}'
+
+
 def _from_record(record):
-    out = {'summary.csv': table(['quantity', 'value', 'unit', 'state', 'definition', 'reason'],
-                                [[p, q['value'], q['unit'], q['state'], q['definition'], q.get('reason')] for p, q in walk(record['results'])]),
+    out = {'summary.csv': table(['quantity', 'value', 'unit', 'state', 'definition', 'reason', 'coverage'],
+                                [[p, q['value'], q['unit'], q['state'], q['definition'], q.get('reason'), _coverage(q)] for p, q in walk(record['results'])]),
            'context.txt': context(record).encode('utf-8')}
     c = _cycle_table(record)
     return {**out, 'cycles.csv': c} if c else out
@@ -170,7 +178,7 @@ def check(folder, data_dir, config_path=None):
 
 
 def _fmt(q):
-    return 'unavailable (' + q['reason'] + ')' if q['value'] is None else f'{q["value"]:.6g} {q["unit"]} [{q["state"]}]'
+    return 'unavailable (' + q['reason'] + ')' if q['value'] is None else f'{q["value"]:.6g} {q["unit"]} [{q["state"]}]' + (f' ({_coverage(q)})' if _coverage(q) else '')
 
 
 def context(record):

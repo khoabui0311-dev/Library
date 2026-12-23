@@ -79,7 +79,8 @@ def comparison_record(rec, metric):
         rows = []
         for c in P['cycles']:
             a = act.get(c['number'], {})
-            own = {name: a[k]['value'] for k, name in CYCLE_CONDITIONS.items() if available(a.get(k))}
+            own = {name: a[k]['value'] for k, name in CYCLE_CONDITIONS.items()
+                   if available(a.get(k)) and a[k]['state'] not in ('estimate', 'extrapolated')}
             b = {f'{"hot row" if k == "hot" else "cold end"} rule': (r := c['row_rules'][k]) + (window if r.endswith('_in_window') else '') for k in rules}
             if metric.startswith('loop'):
                 b['loop'] = 'closed' if available(c['hysteresis']) else 'open'

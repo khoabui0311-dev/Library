@@ -76,6 +76,8 @@ def test_hole_in_the_fast_file_lowers_the_coverage(tmp_path, ref):
     assert val(e['energy']) == pytest.approx(200) and e['energy']['coverage_pct'] == pytest.approx(80) and not e['energy']['complete']
     no(e['efficiency'][0]['efficiency'], '3–5 s')
     assert any('covers 80 %' in w for w in r['warnings'])
+    text = '80 % of 0 to 10 s observed; between rows voltage: linear, current: linear; 200 J with the other rule'
+    assert text in record.context(r) and text in record._from_record(r)['summary.csv'].decode('utf-8-sig')
 
 
 def test_held_supply_log(tmp_path, ref):
@@ -515,7 +517,9 @@ def test_extrapolated_input_marks_every_result_and_figure(tmp_path, channel):
     want = {'strain_temperature': 'extrapolated', 'cycle_amplitude': 'derived' if channel == 'temperature' else 'extrapolated'}
     assert {f['figure_id']: f['series'][0]['state'] for f in figs} == want
     specimen(tmp_path, 'X', [], src=src, cycles=cycles((1, 2, 47, 92)))
-    if channel == 'length':
+    if channel == 'temperature':          # an extrapolated temperature cannot show that a condition is met
+        assert 'hot_temperature_c not recorded' in comparison(tmp_path, ['X'], 'all_included')['unmatched'][0]['reason']
+    else:
         assert 'extrapolated values are not compared' in comparison(tmp_path, ['X'], 'all_included')['unmatched'][0]['reason']
 
 
@@ -570,3 +574,20 @@ def test_additional_source_belongs_to_the_same_test(tmp_path):
     assert not any('is stated' in x for x in run_(experiment_id='e1', specimen_id='S1')['limitations'])
     with pytest.raises(LCEError, match="belongs to specimen_id 'S2'"):
         run_(specimen_id='S2')
+
+
+def test_equal_hot_rows_below_different_peaks_do_not_match(tmp_path):
+    """Both hot rows are at 102 °C on the way down, but one cycle went to 120 °C and the other to 138 °C."""
+    src = source(tmp_path, 'p.csv', TTL, chain(dict(up=30, dwell=5), dict(up=30, dwell=5, peak=138)))
+    rep = {'baseline_cycle': 1, 'cold_tolerance_c': 1, 'hot_tolerance_c': 1}
+    r, _ = pipeline.analyze(config(src, {'actuation': ACT, 'repeatability': rep}, cycles=cycles((1, 2, 38, 62), (2, 68, 108, 128))), tmp_path)
+    c = r['results']['actuation']['cycles']
+    assert [val(x['hot_temperature']) for x in c] == pytest.approx([102, 102])
+    assert r['results']['repeatability']['unmatched'] == [{'number': 2, 'reason': 'peak temperature differs from cycle 1 by +18 °C'}]
+
+
+def test_a_typed_condition_does_not_replace_the_measured_one(tmp_path):
+    specimen(tmp_path, 'A', [140], conditions={'hot_temperature_c': 120})
+    specimen(tmp_path, 'B', [120], 4.5, conditions={'hot_temperature_c': 120})
+    c = comparison(tmp_path, ['A', 'B'], [1])
+    assert [u['specimen_id'] for u in c['unmatched']] == ['A'] and any('instead of the declared one' in w for w in c['warnings'])
