@@ -269,6 +269,9 @@ def hold_analysis(time, signals, *, row_ids, time_unit, signal, start, duration,
         raise ProtocolError('linear_consecutive needs a declared largest step between bracketing rows')
 
     ref = value_at(st, y, t_ref, **lookup)
+    if ref['valid'] and not ref['value'] > 0:
+        ref = {**ref, 'valid': False, 'reason': f"Reference value {ref['value']:g} is not positive; no normalisation",
+               'value': None}
     ref_value = ref['value'] if ref['valid'] else None
     series = []
     for k, i in enumerate(seg):

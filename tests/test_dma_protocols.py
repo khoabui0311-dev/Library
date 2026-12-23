@@ -185,3 +185,10 @@ def test_frequency_arrhenius_uncertainty_and_refusals():
         frequency_arrhenius([1, 3, 10], tg[:3], frequency_unit='kHz', temperature_unit='°C')
     with pytest.raises(ProtocolError):
         frequency_arrhenius([1, 3, -10], tg[:3], frequency_unit='Hz', temperature_unit='°C')
+
+
+def test_hold_zero_reference_withholds_normalisation():
+    r = hold_analysis([0, 1, 2], {'tan_delta': {'values': [0.0, 0.1, 0.2], 'unit': '1'}}, row_ids=ids(3),
+                      time_unit='s', signal='tan_delta', start=0, duration=2, reference_time=0, method='exact_row')
+    assert not r['reference']['valid'] and 'not positive' in r['reference']['reason']
+    assert r['series'][1]['retention_percent'] is None and r['signal_unit'] == '1'

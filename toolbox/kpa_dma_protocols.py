@@ -36,7 +36,7 @@ License: KPA original code (no third-party code copied). No public license asser
 
 Sources:
     components/workbook/ols.py @ git blob 3d792dda4cf366e66aef1f11fa5ca9d4b2685f5e
-    components/materials-analysis/dma/dma_protocols.py @ git blob 6348522b38384d842e05967509688543a9e8d217
+    components/materials-analysis/dma/dma_protocols.py @ git blob b89cfe75c54f1220b8e5d8d62485954c69d46936
 """
 from math import isfinite
 import hashlib
@@ -380,6 +380,9 @@ def hold_analysis(time, signals, *, row_ids, time_unit, signal, start, duration,
         raise ProtocolError('linear_consecutive needs a declared largest step between bracketing rows')
 
     ref = value_at(st, y, t_ref, **lookup)
+    if ref['valid'] and not ref['value'] > 0:
+        ref = {**ref, 'valid': False, 'reason': f"Reference value {ref['value']:g} is not positive; no normalisation",
+               'value': None}
     ref_value = ref['value'] if ref['valid'] else None
     series = []
     for k, i in enumerate(seg):
