@@ -59,6 +59,15 @@ open-source license asserted); wrappers follow startRun, startMechFit, useMech a
 `tests/pzsim.test.mjs` (58 checks): the guide's PNP benchmark and its analytic hold value, Terzaghi's consolidation for
 the mechanics, fits recovering known parameters.
 
+## PZSIM-02
+`pzsim-analysis.mjs` -> [`toolbox/kpa_pzsim_analysis.mjs`](../../toolbox/kpa_pzsim_analysis.mjs). Works on a finished
+PZSIM-01 simulation, which stays unchanged: sections of the stored fields on the solver's cells, the original's
+leave-one-out split of the voltage with its remainder, an exact split along a path, the original's comparison with a
+recording and residuals with stated choices, conservation, finer mechanics steps, refinement over three or more levels.
+Experimental: the methods need an independent review. Tests: `tests/pzsim-analysis.test.mjs`,
+`tests/test_pzsim_reference.py`. How accurate the engine is, and what is not settled:
+[`research/pzsim-qualification`](../../research/pzsim-qualification/README.md).
+
 ## KPA-NUMERIC-01
 
 [core.py](core.py) is an independent Python/NumPy seed with explicit units. It is not a port or wrapper of Thuan's code.

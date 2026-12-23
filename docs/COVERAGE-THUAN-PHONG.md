@@ -80,7 +80,7 @@ EXTRACTED into `sources/thuan-electrochemistry/modules/` (TH-REF-V3).
 | SIG-01 | Piezo.lockin, fft, mainFreq | `kpa_piezo.mjs` | TOOL | Done in wave 7 (periodicResponse, fitBandpass). — |
 | SIG-02 | Piezo.alignShift, noiseOf | `kpa_piezo.mjs` | TOOL | Done in wave 7 (alignLoadLog). — |
 | SIG-03 | Piezo.fitResponse, PzGlobal.filt | `kpa_piezo.mjs` | TOOL | Done in wave 7 (analyzeEvents, fitWholeRecording). — |
-| SIM-01 | PzSim, PzFit, Piezo.simCV | `kpa_pzsim.mjs` (wave 9); Piezo.simCV in `kpa_piezo.mjs` | TOOL | — |
+| SIM-01 | PzSim, PzFit, Piezo.simCV | `kpa_pzsim.mjs` (wave 9), `kpa_pzsim_analysis.mjs`; Piezo.simCV in `kpa_piezo.mjs` | TOOL | — |
 | PLOT-TH-01 | Charts | `kpa_overlay_plot.py` | TOOL | — |
 
 ## Thuan PHAM — UI-layer computations not in the catalogue
@@ -174,7 +174,8 @@ are in the Library.
 - **Wave 9 (done):** `toolbox/kpa_pzsim.mjs` (PZSIM-01) covers SIM-01 and the simulation UI (runs, mechanics fit,
   voltage fit). The PNP benchmark of the app's guide is reproduced (0.985 / 0.839 mV against 0.986 / 0.835 mV, and the
   analytic hold value within 0.1 % on a refined mesh) and the 1D mechanics follows Terzaghi within 1.2 %. Not
-  compared with a real recording; the split of the voltage by mechanism is not ported.
+  compared with a real recording. The split of the voltage by mechanism, the comparison with a recording and the field
+  maps are in `toolbox/kpa_pzsim_analysis.mjs` (PZSIM-02, experimental; `research/pzsim-qualification/README.md`).
 - **Wave 10 (done):** `toolbox/kpa_sciplot_plots.py` (SCIPLOT-PLOTS-01, MIT) is SciPlotStudio's `sciplot.py`
   unchanged, with pandas as a dependency (approved for the SciPlot tools: the owner's desktop app will be Python).
   The numbers behind every plot are checked against references computed without the module. `kpa_sciplot.py`
