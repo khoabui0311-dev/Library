@@ -9,7 +9,7 @@
  *
  * Exports:
  *     circuitRoles(circuitText) -> {model: 'blocking'|'interface', roles: {Rb, Rp, Q}, W} | {error}
- *     impedanceTransport({circuit, params: {key: {value, se|null, fixed}}, roles, model, fmin, fmax (Hz), cell: 'symmetric'|'other', k (cm-1), ukRel, Rin (ohm), Ae (cm2), n, T (K), c (mol cm-3), couple: 'redox'|'metal', spacing (cm)}) -> {inputs, items, withheld, warnings, fApex, extrapolated} | {error}
+ *     impedanceTransport({circuit, params: {key: {value, se|null, fixed}}, roles, model, fit: {matches: true|false, notes}, fmin, fmax (Hz), cell: 'symmetric'|'other', k (cm-1), ukRel, Rin (ohm), Ae (cm2), n, T (K), c (mol cm-3), couple: 'redox'|'metal', spacing (cm)}) -> {inputs, items, withheld, warnings, fApex, fCorner, extrapolated, ifGel} | {error}
  *     transientDiffusivity({taud, seTaud, L, taur, seTaur, ell} (s, m)) -> {items, withheld, warnings} | {error}
  *     ionDiffusivities({salt: '1:1', Damb (m2 s-1), seDamb, sigma (S cm-1), seSigma, cSalt (mol cm-3), ionicity, T (K)}) -> {items, withheld, warnings, ratio} | {error}
  *     LIMITS: what is not offered, with the reason; cpeC, eisTimes, apparent, interfaceOf, ionPair: the source functions, unchecked
@@ -18,15 +18,15 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Circuits: R-CPE, R-C, R-p(R,CPE), R-p(R,C), with an L in front and one W or Ws. Two arcs, an arc followed by a CPE, and Wo are refused; k0 of a metal and its ion and the source's names of the interface are not given (LIMITS says why). Values per electrode need two equal electrodes. EIS-01 gives no correlations between fitted parameters, so the +/- of a quantity from several of them is a first-order upper bound. j0, k0, D from a Warburg element, D from transients and the ion split are exploratory: they rest on a charge-transfer, supporting-electrolyte, transport-limited or dilute 1:1 assumption that these data cannot check. The error of the electrode area, the concentration and the ionicity is not included.
+ * Limits: Circuits: R-CPE, R-C, R-p(R,CPE), R-p(R,C), with an L in front and one W or Ws. A fit whose curve does not match the points gives no value; the caller has to state the match. That the series R is the gel and the arc the interface is the user's statement, which no spectrum checks. Two arcs, an arc followed by a CPE, and Wo are refused; k0 of a metal and its ion and the source's names of the interface are not given (LIMITS says why). Values per electrode need two equal electrodes. EIS-01 gives no correlations between fitted parameters, so the +/- of a quantity from several of them is a first-order upper bound. j0, k0, D from a Warburg element, D from transients and the ion split are exploratory: they rest on a charge-transfer, supporting-electrolyte, transport-limited or dilute 1:1 assumption that these data cannot check. The error of the electrode area, the concentration and the ionicity is not included.
  *
- * Validation: tests/piezo-eis.test.mjs (Node): the five verbatim blocks identical to modules/Piezo.mjs line by line and equal results on 200 random inputs; CPE capacitances against the peak of -Im Z and Im Y of impedances written in the test; two interfaces in series; Butler-Volmer slope; W and Ws against a numerical solution of diffusion between two electrodes; slowest relaxation of a numerical diffusion problem; ambipolar D and conductivity from the roots of the linear Nernst-Planck-Poisson equations; voltmeter discharge integrated in time; change of units; errors against the scatter of 80 fits of noisy spectra and a Monte Carlo; refusals. Table and evidence: docs/PIEZO-EIS-01.md.
+ * Validation: tests/piezo-eis.test.mjs (Node): the five verbatim blocks identical to modules/Piezo.mjs line by line and equal results on 200 random inputs; CPE capacitances against the peak of -Im Z and Im Y of impedances written in the test; a spectrum of two arcs fitted with one (every value withheld), corner frequency of R-CPE outside of the fitted range, the arc read as the gel; two interfaces in series; Butler-Volmer slope; W and Ws against a numerical solution of diffusion between two electrodes; slowest relaxation of a numerical diffusion problem; ambipolar D and conductivity from the roots of the linear Nernst-Planck-Poisson equations; voltmeter discharge integrated in time; change of units; errors against the scatter of 80 fits of noisy spectra and a Monte Carlo; refusals. Table and evidence: docs/PIEZO-EIS-01.md.
  *
  * Example:
  *     import {impedanceTransport, transientDiffusivity, ionDiffusivities} from './kpa_piezo_eis.mjs';
  *     // fitted parameters with their standard errors, as EIS-01 gives them
  *     const params = {R1: {value: 200, se: 2}, R2: {value: 5000, se: 60}, C1: {value: 1e-5, se: 2e-7}};
- *     const r = impedanceTransport({circuit: 'R1-p(R2,C1)', params, model: 'interface', roles: {Rb: 'R1', Rp: 'R2', Q: 'C1'}, fmin: 0.1, fmax: 1e5, cell: 'symmetric', k: 0.1});
+ *     const r = impedanceTransport({circuit: 'R1-p(R2,C1)', params, model: 'interface', roles: {Rb: 'R1', Rp: 'R2', Q: 'C1'}, fit: {matches: true}, fmin: 0.1, fmax: 1e5, cell: 'symmetric', k: 0.1});
  *     const v = id => r.items.find(q => q.id === id).value;
  *     if (Math.abs(v('tauInt') - 0.05) > 1e-9 || Math.abs(v('sigma') - 5e-4) > 1e-12) throw Error('impedance');
  *     const t = transientDiffusivity({taud: 1000, L: 1e-3}).items[0];                    // 1 mm, 1000 s
@@ -36,7 +36,7 @@
  * License: Ported from Thuan PHAM, piezoionic-analysis-simulation V3 (module Piezo: cpeC, eisTimes, apparent, interfaceOf, ionPair). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/piezo-eis.mjs @ git blob 9957e05eef3a3b206ac96f3f80f69f47c9d6d835
+ *     components/electrochemistry/piezo-eis.mjs @ git blob 495b3104ab4b609ab6847eaf09455d6b26bc708d
  */
 // KPA-PIEZO-EIS-01: time scales and transport of a piezoionic cell from a circuit fit of its impedance: capacitance of a
 // CPE (Brug, Hsu-Mansfeld), interface, cell and voltmeter time constants, conductivity, charge transfer per electrode,
@@ -172,6 +172,7 @@
   }
 /* end VERBATIM */
 /* ---------- end of Thuan PHAM's blocks; KPA wrapper ---------- */
+const EPS0 = 8.8541878128e-14;                              // F cm-1, CODATA 2018
 const CM2 = 1e-4;                                           // cm2 s-1 -> m2 s-1
 const isPos = v => typeof v === 'number' && fin(v) && v > 0;
 const bad = msg => ({ error: msg });
@@ -184,6 +185,8 @@ const RE_ARC = new RegExp(`^(?:L\\d+-)?(R\\d+)-p\\((?:${ARC},(${Q_})|(${Q_}),${A
 /* what a circuit text allows: {model: 'blocking' | 'interface', roles: {Rb, Rp, Q}, W} or {error} */
 function circuitRoles(text) {
   const t = String(text ?? '').replace(/\s+/g, '');
+  const seen = t.match(/(?:CPE|Wo|Ws|[RCLW])\d+/g) || [], twice = seen.find((q, i) => seen.indexOf(q) !== i);
+  if (twice) return bad(`${twice} stands twice in the circuit: one fitted value cannot be two elements`);
   let m = t.match(RE_BLOCK);
   if (m) return { model: 'blocking', roles: { Rb: m[1], Rp: '', Q: m[2] }, W: [] };
   m = t.match(RE_ARC);
@@ -222,12 +225,15 @@ function propagate(f, P, se, relExtra = 0) {
    o: { circuit: 'R1-p(R2,CPE1)', params: {R1: {value, se | null, fixed}, 'CPE1.Q': ...} (keys of EIS-01),
         roles: {Rb, Rp, Q} as stated by the user, model: 'blocking' | 'interface' as stated by the user,
         fmin, fmax (Hz, the frequencies fitted),
+        fit: {matches: true | false, notes: [text]}: whether the fitted curve matches the points, as judged by the program that
+        fitted (EIS-01: a warning "residual ..." means false). false: every value is withheld, the parameters stay in inputs,
         cell: 'symmetric' (two equal electrodes) | 'other' (no value per electrode),
         k (cell constant, cm-1), ukRel (its relative standard error), Rin (ohm, voltmeter),
         Ae (cm2, one electrode), n (electrons), T (K), c (mol cm-3, the reacting species), couple: 'redox' | 'metal',
         spacing (cm, between the electrodes; for Ws) }
    -> { error } or { model, roles, inputs: [{key, value, se, fixed, unit, from}], items: [{id, label, value, unit, se, seKind, basis,
-        equation, needs}], withheld: [{id, label, reason}], warnings, fApex }
+        equation, needs}], withheld: [{id, label, reason}], warnings, fApex, fCorner (R-CPE), extrapolated,
+        ifGel: {sigma, permittivity} | null (what the arc would mean if it were the gel; for comparison, not a result) }
    basis: 'derived' (follows from the circuit), 'exploratory' (rests on an assumption that the spectrum cannot check) */
 function impedanceTransport(o = {}) {
   const C = circuitRoles(o.circuit);
@@ -238,6 +244,7 @@ function impedanceTransport(o = {}) {
     if ((R[q] || '') !== C.roles[q]) return bad(C.roles[q] ? `${what}: ${R[q] ? `${R[q]} is not` : 'state'} the element of ${o.circuit} in that place (${C.roles[q]})` : `${what}: a blocking circuit has none`);
   }
   if (!(isPos(o.fmin) && isPos(o.fmax) && o.fmin < o.fmax)) return bad('the frequency range of the fit (fmin, fmax in Hz) is needed');
+  if (typeof o.fit?.matches !== 'boolean') return bad('does the fitted curve match the points? State fit: {matches: true or false}');
   if (o.cell !== 'symmetric' && o.cell !== 'other') return bad("state the cell: 'symmetric' (two equal electrodes) or 'other'");
   for (const q of ['k', 'Rin', 'Ae', 'n', 'T', 'c', 'spacing']) if (o[q] !== undefined && o[q] !== null && !isPos(o[q])) return bad(`${q} must be a number above zero (got ${o[q]})`);
   if (o.ukRel !== undefined && o.ukRel !== null && !(typeof o.ukRel === 'number' && fin(o.ukRel) && o.ukRel >= 0)) return bad('ukRel must be a relative error, zero or more');
@@ -260,9 +267,11 @@ function impedanceTransport(o = {}) {
   const sym = o.cell === 'symmetric', T = o.T, n = o.n;
   const args = { k: o.k, Rin: o.Rin, Ae: o.Ae, n, T, c: o.c, couple: o.couple, half: o.spacing ? o.spacing / 2 : undefined, fmin: o.fmin };
   const at = pick => Q => pick(evaluate(Q, C.roles, C.W, args));
+  const miss = o.fit.matches ? null : `the fitted curve does not match the points${o.fit.notes?.length ? ` (${o.fit.notes.join('; ')})` : ''}`;
   const drop = (id, label, reason) => withheld.push({ id, label, reason });
   /* missing: [[condition that holds, what to enter]] */
   function item(id, label, u, keys, pick, basis, equation, missing = [], extra = 0) {
+    if (miss) return drop(id, label, miss);
     const no = missing.filter(([have]) => !have).map(([, t]) => t);
     if (no.length) return drop(id, label, no.join('; '));
     const why = keys.map(k => open.get(k)).filter(Boolean);
@@ -274,13 +283,20 @@ function impedanceTransport(o = {}) {
   const area = [o.Ae > 0, 'enter the area of one electrode'], symN = [sym, 'only for two equal electrodes'], temp = [T > 0, 'enter the temperature'], el = [n > 0, 'enter the number of electrons'], conc = [o.c > 0, 'enter the concentration of the reacting species'], cpl = [!!o.couple, 'state the kind of reaction'];
 
   // how much of the arc was measured: an R_p from an arc whose top was not reached is an extrapolation
-  const tm = evaluate(P, C.roles, C.W, args), fApex = Rp ? 1 / (2 * Math.PI * tm.tauInt) : null, extrap = !!Rp && (tm.wtMin > 1 || fApex > o.fmax);
+  const tm = evaluate(P, C.roles, C.W, args), fApex = Rp ? 1 / (2 * Math.PI * tm.tauInt) : null;
+  // the same for R in series with a CPE or C: at the corner |Z| of the capacitance equals R
+  const fCorner = Rp ? null : 1 / (2 * Math.PI * tm.tauCell), f0 = Rp ? fApex : fCorner, above = f0 > o.fmax, extrap = f0 < o.fmin || above;
+  if (!Rp && fCorner < o.fmin) warnings.push(`The corner of ${Rb} and ${C.roles.Q} (${fCorner.toPrecision(3)} Hz) lies below the lowest frequency fitted (${o.fmin.toPrecision(3)} Hz): the points show ${Rb} but hardly the capacitance; what follows from it is extrapolated.`);
+  if (!Rp && above) warnings.push(`The corner of ${Rb} and ${C.roles.Q} (${fCorner.toPrecision(3)} Hz) lies above the highest frequency fitted (${o.fmax.toPrecision(3)} Hz): ${Rb} is only a small part of the measured impedance; it and everything that follows from it are extrapolated.`);
+  // the spectrum cannot tell which resistance is the gel: name the other reading with its numbers, without a limit and without a choice
+  const ifGel = Rp && o.k > 0 ? { sigma: o.k / P[Rp], permittivity: (isC ? tm.Q : tm.Cint) * o.k / EPS0 } : null;
+  if (Rp) warnings.push(`That ${Rb} is the gel and the arc of ${Rp} the interface is your statement; the spectrum does not show it. ${Rb} also contains leads and contacts.${ifGel ? ` If the arc were the gel instead, its conductivity would be ${ifGel.sigma.toExponential(2)} S cm⁻¹ and its relative permittivity ${ifGel.permittivity.toPrecision(3)}: compare this with what is known of the gel.` : ''}`);
   if (Rp && tm.wtMin > 1) warnings.push(`The top of the arc (${fApex.toPrecision(3)} Hz) lies below the lowest frequency fitted (${o.fmin.toPrecision(3)} Hz): ${Rp} and everything that follows from it are extrapolated.`);
   if (Rp && fApex > o.fmax) warnings.push(`The top of the arc (${fApex.toPrecision(3)} Hz) lies above the highest frequency fitted (${o.fmax.toPrecision(3)} Hz): ${Rb} and ${Rp} are not separated by the data.`);
-  const b = extrap ? 'exploratory' : 'derived';
+  const b = extrap ? 'exploratory' : 'derived', cb = !Rp && fCorner < o.fmin ? 'exploratory' : 'derived';    // cb: an ideal C, known from the low-frequency side
 
-  item('sigma', 'Ionic conductivity σ', 'S cm⁻¹', [Rb], x => x.sigma, fApex > o.fmax ? 'exploratory' : 'derived', `σ = k/${Rb}`, [[o.k > 0, 'enter the geometry (cell constant)']], o.ukRel || 0);
-  if (isC) item('C', 'Capacitance of the cell', 'F', Qkeys, x => x.Cdl, 'derived', C.roles.Q);
+  item('sigma', 'Ionic conductivity σ', 'S cm⁻¹', [Rb], x => x.sigma, above ? 'exploratory' : 'derived', `σ = k/${Rb}`, [[o.k > 0, 'enter the geometry (cell constant)']], o.ukRel || 0);
+  if (isC) item('C', 'Capacitance of the cell', 'F', Qkeys, x => x.Cdl, cb, C.roles.Q);
   else {
     if (Rp) item('Cint', 'Capacitance of the cell, Hsu–Mansfeld (time constants spread through a layer)', 'F', need.hm, x => x.Cint, b, 'Q^(1/n) R_p^((1−n)/n)');
     item('Cdl', 'Capacitance of the cell, Brug (time constants spread along the electrode)', 'F', need.C, x => x.Cdl, b, Rp ? 'Q^(1/n) (1/R_b + 1/R_p)^((n−1)/n)' : 'Q^(1/n) R_b^((1−n)/n)');
@@ -290,13 +306,13 @@ function impedanceTransport(o = {}) {
   item('tauCell', 'Charging of the double layers through the gel', 's', need.C, x => x.tauCell, b, isC ? 'R_b C' : 'R_b C_Brug');
   // against the exact time constant of R_b in series with R_p parallel to C, driven at constant voltage
   if (Rp && P[Rb] > 0.1 * P[Rp]) warnings.push(`R_b C is ${(100 * P[Rb] / P[Rp]).toFixed(0)} % above the charging time at constant voltage, (R_b parallel to R_p)·C, because ${Rp} is not much larger than ${Rb}.`);
-  item('tauMeas', 'Discharge through the voltmeter', 's', isC ? Qkeys : need.C, x => x.tauMeas, b, isC ? 'R_in C' : 'R_in C_Brug', [[o.Rin > 0, 'enter the input resistance of the voltmeter']]);
+  item('tauMeas', 'Discharge through the voltmeter', 's', isC ? Qkeys : need.C, x => x.tauMeas, isC && !Rp ? cb : b, isC ? 'R_in C' : 'R_in C_Brug', [[o.Rin > 0, 'enter the input resistance of the voltmeter']]);
   if (o.Rin > 0) {
     const real = (P[Rb] + o.Rin) * (Rp ? P[Rp] / (P[Rp] + P[Rb] + o.Rin) : 1);
     if (Math.abs(real / o.Rin - 1) > 0.1) warnings.push(`R_in C assumes R_b ≪ R_in${Rp ? ' ≪ R_p' : ''}. With this cell the double layers discharge ${real < o.Rin ? `${(o.Rin / real).toPrecision(3)} times faster${Rp ? ', through the interface as well' : ''}` : `${(real / o.Rin).toPrecision(3)} times slower`}.`);
   }
   // one electrode of a symmetric cell: half of R_p, twice the capacitance
-  item('CdlA', 'Capacitance per area of one electrode', 'F cm⁻²', isC ? Qkeys : Rp ? need.hm : need.C, x => x.CdlA, isC ? 'derived' : b, isC ? '2C/A' : Rp ? '2 C_Hsu–Mansfeld/A' : '2 C_Brug/A', [symN, area]);
+  item('CdlA', 'Capacitance per area of one electrode', 'F cm⁻²', isC ? Qkeys : Rp ? need.hm : need.C, x => x.CdlA, isC ? cb : b, isC ? '2C/A' : Rp ? '2 C_Hsu–Mansfeld/A' : '2 C_Brug/A', [symN, area]);
   if (Rp) {
     item('rct', 'Resistance of one interface times its area', 'Ω cm²', [Rp], x => x.rct, b, 'R_p A/2', [symN, area]);
     item('j0', 'Exchange current density', 'A cm⁻²', [Rp], x => x.j0, 'exploratory', 'RT/(n F r_ct)', [symN, area, el, temp]);
@@ -310,7 +326,9 @@ function impedanceTransport(o = {}) {
     else item('Dw', 'Diffusion coefficient of the reacting species', 'm² s⁻¹', [`${w}.τ`], pick, 'exploratory', '(ℓ/2)²/τ, ℓ between the electrodes', [symN, [o.spacing > 0, 'enter the distance between the electrodes']]);
   });
   if (!sym) warnings.push('Values per electrode are given only for two equal electrodes.');
-  return { circuit: o.circuit, model: C.model, roles: { ...C.roles }, inputs, items, withheld, warnings: [...new Set(warnings)], fApex, extrapolated: extrap };
+  const out = { circuit: o.circuit, model: C.model, roles: { ...C.roles }, inputs, items, withheld };
+  if (miss) return { ...out, warnings: [`${miss[0].toUpperCase()}${miss.slice(1)}: no value is given. Look at the fit again: circuit, frequency range and left-out points are your choice.`], fApex: null, fCorner: null, extrapolated: null, ifGel: null };
+  return { ...out, warnings: [...new Set(warnings)], fApex, fCorner, extrapolated: extrap, ifGel };
 }
 
 /* Apparent diffusivities if a time constant of the voltage is set by transport over a stated length (m, s -> m2 s-1).

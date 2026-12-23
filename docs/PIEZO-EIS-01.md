@@ -24,7 +24,11 @@ P: fitted values; R_b gel in series, R_p and Q, n (or C) the arc; k cell constan
 | D₊ + D₋ | σRT/(F²cx) | m² s⁻¹ | exploratory | one dilute 1:1 salt; ionicity x is typed | linear Nernst–Planck–Poisson |
 | D₊, D₋, t | roots with D_amb = 2D₊D₋/(D₊ + D₋) | m² s⁻¹ | exploratory | as above, neutral gel; which ion is faster is not known | same |
 
-An arc whose top lies outside of the fitted frequencies turns "derived" into "exploratory" and is named.
+An arc whose top, or an R-CPE whose corner (|Z_CPE| = R_b), lies outside of the fitted frequencies turns "derived" into "exploratory" and is named.
+
+**Match of the fit.** The caller must state it (`fit.matches`). A curve that misses the points gives no value at all, only the reason. The judgement is that of the fitting program; for EIS-01 it is the limit it already has, three times the scatter of the points and at least 0.6 % of |Z|. A fit inside of this limit can still be the wrong circuit.
+
+**Which resistance is the gel** is the user's statement. For every arc the tool names the other reading: the conductivity k/R_p and the relative permittivity C k/ε₀ that the gel would have if the arc were its own. No limit is applied. A lowest plausible double-layer capacitance is not used: it depends on electrode, electrolyte and coverage, and no source valid for these cells was found.
 
 **Errors.** First order, by numerical derivatives of the source functions. EIS-01 returns no covariances, so a quantity of several fitted parameters gets the sum of the absolute terms: an upper bound for any correlation, labelled so. In 80 fits of noisy synthetic spectra it lies above the scatter. Errors of area, concentration and ionicity are not included.
 
@@ -36,6 +40,7 @@ An arc whose top lies outside of the fitted frequencies turns "derived" into "ex
 | n > 1, text, infinite values | a number or NaN | refused |
 | temperature or electrons missing | 25 °C and 1 without a word | the quantity is withheld and says what to enter |
 | ionicity missing | 1 without a word | refused |
+| the same element twice, R1-p(R1,CPE1) | (circuit not checked) | refused |
 | lowest frequency missing | the check for an open arc is skipped | refused |
 | Wo element | D from half the electrode spacing | refused |
 | Warburg and ion D in cm² s⁻¹, transient D in m² s⁻¹ | mixed | all in m² s⁻¹ |

@@ -33,7 +33,7 @@ const add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, b) => [a[0] * b[0] -
 const yCPE = (Q, n, w) => [Q * w ** n * Math.cos(n * Math.PI / 2), Q * w ** n * Math.sin(n * Math.PI / 2)], arc = (R, Q, n, w) => inv(add([1 / R, 0], yCPE(Q, n, w)));
 const argmax = (g, lo, hi) => { let a = Math.log(lo), b = Math.log(hi); for (let i = 0; i < 200; i++) { const u = a + (b - a) * 0.382, v = b - (b - a) * 0.382; if (g(Math.exp(u)) > g(Math.exp(v))) b = v; else a = u; } return Math.exp((a + b) / 2); };
 const fitOf = (circuit, P, se = {}) => ({ circuit, params: Object.fromEntries(Object.entries(P).map(([k, value]) => [k, { value, se: se[k] ?? 1e-6 * value, fixed: false }])) });
-const ARC = 'R1-p(R2,CPE1)', roles = { Rb: 'R1', Rp: 'R2', Q: 'CPE1' }, base = { model: 'interface', roles, fmin: 1e-4, fmax: 1e7, cell: 'symmetric' };
+const ARC = 'R1-p(R2,CPE1)', roles = { Rb: 'R1', Rp: 'R2', Q: 'CPE1' }, base = { model: 'interface', roles, fit: { matches: true }, fmin: 1e-4, fmax: 1e7, cell: 'symmetric' };
 
 /* ---------- 2a. capacitance of a CPE from the peak of the impedance and of the admittance ---------- */
 for (const n of [0.6, 0.8, 0.95, 1]) {
@@ -144,5 +144,30 @@ for (const n of [0.6, 0.8, 0.95, 1]) {
   err(T.transientDiffusivity({ taud: -1, L: 1 }), /above zero/, 'τ < 0'); ok(T.transientDiffusivity({}).withheld.length === 2, 'nothing given');
   for (const [k, v, re] of [['salt', undefined, /1:1/], ['salt', '2:1', /1:1/], ['ionicity', undefined, /ionicity/], ['T', undefined, /temperature/], ['cSalt', 0, /concentration/], ['seDamb', -1, /seDamb/]]) err(T.ionDiffusivities({ salt: '1:1', Damb: 1e-11, sigma: 1e-3, cSalt: 1e-3, ionicity: 1, T: 300, [k]: v }), re, k);
   ok(T.LIMITS.length === 5 && T.LIMITS.every(q => q.length === 2), 'list of what is not offered');
+}
+/* ---------- 5. independent review of 2f13b9f ---------- */
+{
+  const w = f => 2 * Math.PI * f, arc = (R, C) => f => { const x = w(f) * R * C; return [R / (1 + x * x), -R * x / (1 + x * x)]; }, sum = (...z) => f => z.map(q => q(f)).reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
+  const fr = Array.from({ length: 81 }, (_, i) => 1e6 / 10 ** (i / 10)), sweep = z => ({ f: fr, x: fr.map(q => z(q)[0]), y: fr.map(q => -z(q)[1]) });
+  const use = (z, fixed) => { const r = fitEIS(sweep(z), 'R1-p(R2,CPE1)', fixed ? { fixed } : {}); return { r, o: { circuit: 'R1-p(R2,CPE1)', model: 'interface', roles: { Rb: 'R1', Rp: 'R2', Q: 'CPE1' }, params: Object.fromEntries(Object.entries(r.P).map(([k, value]) => [k, { value, se: Number.isFinite(r.se[k]) ? r.se[k] : null, fixed: !!fixed?.[k] }])), fmin: 0.01, fmax: 1e6, cell: 'symmetric', k: 0.05, Ae: 4, n: 1, T: TK, c: 1e-5, couple: 'redox', Rin: 1e7 } }; };
+  // finding 1: gel arc 200 ohm and interface arc 5000 ohm under 50 ohm of leads, fitted with one arc. sigma is 0.05/200 = 2.5e-4; the fit gave 1.018e-3 +- 4.6e-5
+  const two = use(sum(() => [50, 0], arc(200, 1e-6), arc(5000, 2e-5))); ok(two.r.warnings.some(q => /^residual 20.3 %/.test(q)), 'EIS-01 reports the misfit');
+  const miss = T.impedanceTransport({ ...two.o, fit: { matches: false, notes: two.r.warnings } });
+  ok(miss.items.length === 0 && ['sigma', 'Cint', 'Cdl', 'tauInt', 'tauCell', 'tauMeas', 'CdlA', 'rct', 'j0', 'k0'].every(id => /does not match.*20\.3 %/.test(held(miss, id))), 'a mismatch withholds every value with the reason'); ok(miss.inputs.length === 4 && /circuit/.test(miss.warnings[0]), 'the fitted parameters stay visible, the user is sent back to the fit');
+  for (const fit of [undefined, null, {}, { matches: 'yes' }]) ok(/does the fitted curve match/.test(T.impedanceTransport({ ...two.o, fit }).error), 'an unstated match is refused, not assumed');
+  const one = use(sum(() => [200, 0], arc(5000, 2e-5))), good = T.impedanceTransport({ ...one.o, fit: { matches: true } }); rel(val(good, 'sigma'), 2.5e-4, 1e-9, 'control: sigma'); rel(val(good, 'rct'), 1e4, 1e-9, 'control: r_ct'); ok(get(good, 'sigma').basis === 'derived', 'control: derived');
+  // finding 3: the same circuit read the other way round. Conductivity and relative permittivity written out here
+  const P = o => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value, se: value / 100 }])), bulk = { circuit: 'R1-p(R2,CPE1)', model: 'interface', roles: { Rb: 'R1', Rp: 'R2', Q: 'CPE1' }, params: P({ R1: 5, R2: 1e4, 'CPE1.Q': 2e-11, 'CPE1.n': 0.95 }), fmin: 10, fmax: 1e7, cell: 'symmetric', k: 0.05, Ae: 1, fit: { matches: true } }, b = T.impedanceTransport(bulk);
+  rel(b.ifGel.sigma, 0.05 / 1e4, 1e-12, 'sigma if the arc is the gel'); rel(b.ifGel.permittivity, (2e-11 * 1e4 ** 0.05) ** (1 / 0.95) * 0.05 / 8.8541878128e-14, 1e-9, 'permittivity if the arc is the gel');
+  ok(b.warnings.some(q => /your statement/.test(q) && /5\.00e-6 S cm/.test(q) && /permittivity/.test(q)) && val(b, 'sigma') === 0.01, 'both readings are named, the stated one is kept'); ok(good.warnings.some(q => /your statement/.test(q)), 'the assumption is named for every arc, without a limit');
+  const nok = T.impedanceTransport({ ...bulk, k: null }); ok(nok.ifGel === null && nok.warnings.some(q => /your statement/.test(q)), 'no geometry: the statement alone');
+  // finding 4: corner of R-CPE at |Z_CPE| = R, omega = (R Q)^(-1/n)
+  const block = (fmin, fmax, el = 'CPE1') => T.impedanceTransport({ circuit: `R1-${el}`, model: 'blocking', roles: { Rb: 'R1', Q: el }, params: P(el === 'C1' ? { R1: 100, C1: 1e-6 } : { R1: 100, 'CPE1.Q': 1e-6, 'CPE1.n': 0.9 }), fmin, fmax, cell: 'symmetric', k: 0.05, Ae: 1, Rin: 1e7, fit: { matches: true } }), fc = (100 * 1e-6) ** (-1 / 0.9) / (2 * Math.PI), basis = (r, id) => get(r, id).basis;
+  const high = block(0.01, 10); rel(high.fCorner, fc, 1e-9, 'corner frequency'); ok(high.extrapolated && high.warnings.some(q => /above the highest/.test(q)) && ['sigma', 'Cdl', 'tauCell', 'tauMeas', 'CdlA'].every(id => basis(high, id) === 'exploratory'), 'corner above the window');
+  const lowc = block(1e5, 1e7); ok(lowc.warnings.some(q => /below the lowest/.test(q)) && basis(lowc, 'sigma') === 'derived' && basis(lowc, 'Cdl') === 'exploratory', 'corner below the window: the resistance is seen, the capacitance is not');
+  const inside = block(1, 1e6); ok(!inside.extrapolated && inside.items.every(q => q.basis === 'derived') && !inside.warnings.some(q => /corner/.test(q)), 'control: corner inside');
+  const c1 = block(0.01, 10, 'C1'); ok(basis(c1, 'sigma') === 'exploratory' && basis(c1, 'C') === 'derived' && basis(c1, 'tauCell') === 'exploratory', 'ideal C: known at low frequency, R is not'); ok(['C', 'CdlA', 'tauMeas'].every(id => basis(block(1e5, 1e7, 'C1'), id) === 'exploratory'), 'ideal C, corner below');
+  // finding 5
+  for (const c of ['R1-p(R1,CPE1)', 'R1-p(R1-W1,CPE1)', 'L1-R1-p(CPE1,R1)-W1', 'R1-p(R2-W1,C1)-W1']) ok(/twice/.test(T.circuitRoles(c).error), `${c} is refused`); ok(!T.circuitRoles('R1-p(R2,CPE1)').error && !T.circuitRoles('R1-C1').error, 'control: equal numbers of different kinds');
 }
 console.log(`ok piezo-eis: ${count} checks`);
