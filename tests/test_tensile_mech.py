@@ -265,3 +265,14 @@ def test_window_work_interpolated_limits_and_coverage():
     assert not loop['available'] and 'ambiguous' in loop['reason']
     with pytest.raises(MechError):
         window_work(eps, sig, strain_low=0.02, strain_high=0.01)
+
+
+def test_repeated_hit_at_same_value_and_holds():
+    eps = [0, .05, .1, .05, .02, .02, .02]
+    sig = [0, 1, 2, 1, 0, 0, 0]
+    t = [0, 1, 2, 3, 4, 9, 14]
+    r = analyze_cycles(eps, sig, [{'start': 0, 'peak': 2, 'end': 6}], time_s=t, reference_stress=0.0)
+    c = r['cycles'][0]
+    assert c['residual_strain']['value'] == 0.02 and any('same value' in w for w in c['warnings'])
+    assert c['holds'] == [{'first_row': 4, 'last_row': 6, 'duration_s': 10.0}]
+    assert value_at([0, 1, 1, 2], [5, 6, 6, 7], 1.0)['value'] == 6.0

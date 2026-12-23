@@ -41,7 +41,7 @@ License: KPA original code (no third-party code copied). No public license asser
 
 Sources:
     components/workbook/ols.py @ git blob 3d792dda4cf366e66aef1f11fa5ca9d4b2685f5e
-    components/materials-analysis/mechanics/tensile_mech.py @ git blob 437c5f77ebe7e5bc9e8e4e8d2ff835e76164ee09
+    components/materials-analysis/mechanics/tensile_mech.py @ git blob 4d117d276a7205f22eb763b180d61aa899a4e3d3
 """
 from math import isfinite
 import math
@@ -299,11 +299,15 @@ def value_at(x, y, level, start=0, end=None):
     if not hits:
         return {'available': False, 'value': None, 'reason': f'{level:g} is not reached between the measured rows '
                                                              '(no extrapolation)', 'crossings': []}
-    if len(hits) > 1:
+    values = [_at(yv, c) for c in hits]
+    if len(hits) > 1 and len(set(values)) > 1:
         return {'available': False, 'value': None, 'reason': f'{level:g} is reached {len(hits)} times: ambiguous',
-                'crossings': [_at(yv, c) for c in hits]}
+                'crossings': values}
     c = hits[0]
-    return {'available': True, 'value': _at(yv, c), 'reason': None, 'crossing': c}
+    out = {'available': True, 'value': values[0], 'reason': None, 'crossing': c}
+    if len(hits) > 1:
+        out['note'] = f'{level:g} is reached at {len(hits)} rows, all at the same value; the first is used'
+    return out
 
 
 # --------------------------------------------------------------------------- cycles
@@ -426,6 +430,22 @@ def analyze_cycles(strain, stress, cycles, *, time_s=None, reference_stress=None
             w.append(f'Loading branch has only {load_rows} rows: coarse sampling')
         if p > 0 and p + 1 < n and (e[p - 1] == e[p] or e[p + 1] == e[p]):
             w.append('Peak row lies on a run of equal strains')
+        last = p if b is None else b
+        holds, i = [], a
+        while i < last:
+            j = i
+            while j + 1 <= last and e[j + 1] == e[i]:
+                j += 1
+            if j > i:
+                h = {'first_row': i, 'last_row': j}
+                if t is not None:
+                    h['duration_s'] = float(t[j] - t[i])
+                holds.append(h)
+            i = j + 1
+        res['holds'] = holds
+        if holds:
+            w.append(f'{len(holds)} hold(s) at constant strain inside the cycle (rest or relaxation); included as '
+                     'recorded')
         if t is not None:
             res['start_time_s'] = float(t[a])
             res['duration_s'] = float(t[(p if b is None else b)] - t[a])
@@ -467,6 +487,8 @@ def analyze_cycles(strain, stress, cycles, *, time_s=None, reference_stress=None
             hit = value_at(s, e, ref, p, b)
             if hit['available']:
                 er = hit['value']
+                if hit.get('note'):
+                    w.append('Residual strain: ' + hit['note'])
                 span = e[p] - e[a]
                 res['residual_strain'] = {'definition_id': 'mech_residual_strain_v1', 'available': True,
                                           'value': er, 'reason': None, 'reference_stress': ref,
