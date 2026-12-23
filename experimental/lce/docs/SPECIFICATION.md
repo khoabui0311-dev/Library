@@ -32,11 +32,13 @@ Papers use both denominators, and for L_cold = 20 and L_hot = 15 mm they give 25
 | Rows stay in file order | Single row or temperature-window mean for the cold and hot states |
 | No extrapolation, no bridging of gaps | Cycle rows, exclusions, baseline, gap limits, tolerances, windows |
 
-Two settings have defaults, both recorded: `crossing_rule` is `unique`, and the command line proposes the hot row at the peak temperature.
+Settings with a default, always recorded: `crossing_rule` is `unique`, and `count_from_c` is halfway between the cold and hot thresholds.
+The hot row and the cold-end row have no default. A warning without your tolerance uses 10 % for rates and durations, 1 °C for stability conditions,
+2 °C for a hot row below the peak, 2 % for a reference length and 1 % for a length change after the chosen row.
 
 ## Data contract
 
-Track schema `kpa-lce-track-1`, config `kpa-lce-config-1`, result `kpa-lce-result-1`.
+Track schema `kpa-lce-track-1`, config `kpa-lce-config-1`, result `kpa-lce-result-2`. Results of version 0.1.0 must be analyzed again.
 
 | Channel | Accepted units | Stored as |
 |---|---|---|
@@ -49,7 +51,11 @@ Track schema `kpa-lce-track-1`, config `kpa-lce-config-1`, result `kpa-lce-resul
 | voltage, current | V, mV, kV; A, mA, µA | V; A |
 | cycle_marker | 1 | whole number, 0 = no cycle |
 
-- Refused: kg, g and gf for force, mPa, psi, °F, `m` for time, unknown units, and a unit that contradicts the one in the header.
+- Refused in the config: kg, g and gf for force, mPa, psi, °F, `m` for time and unknown units.
+- A header that names another unit stops the import, also for units that are not converted here: `Force (g)`, `Temp (°F)`, `Stress (psi)`, `Force (V)`.
+  Different spellings of one unit are equal (`℃`, `deg C`, `N/mm²` = `MPa`). Nothing is converted because of a header.
+- A header without a clear unit (`Force`, `Temp (sample)`, `Stress (mpa)`) needs `unit_basis` in that column: how you know the unit. It is kept in the record.
+  It cannot override a contradiction. The rules are in `kpa_lce/headers.py`.
 - An empty cell is a missing value and acts as a gap. Text, NaN and infinity stop the import and name the row.
 - Every column declares its origin: `measured`, `instrument_derived` or `extrapolated`. A result that uses an extrapolated column is
   marked `extrapolated`, and it is not used for efficiency or comparison.
@@ -74,17 +80,35 @@ L_c, L_h and L_e are the cold-start, hot and cold-end lengths.
 | Thermal hysteresis; strain hysteresis | T_heating − T_cooling at one length; ε_cooling − ε_heating at one temperature |
 | Hysteresis area | ∮ε dT in row order, only if the end temperature returns within your tolerance |
 
+| Largest change | The amplitude formula with the length furthest from L_c between the cycle start and the chosen cold end |
+| Recovery at dwell end | Recovery and drift with the last length of the cold dwell |
+| Heating rate | (T_peak − T_start)/(time to the first row at the peak) |
+
+**Thermal lag.** If the specimen follows the sensor late, the peak temperature and the largest contraction are different rows. You choose the hot row:
+`peak`, `hold-end`, `shortest` or `longest` in a window you give, or a row by hand. You choose the cold end: `first-return`, `dwell-end`, or a row by hand.
+Each result names the rule behind each row; a row you change in the proposal is marked `manual`. The largest change and the recovery at the end of the dwell
+are always reported beside your choice, with a warning when they differ.
+
 These describe the length change. They are not assigned to a nematic transition, a glass transition or bond exchange.
 A level that is crossed several times gives no value unless you chose the first or last crossing.
 
 ## Cycles, specimens and stability
 
 - Cycles are proposed from temperature or a marker, then confirmed by you. Numbers never change.
-- Repeatability uses included cycles whose cold and hot temperatures match the baseline within your tolerance. Others are listed with the reason.
+- Every excursion that reaches `count_from_c` gets a number. One that starts before the file, does not return to cold, or misses the hot threshold is listed as
+  excluded with the reason. You can bring it back with a reason, except when it has no cold start. Smaller excursions are counted in a note.
+- A gap in the numbers, a changed row, and a warm excursion that no listed cycle covers give a warning.
+- Repeatability uses included cycles whose cold, hot-row and peak temperatures, and heating rate if you give `rate_tolerance_pct`, match the baseline. Others are listed with the reason.
   This SD is cycle-to-cycle within one specimen.
-- Between specimens, each specimen gives one mean, and n is the number of specimens. With n = 1 there is no SD.
+- Between specimens, each specimen gives one mean, and n is the number of specimens. With n = 1 there is no SD. Specimens cut from one `sample_id` are counted
+  as such, and mean and SD with each sample counted once are given too.
+- A comparison checks every value it uses. The conditions are those of that cycle: hot-row, cold and peak temperature, heating rate, time to the hot row, and your
+  declared conditions. Definition, measurement kind, area state, statistic, load, state rule and row rules must be equal. Otherwise it stops. You can choose one
+  with `reference_basis`, or accept a difference by name and with a reason in `accept_basis_differences`.
+- One recording under two specimen names is refused: same values, or the same rows of the same column. Two columns of one file, or different rows, are allowed.
+- Every value that is not used is listed in `excluded_values` with the reason.
 - Stability uses either cumulative hold time or cycle count, never both on one axis. Retention is relative to the entry you name.
-  An excluded entry still adds its hold time.
+  An excluded entry still adds its hold time. An entry whose cycle had other temperatures than the baseline gives a warning, or no retention if you set `condition_tolerance_c`.
 - Rates are mean rates between two measured entries. An estimate between entries is labelled `estimate` with its assumption. Outside the range it is refused.
 - Programming: strain (L_prog − L_init)/L_init, fixity (L_fixed − L_init)/(L_prog − L_init), recovery (L_prog − L_rec)/(L_prog − L_init).
   Treatments are compared only for one material, with a warning when more than one condition differs.
@@ -93,19 +117,31 @@ A level that is crossed several times gives no value unless you chose the first 
 
 - F_net = F − F_zero. The blocking force is its maximum or mean in your time and temperature window. The preload is subtracted separately.
 - Blocking stress = F_net/A, engineering, with A in the declared configuration. Without geometry only the force is reported.
-- If the length changes more than your limit in the window, the test is not called blocked. If the length was not recorded, a warning says it is unchecked.
+- If the length changes more than your limit in the window, or since the first preload row or `held_from_row`, the test is not called blocked. If the length was not recorded, a warning says it is unchecked.
 - A 1 % larger width or thickness lowers the stress by 0.99 %. Declared uncertainties are combined as uncorrelated.
 - Work on the specimen ∫F dL; output work is its negative. N·mm = mJ. Heating leg, cooling leg and loop are separate.
-- Work density divides by A·L of one configuration, 1 mJ/mm³ = 1000 kJ/m³. A mismatch of configurations withholds it.
+- Work density divides by A·L of one configuration, 1 mJ/mm³ = 1000 kJ/m³. A mismatch of configurations withholds it. The reference length is compared with the
+  measured length and with `gauge_length_mm`.
 - Stress–strain work: engineering with engineering gives work per reference volume; true with true gives work per current volume. You confirm the common reference.
-- A loop is called hysteresis only if it closes within your tolerance.
+- A loop is called hysteresis only if it closes within your tolerance. Its positive sign means net mechanical work absorbed. With heat supplied, that is not a
+  dissipation measurement.
 - ½σ_bε_free or σ_bε_free is available only as an `estimate` with your written justification. It is never used as work or for efficiency.
 - Tests flagged `geometry_jamming`, `specimen_failed` or `slip` give no blocking stress or work.
 
 ## Joule actuation
 
 - Different files are aligned only with a declared clock offset and how you found it.
-- P = VI per row, for DC or resolved instantaneous signals. AC RMS values are refused, because real power also needs the phase.
-- Energy adds the observed intervals only and reports the coverage. `linear` or `previous` (stepped supply) is your choice.
+- Voltage and current keep the rows of their own file. Energy is ∫V·I dt over your window on the recorded times of both together. Main-file rows are never
+  used to sample them, so pulses between main rows count.
+- You say what happens between two rows of a signal, for both or for each: `linear` (sampled while it varies) or `previous` (held until the next row, for a stepped
+  supply or a log of changes). For 25 W pulses of 0.1 s with rows every 0.01 s, the edges make a difference of 3 % (24.2 and 25.0 J).
+  The energy under the other rule is always given, with a warning above 5 %.
+- Not observed, so not counted: before the first and after the last row, empty cells, steps above the gap limit of that file, and with `linear` a step of one file that
+  spans more than two rows of the other. With `previous` such a step counts by your declaration; the energy is then `declared` and gives no efficiency.
+- The coverage refers to the whole window you declared.
+- DC or resolved instantaneous signals only. AC RMS values are refused, because real power also needs the phase. An AC signal that is declared as DC, or pulses
+  shorter than the sampling interval, cannot be detected.
+- Other channels of a second file are interpolated to the main rows (`interpolated`), with a warning when that skips rows.
+- An extra file that names another specimen or experiment is refused. Without a name, the record says that it is assumed to belong to the test.
 - Response time runs from the switch-on you declare to a fraction of the change between your baseline and plateau windows.
-- Efficiency needs output work from a measured force and length, and gap-free energy over the same rows. Otherwise it is unavailable.
+- Efficiency needs output work from a measured force and length, and gap-free energy over the same rows. Otherwise it is unavailable. Above 100 % gives a warning.

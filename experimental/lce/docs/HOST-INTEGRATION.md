@@ -4,9 +4,10 @@ A specification only. Nothing in VitriFit was changed. Reference: `4338d906aeef3
 
 ## Decide first
 
-1. **Hot-row rule.** VitriFit's `propose_cycles` takes the last row above the hot threshold. On a ramp without a dwell that row is below the
-   peak: with a 100 °C threshold on a synthetic 30 → 120 → 30 °C ramp it proposes 102 °C, not 120 °C. VitriFit does warn when the chosen row is more than 2 °C
-   below the maximum, and the user can edit the row. Decide whether the host should offer the peak rule too.
+1. **Row rules under thermal lag.** VitriFit's `propose_cycles` takes the last row above the hot threshold and the first row back at the cold threshold. On a ramp
+   without a dwell that hot row is below the peak: with a 100 °C threshold on a synthetic 30 → 120 → 30 °C ramp it proposes 102 °C. VitriFit warns when the row is more
+   than 2 °C below the maximum, and the user can edit it. Decide whether the host offers the choices of this toolkit for both rows, and whether it shows the largest
+   contraction and the recovery at the end of the cold dwell beside the chosen rows.
 2. **One owner per number.** Contraction, drift, retention and constant-load work exist in both codes with the same formulas. Keep one implementation:
    either the host calls this package, or this package drops those parts.
 3. **#64 and #63.** If they are accepted, their signed-work and gap-aware lookup functions replace the small ones here.
@@ -44,6 +45,7 @@ LCE actuation ─ specimen IPN-3 · film B · 5.0 × 0.40 mm (cold)
 │  1   r-2      r-31    r-61    no   conditioning        │
 │  2   r-61     r-91    r-121   yes                      │
 │ 11   r-601    r-631   r-661   no   grip slipped        │
+│ Hot row: peak ▾   Cold end: first return ▾             │
 │ Proposed from thresholds 30.5 / 100 °C      [Confirm]  │
 └───────────────────────────────────────────────────────┘
 

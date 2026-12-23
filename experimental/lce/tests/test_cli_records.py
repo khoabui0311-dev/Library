@@ -225,6 +225,8 @@ def test_render_keeps_unmeasured_intervals_open(demo, tmp_path):
     assert main(['render', str(d/'results'/'holds')]) == 0
     assert (d/'results'/'holds'/'preview'/'hold_stability.png').read_bytes()[:4] == b'\x89PNG'
     assert record.check(d/'results'/'holds', d)['status'] == 'current'
+    assert main(['render', str(d/'results'/'joule')]) == 0          # one cycle: the work figure has a single point
+    assert (d/'results'/'joule'/'preview'/'work_density.png').is_file()
 
 
 def test_benchmark_reports_real_sizes():

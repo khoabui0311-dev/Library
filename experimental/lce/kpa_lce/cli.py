@@ -144,6 +144,8 @@ def render(folder, dpi=200):
                 y.append(float(r[3]))
                 prev = r[4]
             if x:
+                if len(x) == 1:         # the plot tool needs two entries; the second is an empty one
+                    x, y = x * 2, y + [None]
                 data.append(({'x': x, 'y': y, 'label': s['label']}, s['connect']))
         if not data:
             continue

@@ -3,8 +3,8 @@
 Offline analysis of thermal, blocked and electrothermal actuation of LCEs and LCE–vitrimer IPNs. It runs on your
 computer, uses no network and changes no source file.
 
-**Experimental:** the tests pass on synthetic data, but no independent scientist has reviewed it and it has not been run on real
-instrument files or on Windows. Check results before you publish them.
+**Experimental:** the tests pass on synthetic data. An independent review of the first version required changes; the corrected version has not been
+reviewed again. It has not been run on real instrument files or on Windows. Check results before you publish them.
 
 You choose the reference length, sign, cycles, windows, method and gap limits. The tool calculates, says what it could not
 calculate and why, and records every choice.
@@ -12,6 +12,7 @@ calculate and why, and records every choice.
 - [Definitions, units and data contract](docs/SPECIFICATION.md)
 - [What is reused from the Library and VitriFit](docs/REUSE-MATRIX.md)
 - [Qualification: tests, cross-checks, benchmark, files you should test](docs/QUALIFICATION.md)
+- [What the review found and what changed](docs/REVIEW-6487482187.md)
 - [Plan for VitriFit integration](docs/HOST-INTEGRATION.md)
 - [Checkpoints and how to resume](CHECKPOINT.md)
 
@@ -38,11 +39,12 @@ numbers are kept. Open `cycles.csv` in Excel. All demo numbers are invented.
 
 1. Copy the closest demo config, for example `cycles20.config.json`, next to your data and edit it in Notepad:
    file name, delimiter, decimal sign, exact column headers, units, specimen, geometry. Set `"synthetic": false`.
+   If a header names no unit, add `"unit_basis": "how you know the unit"` to that column.
 2. Look at the file: `.venv\Scripts\python -m kpa_lce inspect C:\LCE\run1\data.csv`
-3. Ask for a cycle proposal, with your thresholds in °C:
+3. Ask for a cycle proposal, with your thresholds in °C and the two row rules (see below):
 
 ```powershell
-.venv\Scripts\python -m kpa_lce propose C:\LCE\run1\run1.config.json --cold 32 --hot 110 --out C:\LCE\run1\run1.cycles.json
+.venv\Scripts\python -m kpa_lce propose C:\LCE\run1\run1.config.json --cold 32 --hot 110 --hot-row peak --cold-end-row first-return --out C:\LCE\run1\run1.cycles.json
 ```
 
 4. Compare the proposed rows with your curve. Edit the file if a row is wrong. Then confirm, with reasons for exclusions:
@@ -59,8 +61,18 @@ numbers are kept. Open `cycles.csv` in Excel. All demo numbers are invented.
 .venv\Scripts\python -m kpa_lce render C:\LCE\run1\result
 ```
 
-By default the hot row is the last row at the peak temperature. For a test with a hot dwell, `--hot-row last` takes the last row
-above the threshold instead. On a ramp without a dwell that second rule picks a point below the peak.
+`--hot-row` and `--cold-end-row` are required, because the specimen can follow the temperature late:
+
+| Choice | Row |
+|---|---|
+| `--hot-row peak` | Last row at the peak temperature |
+| `--hot-row hold-end` | Last row above `--hot`, for a test with a hot hold. Without a hold it lies below the peak |
+| `--hot-row shortest --hot-window-c 100 125` | Smallest length while the temperature is in this window. `longest` for the largest; `--hot-window-s` for a time window |
+| `--cold-end-row first-return` | First row back at `--cold` |
+| `--cold-end-row dwell-end` | Last cold row before the next cycle |
+
+Whatever you choose, the result also gives the largest length change and the recovery at the end of the cold dwell, and warns when they differ.
+An incomplete cycle keeps its number and is proposed as excluded. `--include "20=heating leg is complete"` in the confirm step brings it back.
 
 ## What a result folder contains
 
@@ -77,5 +89,6 @@ above the threshold instead. On a ramp without a dwell that second rule picks a 
 
 To compare specimens, analyze each one, then write a file like the demo's `compare.json` and run
 `python -m kpa_lce compare compare.json --out comparison.json`. The count n is the number of specimens, never of cycles.
+The comparison stops if the values have different definitions, areas or row rules, or if two specimens use one recording. `check` also accepts a comparison file.
 
 Python use without files: [examples/python_api.py](examples/python_api.py).

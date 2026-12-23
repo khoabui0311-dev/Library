@@ -6,24 +6,34 @@ Linux, Python 3.13.18, NumPy 2.5.5, SciPy 1.18.1.
 
 | Check | Result |
 |---|---|
-| LCE tests, `python -m pytest tests` in `experimental/lce` | 107 passed, 0 failed, 0 skipped |
+| LCE tests, `python -m pytest tests` in `experimental/lce` | 209 passed, 0 failed, 0 skipped |
+| The 98 tests of `tests/test_review.py` on the reviewed head `a06b047` | All 98 fail there; some only because the option or record field did not exist |
+| The reviewer's script on the new code | Every reported case is now right, refused or reported; see [REVIEW-6487482187](REVIEW-6487482187.md) |
+| Deliberate errors in the new code: 24 single changes | All 24 made a test fail (two only after tests were added for them) |
 | Library toolbox generator, `build_toolbox.py --check` | Up to date |
 | Library tests for the toolbox and the reused tools (4 files) | 104 passed |
-| Deliberate errors: 15 single changes to formulas, signs, units, gaps and SD | All 15 made a test fail |
-| `reference/compare_host.py` against VitriFit `4338d906` | Same proposal (with the host's hot-row rule), contraction, drift and constant-load work on 3 synthetic cycles |
-| Path integral against #64 `signed_work` | Difference 0 on 200 random paths |
+| `reference/compare_host.py` against VitriFit `4338d906` | Same proposal (with the host's row rules), contraction, drift and constant-load work on 3 synthetic cycles |
+| Command line: demo, propose, confirm, analyze, check, show, compare, render, benchmark | Ran on synthetic data |
+
+From the first version, not repeated: 15 deliberate errors, and the path integral against #64 `signed_work` on 200 random paths.
 
 **Not run:** Windows, the full Library suite, the VitriFit suite, any real instrument file. The Library CI does not run the LCE tests.
 
 `reference/analytic_reference.py` derives the expected values by hand from closed forms, uses only the standard library, and is checked not to import the toolkit.
 The same agent wrote the toolkit and the reference, so this is a separate calculation but not an independent review.
+The reviewer recalculated groups 1 to 13 of the first version. Groups 14 to 18 are new and nobody else has checked them.
 
 ## Negative cases covered
 
 | Case | Behaviour |
 |---|---|
 | Hot and cold denominator swapped | 25 % and 33.3 % are separate named values |
-| Wrong or ambiguous unit; header and config disagree | Refused |
+| Wrong unit; header and config disagree, also for g, °F, psi | Refused |
+| Header without a clear unit | Needs a written statement |
+| Pulses in a faster file; two clocks; one signal recorded too slowly | Integrated on the recorded times; the slow case is not counted |
+| Late specimen; row changed by hand | Largest change and dwell recovery reported; row marked `manual` |
+| Partial first or last cycle; missed threshold | Keeps its number, excluded with the reason |
+| Same recording twice; other definition, area or row rule | Comparison refused |
 | No geometry, mixed geometry, other configuration | Force or work kept, stress or density unavailable |
 | Repeated temperature or time, time reversal | Kept and reported; energy with decreasing time unavailable |
 | Gap, empty cell, masked row | No value across it; energy reports its coverage |
@@ -40,9 +50,11 @@ The first size includes loading SciPy.
 
 | Rows | Cycles | Total time | Analyze | Raw file | All outputs | `result.json` | `context.txt` | Summary / raw |
 |---|---|---|---|---|---|---|---|---|
-| 1,001 | 10 | 0.55 s | 0.53 s | 41 kB | 184 kB | 79 kB | 1.3 kB | 3.2 % |
-| 10,001 | 100 | 0.25 s | 0.12 s | 421 kB | 1,747 kB | 710 kB | 3.0 kB | 0.7 % |
-| 100,001 | 1,000 | 3.35 s | 1.82 s | 4,312 kB | 17,628 kB | 7,045 kB | 21 kB | 0.5 % |
+| 1,001 | 10 | 0.61 s | 0.57 s | 41 kB | 217 kB | 104 kB | 1.5 kB | 3.6 % |
+| 10,001 | 100 | 0.30 s | 0.13 s | 421 kB | 2,056 kB | 945 kB | 4.0 kB | 1.0 % |
+| 100,001 | 1,000 | 3.14 s | 1.53 s | 4,312 kB | 20,718 kB | 9,399 kB | 30 kB | 0.7 % |
+
+The energy of 100,001 voltage and current rows from a second file took 0.13 s.
 
 The summary leaves the traces out; it cannot replace them. Its size against the raw file suggests how much shorter a language-model prompt could be. It is an estimate and
 does not promise any saving in quota. `result.json` is larger than the raw file for data with many short cycles.
@@ -56,7 +68,8 @@ Keep them out of this public repository. For each, compare with a value you calc
 3. A hold series with unequal hold times and the recorded hold temperatures.
 4. One blocked-force test with preload, unloaded rows for the zero, width, thickness, and the state in which they were measured.
 5. One constant-load test with a measured force, and one with a dead weight only.
-6. One Joule test with voltage, current, temperature and length, ideally from two instruments with a shared trigger.
+6. One Joule test with voltage, current, temperature and length, ideally from two instruments with a shared trigger. Say for each signal whether the
+   instrument samples it or logs its changes.
 7. Two or three specimens of the same film, and one failed or jammed test.
 8. The whole [Windows start](../README.md) on your own computer, with Excel opening the CSV files.
 

@@ -10,7 +10,7 @@ Library reference `a5b8d44fab4405d8740739d12459e3a679ffaa41`. Host reference (re
 | CSV and XLSX import, row IDs, SHA-256, decimal sign | WB-IMPORT-01 `kpa_table_import` | **Used unmodified.** Its limits apply: 16 MiB and 1,000,000 cells per file |
 | Canonical JSON digest | WB-IMPORT-01 `digest` | **Used unmodified** |
 | Straight-line fits | ANA-OLS-01 `kpa_ols` | **Used unmodified** for the cycle trend and hold slope |
-| ∫VI dt | KPA-NUMERIC-01 `integrate_power` | **Used unmodified** on each run between gaps |
+| ∫VI dt | KPA-NUMERIC-01 `integrate_power` | **Used unmodified** for linear V and I, on each run between gaps. Held signals use the same formula written here, because they jump |
 | Quick plots | KPA-OVERLAY-01 `kpa_overlay_plot` | **Used unmodified** by `render`. No new renderer |
 | ∫F dL, ∫σ dε | KPA-NUMERIC-01 `integrate` | Not usable: it needs strictly increasing x, and actuation paths reverse |
 | Mean and SD | SCIPLOT-01 `summary` | Not used: it drops missing values silently and gives SD 0 for n = 1. Here n = 1 has no SD |
