@@ -215,8 +215,8 @@ def work(track, cycles, settings, *, length=None, length_state=None, geometry=No
     for c in cycles:
         row = {k: c[k] for k in ('number', 'included', 'reason')}
         for name, a, b in (('start_to_turn', c['s'], c['h']), ('turn_to_end', c['h'], c['e']), ('loop', c['s'], c['e'])):
-            if refused or b is None:
-                got, no = None, refused or 'Incomplete cycle: no end row'
+            if refused or a is None or b is None:
+                got, no = None, refused or f'Incomplete cycle: no {"start" if a is None else "end"} row'
             else:
                 got, no = _leg(track, x, y, a, b, gaps)
             if got is None:

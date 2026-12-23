@@ -32,10 +32,13 @@ def _cycle_table(record):
         return None
     cols = [('amplitude', '%'), ('cold_length', 'mm'), ('hot_length', 'mm'), ('cold_end_length', 'mm'), ('cold_temperature', '°C'),
             ('hot_temperature', '°C'), ('cold_end_temperature', '°C'), ('recovery', '%'), ('cold_end_drift', '%'), ('hysteresis_area', '%·°C')]
-    head = ['cycle', 'included', 'reason', 'start_row', 'hot_row', 'end_row'] + [f'{k} [{u}]' for k, u in cols] + \
-        ['contraction, cold reference [%]', 'contraction, hot reference [%]', 'warnings']
-    rows = [[c['number'], c['included'], c['reason'], c['start'], c['hot'], c['end']] + [c[k]['value'] for k, _ in cols]
-            + [c['contraction'].get(k, {}).get('value') for k in ('cold', 'hot')] + ['; '.join(c['warnings'])] for c in act['cycles']]
+    cols += [('largest_change', '%'), ('peak_temperature', '°C'), ('heating_rate', '°C/min')]
+    head = ['cycle', 'included', 'reason', 'start_row', 'hot_row', 'end_row', 'hot_row_rule', 'cold_end_rule'] + [f'{k} [{u}]' for k, u in cols] + \
+        ['largest_change_row', 'dwell_end_row', 'recovery at dwell end [%]', 'drift at dwell end [%]', 'contraction, cold reference [%]',
+         'contraction, hot reference [%]', 'warnings']
+    dwell = lambda c: [None] * 3 if c.get('cold_dwell') is None else [c['cold_dwell']['row']] + [c['cold_dwell'][k]['value'] for k in ('recovery', 'drift')]
+    rows = [[c['number'], c['included'], c['reason'], c['start'], c['hot'], c['end'], c['row_rules']['hot'], c['row_rules']['end']]
+            + [(c.get(k) or {}).get('value') for k, _ in cols] + [c['largest_change'].get('row')] + dwell(c) + [c['contraction'].get(k, {}).get('value') for k in ('cold', 'hot')] + ['; '.join(c['warnings'])] for c in act['cycles']]
     return table(head, rows)
 
 
@@ -143,10 +146,12 @@ def context(record):
            f'record {record["record_sha256"]} | {record["qualification"]["status"]} | experimental, not reviewed']
     if 'actuation' in R:
         a = R['actuation']
-        out.append(f'cycles, {a["positive"]} positive, reference {a["reference"]["kind"]}: number, amplitude %, recovery %, hot °C')
+        out.append(f'cycles, {a["positive"]} positive, reference {a["reference"]["kind"]}: number, amplitude %, recovery %, hot °C, largest change %, recovery at dwell end %')
+        used = lambda k: ', '.join(sorted({c['row_rules'][k] for c in a['cycles']}))
+        out.append(f'  hot row: {used("hot")} | cold end: {used("end")}')
         for c in a['cycles']:
-            v = [('n/a' if c[k]['value'] is None else f'{c[k]["value"]:.5g}') for k in ('amplitude', 'recovery', 'hot_temperature')]
-            out.append(f'  {c["number"]}: ' + ', '.join(v) + ('' if c['included'] else f' EXCLUDED: {c["reason"]}'))
+            q = [c['amplitude'], c['recovery'], c['hot_temperature'], c['largest_change'], (c.get('cold_dwell') or {}).get('recovery')]
+            out.append(f'  {c["number"]}: ' + ', '.join('n/a' if not x or x['value'] is None else f'{x["value"]:.5g}' for x in q) + ('' if c['included'] else f' EXCLUDED: {c["reason"]}'))
     if 'work' in R:
         out.append('work per cycle: number, output start→turn, output turn→end, net output of the loop')
         for c in R['work']['cycles']:

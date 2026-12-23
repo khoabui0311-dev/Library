@@ -131,8 +131,8 @@ def prepare(config, base):
 
 
 def propose(config, base, *, method, **kw):
-    track, sources, _ = prepare(config, base)
-    p = cyc.propose_from_marker(track) if method == 'marker' else cyc.propose_from_temperature(track, **kw)
+    track, sources, (length, _, _) = prepare(config, base)
+    p = (cyc.propose_from_marker if method == 'marker' else cyc.propose_from_temperature)(track, length=length, **kw)
     return {**p, 'dataset_sha256': sources[0]['dataset_sha256']}
 
 
@@ -164,6 +164,8 @@ def analyze(config, base='.'):
         if cy is None:
             raise LCEError(f'{name} needs a confirmed cycle selection')
 
+    if cy is not None:
+        warnings += cyc.selection_warnings(track, cy, thermal='actuation' in A)
     rows = None
     if 'actuation' in A:
         need_cycles('actuation')
@@ -191,8 +193,7 @@ def analyze(config, base='.'):
         if rows is None:
             raise LCEError('repeatability needs actuation in the same run')
         R['repeatability'] = cyc.repeatability(rows, A['repeatability'])
-        if R['repeatability']['unmatched']:
-            warnings.append(f'{len(R["repeatability"]["unmatched"])} included cycle(s) do not match the baseline conditions and are left out of the statistics')
+        warnings += R['repeatability']['warnings']
     if 'stability' in A:
         s = dict(A['stability'])
         entries = s.pop('entries', None)
@@ -305,6 +306,8 @@ def analyze(config, base='.'):
             'specimen': config['specimen'], 'conditions': config.get('conditions') or {}, 'sources': sources,
             'masked_rows': [{'row': k, 'reason': v} for k, v in track.excluded.items()],
             'config': config, 'config_sha256': digest(config), 'cycle_selection': sel, 'definitions': {k: DEFINITIONS[k] for k in used},
+            'cycle_rules': None if sel is None else {k: DEFINITIONS[k] for k in ('hot_row_rules_v1', 'cold_end_rules_v1') +
+                                                     ((sel['definition'],) if sel.get('definition') in DEFINITIONS else ())},
             'evidence_states': STATES,
             'limitations': ['Experimental toolkit without independent scientific review.'] + limits},
         'results': R, 'warnings': warnings, 'qualification': qualification(R, warnings)}

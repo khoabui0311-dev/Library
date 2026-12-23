@@ -12,6 +12,8 @@ from . import VERSION, compare as cmp, cycles as cyc, pipeline, record, syntheti
 from ._library import tool
 from .quantities import LCEError, available, keys
 
+HOT = {'peak': 'last_at_maximum', 'hold-end': 'last_in_range', 'shortest': 'shortest_in_window', 'longest': 'longest_in_window'}
+COLD_END = {'first-return': 'first_return', 'dwell-end': 'end_of_dwell'}
 METRICS = {
     'contraction_cold_pct': ('actuation', '%', lambda c: c['contraction'].get('cold')),
     'contraction_hot_pct': ('actuation', '%', lambda c: c['contraction'].get('hot')),
@@ -135,7 +137,8 @@ def benchmark(sizes, folder=None):
             if k > 1:
                 cfg['analyses']['repeatability'] = {'baseline_cycle': 1, 'cold_tolerance_c': 1, 'hot_tolerance_c': 1}
             t = [time.perf_counter()]
-            p = pipeline.propose(cfg, d, method='temperature', cold_at_or_below_c=31, hot_at_or_above_c=119, hot_row='last_at_maximum')
+            p = pipeline.propose(cfg, d, method='temperature', cold_at_or_below_c=31, hot_at_or_above_c=119, hot_row='last_at_maximum',
+                                 cold_end_row='first_return')
             cfg['cycles'] = cyc.confirm(p, confirmed_by='benchmark')
             t.append(time.perf_counter())
             rec, figs = pipeline.analyze(cfg, d)
@@ -167,14 +170,19 @@ def _parser():
     c.add_argument('--marker', action='store_true', help='use the cycle_marker column')
     c.add_argument('--cold', type=float, help='cold threshold in °C')
     c.add_argument('--hot', type=float, help='hot threshold in °C')
-    c.add_argument('--hot-row', choices=('peak', 'last'), default='peak',
-                   help='hot row: last row at the peak temperature (default), or last row above --hot (after a dwell)')
+    c.add_argument('--hot-row', choices=tuple(HOT), help='required: peak (last row at the peak temperature), hold-end (last row above --hot), '
+                   'shortest or longest (length in --hot-window-c or --hot-window-s)')
+    c.add_argument('--cold-end-row', choices=tuple(COLD_END), help='required: first-return (first row back at --cold) or dwell-end (last row before the next cycle)')
+    c.add_argument('--hot-window-c', type=float, nargs=2, metavar=('LOW', 'HIGH'), help='temperature window for shortest and longest, °C')
+    c.add_argument('--hot-window-s', type=float, nargs=2, metavar=('LOW', 'HIGH'), help='time window from the cycle start for shortest and longest, s')
+    c.add_argument('--count-from', type=float, help='an excursion that peaks at or above this gets a number (default: halfway between --cold and --hot)')
     c.add_argument('--first-number', type=int, default=1)
     c.add_argument('--replace', action='store_true')
     c = sub.add_parser('confirm', help='confirm reviewed cycles; exclusions keep the original numbers')
     c.add_argument('cycles')
     c.add_argument('--by', required=True)
     c.add_argument('--exclude', action='append', default=[], metavar='N=REASON')
+    c.add_argument('--include', action='append', default=[], metavar='N=REASON', help='bring back a cycle that was proposed as excluded')
     c = sub.add_parser('analyze', help='run the analyses in a config and save a result folder')
     c.add_argument('config')
     c.add_argument('--out', required=True)
@@ -204,7 +212,8 @@ def _demo_run(d, names):
         if sel:
             lone = {k: v for k, v in cfg.items() if k != 'cycles'}
             hot = 100
-            p = pipeline.propose(lone, d, method='temperature', cold_at_or_below_c=30.5, hot_at_or_above_c=hot, hot_row='last_at_maximum') if n != 'joule' else {
+            p = pipeline.propose(lone, d, method='temperature', cold_at_or_below_c=30.5, hot_at_or_above_c=hot, hot_row='last_at_maximum',
+                                 cold_end_row='first_return') if n != 'joule' else {
                 'method': 'manual', 'confirmed': False, 'items': [{'number': 1, 'start': 'record-2', 'hot': 'record-72', 'end': 'record-142',
                                                                   'included': True, 'reason': ''}]}
             # The demo confirms by itself because its data are synthetic. Real cycles are for the user to review.
@@ -238,30 +247,40 @@ def run(argv=None):
     elif a.cmd == 'propose':
         cfg = pipeline.load_json(a.config)
         cfg.pop('cycles', None)
+        if a.hot_row is None:
+            raise LCEError('Give --hot-row: with thermal lag, the peak temperature and the largest contraction are different rows. See propose --help')
+        kw = dict(hot_row=HOT[a.hot_row], hot_window_c=a.hot_window_c, hot_window_s=a.hot_window_s)
         if a.marker:
-            if a.cold is not None or a.hot is not None:
-                raise LCEError('Use either --marker or --cold and --hot')
-            p = pipeline.propose(cfg, Path(a.config).parent, method='marker')
+            if any(x is not None for x in (a.cold, a.hot, a.cold_end_row, a.count_from)):
+                raise LCEError('Use either --marker or --cold, --hot and --cold-end-row; the marker block sets the cold end')
+            p = pipeline.propose(cfg, Path(a.config).parent, method='marker', **kw)
         else:
-            if a.cold is None or a.hot is None:
-                raise LCEError('Give --cold and --hot, or --marker')
+            if a.cold is None or a.hot is None or a.cold_end_row is None:
+                raise LCEError('Give --cold, --hot and --cold-end-row, or --marker')
             p = pipeline.propose(cfg, Path(a.config).parent, method='temperature', cold_at_or_below_c=a.cold, hot_at_or_above_c=a.hot,
-                                 hot_row={'peak': 'last_at_maximum', 'last': 'last_in_range'}[a.hot_row],
-                                 first_number=a.first_number)
+                                 cold_end_row=COLD_END[a.cold_end_row], count_from_c=a.count_from, first_number=a.first_number, **kw)
+        print('  rules: ' + ', '.join(f'{k} {v}' for k, v in p['settings'].items()))
         for c in p['items']:
-            print(f'  cycle {c["number"]}: {c["start"]} → {c["hot"]} → {c["end"] or "no end"}' + (f'  ! {"; ".join(c["notes"])}' if c['notes'] else ''))
+            print(f'  cycle {c["number"]}: {c["start"] or "no start"} → {c["hot"]} → {c["end"] or "no end"}'
+                  + ('' if c['included'] else f'  EXCLUDED: {c["reason"]}') + (f'  ! {"; ".join(c["notes"])}' if c['notes'] else ''))
         for n in p['notes']:
             print('  note:', n)
         _write(a.out, p, a.replace)
         print('This is a proposal. Review it, then run confirm.')
     elif a.cmd == 'confirm':
-        ex = []
-        for e in a.exclude:
-            n, sep, why = e.partition('=')
-            if not sep or not n.strip().isdigit():
-                raise LCEError('--exclude needs NUMBER=REASON, for example --exclude "11=grip slipped"')
-            ex.append({'number': int(n), 'reason': why})
-        _write(a.cycles, cyc.confirm(pipeline.load_json(a.cycles), confirmed_by=a.by, exclude=ex), True)
+        def pairs(given, flag):
+            out = []
+            for e in given:
+                n, sep, why = e.partition('=')
+                if not sep or not n.strip().isdigit():
+                    raise LCEError(f'--{flag} needs NUMBER=REASON, for example --{flag} "11=grip slipped"')
+                out.append({'number': int(n), 'reason': why})
+            return out
+        done = cyc.confirm(pipeline.load_json(a.cycles), confirmed_by=a.by, exclude=pairs(a.exclude, 'exclude'), include=pairs(a.include, 'include'))
+        for c in done['items']:
+            for line in cyc._rules(done, c)[1]:
+                print(f'  cycle {c["number"]}: changed by hand: {line}')
+        _write(a.cycles, done, True)
     elif a.cmd == 'analyze':
         rec, figs = pipeline.analyze(pipeline.load_json(a.config), Path(a.config).parent)
         sizes = record.save(rec, figs, a.out, replace=a.replace)

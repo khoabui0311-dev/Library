@@ -35,7 +35,7 @@ def test_step_by_step_commands(tmp_path, capsys):
     assert main(['demo', str(d)]) == 0
     cfg = str(d/'cycles20.config.json')
     assert main(['inspect', str(d/'cycles20.csv')]) == 0 and 'sha256' in capsys.readouterr().out
-    assert main(['propose', cfg, '--cold', '30.5', '--hot', '100', '--out', str(d/'cycles20.cycles.json')]) == 0
+    assert main(['propose', cfg, '--cold', '30.5', '--hot', '100', '--hot-row', 'peak', '--cold-end-row', 'first-return', '--out', str(d/'cycles20.cycles.json')]) == 0
     assert main(['analyze', cfg, '--out', str(d/'r')]) == 2 and 'only a proposal' in capsys.readouterr().err
     assert main(['confirm', str(d/'cycles20.cycles.json'), '--by', 'KB', '--exclude', '1=conditioning', '--exclude', '11=touched']) == 0
     assert main(['analyze', cfg, '--out', str(d/'r')]) == 0
@@ -170,7 +170,7 @@ def test_xlsx_import_matches_csv(demo, tmp_path):
                      'columns': [{**c, 'column': i + 1} for i, c in enumerate(cfg['source']['columns'])]}
     sel = pipeline.load_json(d/'holds.cycles.json')
     sel.pop('dataset_sha256')
-    sel['items'] = [{**c, **{k: c[k].replace('record', 'row') for k in ('start', 'hot', 'end')}} for c in sel['items']]
+    sel = json.loads(json.dumps(sel).replace('record-', 'row-'))
     cfg['cycles'] = sel
     a = [c['amplitude']['value'] for c in pipeline.analyze(cfg, d)[0]['results']['actuation']['cycles']]
     assert a == [c['amplitude']['value'] for c in record.reopen(demo/'results'/'holds')['results']['actuation']['cycles']]

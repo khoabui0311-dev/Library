@@ -155,3 +155,177 @@ def test_unit_in_a_second_header_row(tmp_path):
     with pytest.raises(LCEError, match='says'):
         pipeline.load_track({'file': 'u.csv', 'format': 'csv', 'encoding': 'utf-8', 'delimiter': ',', 'header_rows': 2, 'decimal': '.',
                              'columns': [{'column': 1, 'channel': 'force', 'unit': 'N', 'origin': 'measured'}]}, tmp_path, 'x')
+
+
+# ------------------------------------------------------------------ finding 6 and 10: thermal lag and the choice of rows
+
+TTL = ('time', 'temperature', 'length')
+ACT = {'reference': {'kind': 'cold'}, 'positive': 'contraction', 'state_rule': {'kind': 'endpoint'}, 'gaps': {'max_gap_s': 5}}
+
+
+def ramp(up, dwell=30, lag=0, peak=120, contraction=5.0, t0=0):
+    T = lambda t: 30 if t <= 0 else 30 + (peak - 30) * t / up if t <= up else peak - (peak - 30) * (t - up) / up if t <= 2 * up else 30
+    return [(t0 + t, T(t), 20 - contraction * (T(t - lag) - 30) / 90) for t in range(2 * up + dwell + 1)]
+
+
+def chain(*parts):
+    rows = []
+    for kw in parts:
+        rows += ramp(t0=rows[-1][0] + 1 if rows else 0, **kw)
+    return rows
+
+
+def save(path, obj):
+    path.write_text(json.dumps(obj), encoding='utf-8')
+    return str(path)
+
+
+def by_cli(folder, rows, propose, confirm=(), analyses=None, edit=None, cold=30, name='run'):
+    """propose → (edit) → confirm → analyze → reopen, as a user does it."""
+    cfg = config(source(folder, f'{name}.csv', TTL, rows), analyses or {'actuation': ACT})
+    assert main(['propose', save(folder/f'{name}.json', cfg), '--cold', str(cold), '--hot', '100', *propose, '--out', str(folder/f'{name}.cyc')]) == 0
+    sel = pipeline.load_json(folder/f'{name}.cyc')
+    if edit:
+        edit(sel)
+        save(folder/f'{name}.cyc', sel)
+    assert main(['confirm', str(folder/f'{name}.cyc'), '--by', 'KB', *confirm]) == 0
+    cfg['cycles'] = {'file': f'{name}.cyc'}
+    assert main(['analyze', save(folder/f'{name}.json', cfg), '--out', str(folder/f'{name}.out')]) == 0
+    return record.reopen(folder/f'{name}.out')
+
+
+def test_lag_at_the_peak_row_reports_the_larger_contraction(tmp_path, ref, capsys):
+    r, x = by_cli(tmp_path, ramp(45, lag=5), ['--hot-row', 'peak', '--cold-end-row', 'first-return']), ref['lag']
+    c = r['results']['actuation']['cycles'][0]
+    assert (c['hot'], c['end']) == ('record-47', 'record-92') and c['row_rules'] == {'start': 'last_cold_row', 'hot': 'last_at_maximum', 'end': 'first_return'}
+    assert val(c['amplitude']) == pytest.approx(x['at_peak']) and val(c['largest_change']) == pytest.approx(x['largest'])
+    assert c['largest_change']['row'] == 'record-52' and c['largest_change']['seconds_after_hot_row'] == 5
+    assert val(c['recovery']) == pytest.approx(x['recovery_peak_first']) and val(c['cold_end_drift']) == pytest.approx(x['drift_first'])
+    assert val(c['cold_dwell']['recovery']) == pytest.approx(x['recovery_dwell']) and val(c['cold_dwell']['drift']) == pytest.approx(0)
+    assert c['cold_dwell']['row'] == 'record-122' and val(c['heating_rate']) == pytest.approx(x['rate_c_per_min'])
+    text = ' '.join(r['warnings'])
+    assert '25 %, is at record-52, 5 s after the hot row' in text and 'still changed during the cold dwell: recovery 87.5 %' in text
+    out = capsys.readouterr().out
+    assert 'hot row: last_at_maximum | cold end: first_return' in out and 'cold_end_row first_return' in out
+    row = next(csv.DictReader(open(tmp_path/'run.out'/'cycles.csv', encoding='utf-8-sig')))
+    assert row['largest_change_row'] == 'record-52' and float(row['largest_change [%]']) == pytest.approx(25) and row['hot_row_rule'] == 'last_at_maximum'
+    assert float(row['recovery at dwell end [%]']) == pytest.approx(100)
+
+
+@pytest.mark.parametrize('window', [['--hot-window-c', '100', '125'], ['--hot-window-s', '40', '60']])
+def test_shortest_length_and_dwell_end(tmp_path, ref, window):
+    r, x = by_cli(tmp_path, ramp(45, lag=5), ['--hot-row', 'shortest', *window, '--cold-end-row', 'dwell-end']), ref['lag']
+    c = r['results']['actuation']['cycles'][0]
+    assert (c['hot'], c['end']) == ('record-52', 'record-122')
+    assert val(c['amplitude']) == pytest.approx(x['largest']) and val(c['recovery']) == pytest.approx(100) and val(c['cold_end_drift']) == pytest.approx(0)
+    # The hot row is not the peak: this is said too.
+    assert val(c['hot_temperature']) == 110 and val(c['peak_temperature']) == 120 and any('10 °C below the peak' in w for w in r['warnings'])
+
+
+def test_rules_are_required(tmp_path, capsys):
+    cfg = save(tmp_path/'c.json', config(source(tmp_path, 'c.csv', TTL, ramp(45)), {'actuation': ACT}))
+    base = ['propose', cfg, '--cold', '30', '--hot', '100', '--out', str(tmp_path/'o')]
+    for extra, text in ((['--cold-end-row', 'first-return'], '--hot-row'), (['--hot-row', 'peak'], '--cold-end-row'),
+                        (['--hot-row', 'shortest', '--cold-end-row', 'dwell-end'], 'hot_window_c'),
+                        (['--hot-row', 'peak', '--hot-window-c', '1', '2', '--cold-end-row', 'dwell-end'], 'length rules')):
+        assert main(base + extra) == 2 and text in capsys.readouterr().err
+
+
+def test_end_of_a_hot_hold(tmp_path):
+    rows = [(t, T, L) for t, (T, L) in enumerate([(30, 20), (75, 19), (120, 17), (119.5, 15.5), (119.8, 15), (75, 18), (30, 20)])]
+    r = by_cli(tmp_path, rows, ['--hot-row', 'hold-end', '--cold-end-row', 'first-return'])
+    c = r['results']['actuation']['cycles'][0]
+    assert c['hot'] == 'record-6' and val(c['amplitude']) == pytest.approx(25) and not c['warnings']
+
+
+def test_row_changed_by_hand_is_recorded_as_manual(tmp_path):
+    r = by_cli(tmp_path, ramp(45, lag=5), ['--hot-row', 'peak', '--cold-end-row', 'first-return'], edit=lambda s: s['items'][0].update(hot='record-50'))
+    c = r['results']['actuation']['cycles'][0]
+    assert c['row_rules'] == {'start': 'last_cold_row', 'hot': 'manual', 'end': 'first_return'}
+    assert 'Cycle 1: rows changed by hand (hot record-47 → record-50)' in r['warnings']
+    assert 'hot row: manual' in record.context(r)
+
+
+# ------------------------------------------------------------------ finding 7 and 16: cycle numbers
+
+PEAK = ['--hot-row', 'peak', '--cold-end-row', 'first-return']
+
+
+def listed(r):
+    return [(c['number'], c['included'], c['reason']) for c in r['results']['actuation']['cycles']]
+
+
+def test_missed_threshold_keeps_its_number(tmp_path, capsys):
+    rep = {'baseline_cycle': 1, 'cold_tolerance_c': 1, 'hot_tolerance_c': 1}
+    parts = [dict(up=30, dwell=5, peak=p, contraction=a) for p, a in ((120, 5), (120, 4.9), (95, 5), (120, 4.7))]
+    r = by_cli(tmp_path, chain(*parts), PEAK, analyses={'actuation': ACT, 'repeatability': rep})
+    assert listed(r) == [(1, True, ''), (2, True, ''), (3, False, 'hot threshold not reached: peak 95 °C'), (4, True, '')]
+    assert 'EXCLUDED: hot threshold not reached' in capsys.readouterr().out
+    q = r['results']['repeatability']
+    assert q['matched_cycles'] == [1, 2, 4] and val(q['trend']) == pytest.approx(-.5)       # 25, 24.5, 23.5 %: a line against 1, 2, 4 only
+
+
+def test_partial_first_and_last_cycle_are_listed_as_excluded(tmp_path):
+    rows = chain(*[dict(up=30, dwell=5)] * 4)[20:-30]          # starts at 90 °C on the way up, ends at 105 °C on the way down
+    r = by_cli(tmp_path, rows, PEAK)
+    got = listed(r)
+    assert [g[:2] for g in got] == [(1, False), (2, True), (3, True), (4, False)]
+    assert 'starts above the cold threshold' in got[0][2] and 'no return to the cold threshold' in got[3][2]
+    no(r['results']['actuation']['cycles'][0]['amplitude'], 'No cold start')
+    assert r['results']['actuation']['cycles'][3]['amplitude']['value'] == pytest.approx(25)       # heating leg is still shown
+    r = by_cli(tmp_path, rows, PEAK, confirm=['--include', '4=heating leg is complete'], name='second')
+    assert listed(r)[3] == (4, True, 'heating leg is complete (included by the owner; incomplete: no return to the cold threshold)')
+    assert main(['confirm', str(tmp_path/'second.cyc'), '--by', 'KB', '--include', '1=x']) == 2          # no cold start: cannot be included
+
+
+def test_missing_temperatures_and_small_wiggles_are_reported(tmp_path):
+    rows = chain(dict(up=30, dwell=5), dict(up=30, dwell=5, peak=40), dict(up=30, dwell=5))
+    rows = [(t, None if 28 <= t <= 32 else T, L) for t, T, L in rows]
+    cfg = config(source(tmp_path, 'g.csv', TTL, rows), {'actuation': ACT})
+    p = pipeline.propose(cfg, tmp_path, method='temperature', cold_at_or_below_c=30, hot_at_or_above_c=100, hot_row='last_at_maximum', cold_end_row='first_return')
+    assert [c['number'] for c in p['items']] == [1, 2] and '5 row(s) without a temperature inside' in p['items'][0]['notes'][0]
+    assert any('1 smaller excursion(s)' in n and '65 °C' in n for n in p['notes'])
+    p = pipeline.propose(cfg, tmp_path, method='temperature', cold_at_or_below_c=30, hot_at_or_above_c=100, count_from_c=35, hot_row='last_at_maximum',
+                         cold_end_row='first_return')
+    assert [(c['number'], c['included']) for c in p['items']] == [(1, True), (2, False), (3, True)]
+
+
+def test_manual_selection_that_skips_an_excursion_is_reported(tmp_path):
+    rows = chain(*[dict(up=30, dwell=5)] * 3)
+    src = source(tmp_path, 'm.csv', TTL, rows)
+    r, _ = pipeline.analyze(config(src, {'actuation': ACT}, cycles=cycles((1, 2, 32, 62), (2, 134, 164, 194))), tmp_path)
+    assert any('An excursion to 120 °C near record-98 is not in the selection' in w for w in r['warnings'])
+    r, _ = pipeline.analyze(config(src, {'actuation': ACT}, cycles=cycles((1, 2, 32, 62), (3, 134, 164, 194))), tmp_path)
+    assert 'Cycle number(s) 2 are not in the selection' in r['warnings']
+
+
+def test_renumbering_a_proposal_is_refused(tmp_path):
+    cfg = config(source(tmp_path, 'r.csv', TTL, chain(*[dict(up=30, dwell=5)] * 2)), {'actuation': ACT})
+    p = pipeline.propose(cfg, tmp_path, method='temperature', cold_at_or_below_c=30, hot_at_or_above_c=100, hot_row='last_at_maximum', cold_end_row='first_return')
+    p['items'][1]['number'] = 5
+    cfg['cycles'] = {**p, 'confirmed': True, 'confirmed_by': 'x'}
+    with pytest.raises(LCEError, match='was proposed as cycle 2'):
+        pipeline.analyze(cfg, tmp_path)
+
+
+def test_excluded_cycle_with_a_bad_sensor_does_not_stop_the_others(tmp_path):
+    rows = [(t, 25.0 if i == 67 else T, L) for i, (t, T, L) in enumerate(chain(*[dict(up=30, dwell=5)] * 2))]
+    sel = cycles((1, 2, 32, 62), (2, 68, 69, 128))
+    src = source(tmp_path, 'b.csv', TTL, rows)
+    with pytest.raises(LCEError, match='not warmer'):
+        pipeline.analyze(config(src, {'actuation': ACT}, cycles=sel), tmp_path)
+    sel['items'][1].update(included=False, reason='thermocouple fell off')
+    r, _ = pipeline.analyze(config(src, {'actuation': ACT}, cycles=sel), tmp_path)
+    assert listed(r) == [(1, True, ''), (2, False, 'thermocouple fell off')] and val(r['results']['actuation']['cycles'][0]['amplitude']) == pytest.approx(25)
+    assert any('Cycle 2: the hot state is not warmer' in w for w in r['warnings'])
+
+
+# ------------------------------------------------------------------ finding 8: different ramps in one repeatability value
+
+def test_unequal_ramps_are_reported_or_unmatched(tmp_path):
+    src = source(tmp_path, 'v.csv', TTL, chain(dict(up=90, dwell=20, lag=5), dict(up=15, dwell=20, lag=5)))
+    rep = {'baseline_cycle': 1, 'cold_tolerance_c': 1, 'hot_tolerance_c': 1}
+    run_ = lambda **kw: pipeline.analyze(config(src, {'actuation': ACT, 'repeatability': {**rep, **kw}}, cycles=cycles((1, 2, 92, 202), (2, 203, 218, 253))), tmp_path)[0]
+    assert any('differ in heating rate (60 to 360 °C/min)' in w for w in run_()['warnings'])
+    q = run_(rate_tolerance_pct=10)['results']['repeatability']
+    assert q['matched_cycles'] == [1] and 'heating rate 360 °C/min' in q['unmatched'][0]['reason']

@@ -73,6 +73,13 @@ def cases():
     # 16. Two clocks: V = 2t at 0, 1, .., 10 s and I = t/2 at 0, 0.5, 1.5, .., 9.5, 10 s: both straight, so ∫t² dt = 1000/3 on any rows.
     #     Clock of I late by 1 s (I = (t − 1)/2 from 1 s on): ∫1..10 t (t − 1) dt = 333 − 49.5.
     out['two_clocks'] = {'energy': float(Q(1000, 3)), 'shifted': float(Q(999, 3) - Q(99, 2))}
+    # 17. Finding 6. 30 → 120 → 30 °C at 2 °C/s, 1 s rows, then 30 s at 30 °C. L(t) = 20 − 5 (T(t − 5 s) − 30)/90 mm.
+    #     Peak row t = 45 s: T(40 s) = 110, L = 20 − 40/9 = 140/9. Shortest at t = 50 s: 15 mm. First 30 °C row t = 90 s: T(85 s) = 40, L = 20 − 5/9.
+    length = lambda t_lagged: 20 - 5 * (Q(t_lagged) - 30) / 90
+    lp, ls, le = length(110), length(120), length(40)
+    out['lag'] = {'at_peak': float(100 * (20 - lp) / 20), 'largest': float(100 * (20 - ls) / 20),
+                  'recovery_peak_first': float(100 * (le - lp) / (20 - lp)), 'recovery_shortest_first': float(100 * (le - ls) / (20 - ls)),
+                  'drift_first': float(100 * (le - 20) / 20), 'recovery_dwell': 100.0, 'rate_c_per_min': 120.0}
     return out
 
 

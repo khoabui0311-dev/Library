@@ -141,26 +141,29 @@ def ramp(n):
 def test_proposal_hot_row_rules():
     t = track(time=range(13), temperature=ramp(2))
     kw = dict(cold_at_or_below_c=31, hot_at_or_above_c=85)
-    p = C.propose_from_temperature(t, hot_row='last_at_maximum', **kw)
+    p = C.propose_from_temperature(t, hot_row='last_at_maximum', cold_end_row='first_return', **kw)
     assert [(c['number'], c['start'], c['hot'], c['end']) for c in p['items']] == [(1, 'r1', 'r4', 'r7'), (2, 'r7', 'r10', 'r13')]
-    assert C.propose_from_temperature(t, hot_row='last_in_range', **kw)['items'][0]['hot'] == 'r5'     # below the peak on a ramp
+    assert C.propose_from_temperature(t, hot_row='last_in_range', cold_end_row='first_return', **kw)['items'][0]['hot'] == 'r5'     # below the peak on a ramp
     with pytest.raises(LCEError, match='proposal'):
         C.check_selection(t, p)
 
 
 def test_proposal_flags_ambiguous_and_unfinished():
     t = track(time=range(9), temperature=[30, 120, 60, 119, 30, 60, 120, None, 90])
-    p = C.propose_from_temperature(t, cold_at_or_below_c=31, hot_at_or_above_c=100, hot_row='last_at_maximum')
-    assert 're-entered 1 time' in p['items'][0]['notes'][0] and p['items'][1]['end'] is None and len(p['notes']) == 2
-    assert C.propose_from_temperature(t, cold_at_or_below_c=31, hot_at_or_above_c=200, hot_row='last_at_maximum')['items'] == []
+    p = C.propose_from_temperature(t, cold_at_or_below_c=31, hot_at_or_above_c=100, hot_row='last_at_maximum', cold_end_row='first_return')
+    first, second = p['items']
+    assert 're-entered 1 time' in first['notes'][0] and first['included']
+    assert second['end'] is None and second['included'] is False and 'no return' in second['reason'] and '1 row(s) without' in second['notes'][0]
+    far = C.propose_from_temperature(t, cold_at_or_below_c=31, hot_at_or_above_c=200, hot_row='last_at_maximum', cold_end_row='first_return')
+    assert [c['included'] for c in far['items']] == [False, False] and 'not reached: peak 120' in far['items'][0]['reason']
 
 
 def test_marker_proposal():
     t = track(temperature=[30, 120, 30, 25, 30, 120, 30], cycle_marker=[4, 4, 4, 0, 7, 7, 7])
-    assert [(c['number'], c['hot']) for c in C.propose_from_marker(t)['items']] == [(4, 'r2'), (7, 'r6')]
+    assert [(c['number'], c['hot']) for c in C.propose_from_marker(t, hot_row='last_at_maximum')['items']] == [(4, 'r2'), (7, 'r6')]
     for m in ([1, 1, 1, 2, 1, 1, 1], [2, 2, 2, 0, 1, 1, 1], [1, 1.5, 1, 1, 1, 1, 1]):
         with pytest.raises(LCEError):
-            C.propose_from_marker(track(temperature=[30, 120, 30, 25, 30, 120, 30], cycle_marker=m))
+            C.propose_from_marker(track(temperature=[30, 120, 30, 25, 30, 120, 30], cycle_marker=m), hot_row='last_at_maximum')
 
 
 @pytest.mark.parametrize('items', [[cyc(1, 1, 4, 7), cyc(1, 7, 10, 13)], [cyc(1, 1, 4, 8), cyc(2, 7, 10, 13)], [cyc(1, 4, 1, 7)],
@@ -185,7 +188,7 @@ REP = {'baseline_cycle': 2, 'cold_tolerance_c': 1, 'hot_tolerance_c': 1}
 
 def test_twenty_cycles_excluding_1_and_11():
     t, amp = twenty()
-    p = C.propose_from_temperature(t, cold_at_or_below_c=31, hot_at_or_above_c=100, hot_row='last_at_maximum')
+    p = C.propose_from_temperature(t, cold_at_or_below_c=31, hot_at_or_above_c=100, hot_row='last_at_maximum', cold_end_row='first_return')
     s = C.confirm(p, confirmed_by='owner', exclude=[{'number': 1, 'reason': 'conditioning'}, {'number': 11, 'reason': 'slip'}])
     assert p['confirmed'] is False and p['items'][0]['included']                 # the proposal itself is untouched
     rows, curves = run(t, settings(), s)

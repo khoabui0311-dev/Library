@@ -97,5 +97,14 @@
  "two_clocks": {
   "energy": 333.3333333333333,
   "shifted": 283.5
+ },
+ "lag": {
+  "at_peak": 22.22222222222222,
+  "largest": 25.0,
+  "recovery_peak_first": 87.5,
+  "recovery_shortest_first": 88.88888888888889,
+  "drift_first": -2.7777777777777777,
+  "recovery_dwell": 100.0,
+  "rate_c_per_min": 120.0
  }
 }

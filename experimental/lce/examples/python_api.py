@@ -13,7 +13,7 @@ track = build_track('demo', [f'row-{i}' for i in range(1, 8)], {
     'time': {'values': [0, 1, 2, 3, 4, 5, 6], 'unit': 'min', 'origin': 'measured'},
     'temperature': {'values': T, 'unit': 'degC', 'origin': 'measured'},
     'length': {'values': L, 'unit': 'mm', 'origin': 'measured'}})
-proposal = cycles.propose_from_temperature(track, cold_at_or_below_c=31, hot_at_or_above_c=100, hot_row='last_at_maximum')
+proposal = cycles.propose_from_temperature(track, cold_at_or_below_c=31, hot_at_or_above_c=100, hot_row='last_at_maximum', cold_end_row='first_return')
 selection = cycles.check_selection(track, cycles.confirm(proposal, confirmed_by='you, after looking at the curve'))
 length, state, _ = gauge_length(track, {'source': 'length'})
 gaps = {'max_gap_s': 90}
