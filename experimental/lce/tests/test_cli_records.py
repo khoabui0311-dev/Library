@@ -83,7 +83,9 @@ def test_stale_and_damaged(demo, tmp_path):
     sel = pipeline.load_json(d/'cycles20.cycles.json')
     sel['items'][4].update(included=False, reason='later doubt')
     (d/'cycles20.cycles.json').write_text(json.dumps(sel), encoding='utf-8')
-    assert record.check(r, d, cfg) == {'status': 'stale', 'reasons': ['The cycle selection has changed']}
+    got = record.check(r, d, cfg)
+    assert got['status'] == 'stale' and got['reasons'] == ['The cycle selection has changed'] and got['not_checked'] == []
+    assert record.check(r, d)['status'] == 'current' and 'config' in record.check(r, d)['not_checked'][0]
     raw = (d/'cycles20.csv').read_text()
     (d/'cycles20.csv').write_text(raw.replace('30.000000', '30.100000', 1))
     assert 'cycles20.csv has changed' in record.check(r, d)['reasons'][0]
@@ -186,8 +188,8 @@ def test_comparison_counts_specimens(demo):
 
 
 def test_unknown_condition_is_not_matched():
-    rec = {'specimen_id': 'a', 'sample_id': 's', 'material_class': 'IPN', 'synthetic': True, 'conditions': {},
-           'cycles': [{'number': 1, 'value': 3.0, 'included': True, 'reason': ''}]}
+    rec = {'specimen_id': 'a', 'sample_id': 's', 'material_class': 'IPN', 'synthetic': True, 'conditions': {}, 'basis': {},
+           'cycles': [{'number': 1, 'value': 3.0, 'included': True, 'reason': '', 'conditions': {}, 'basis': {}}]}
     s = {'metric': 'm', 'unit': '%', 'reference_conditions': {'load_mpa': 1}, 'tolerances': {'load_mpa': 0}, 'cycles': 'all_included'}
     r = compare([rec], s)
     assert not r['groups'] and 'not recorded' in r['unmatched'][0]['reason']

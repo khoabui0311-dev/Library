@@ -80,6 +80,11 @@ def cases():
     out['lag'] = {'at_peak': float(100 * (20 - lp) / 20), 'largest': float(100 * (20 - ls) / 20),
                   'recovery_peak_first': float(100 * (le - lp) / (20 - lp)), 'recovery_shortest_first': float(100 * (le - ls) / (20 - ls)),
                   'drift_first': float(100 * (le - 20) / 20), 'recovery_dwell': 100.0, 'rate_c_per_min': 120.0}
+    # 18. Findings 2 to 4. L = 20 − 5 (T − 30)/90 mm: contraction 25 (T − 30)/90 % at the peak. Peaks 140, 120, 100 °C.
+    out['peaks'] = {str(t): float(Q(25) * (t - 30) / 90) for t in (140, 120, 100)}
+    #     Specimens a, b from film 1 and c from film 2 with 24, 26 and 31 %: specimen mean 27, SD √((9 + 1 + 16)/2);
+    #     film means 25 and 31: mean 28, SD √((9 + 9)/1).
+    out['nested'] = {'mean': 27.0, 'sd': math.sqrt(13), 'sample_mean': 28.0, 'sample_sd': math.sqrt(18)}
     return out
 
 

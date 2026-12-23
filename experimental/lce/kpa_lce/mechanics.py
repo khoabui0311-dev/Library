@@ -75,6 +75,9 @@ def blocking(track, settings, *, geometry=None, flags=(), measurement_kind, leng
            'force_zero': result(zero, 'N', 'force_zero_v1', zs, detail=zinfo),
            'preload': result(pre, 'N', 'force_zero_v1', ps, detail=pinfo)}
     i = np.flatnonzero((t >= t0) & (t <= t1) & (T >= c0) & (T <= c1) & ~np.isnan(F))
+    if len(i):
+        out['window_rows'] = [track.row_ids[i[0]], track.row_ids[i[-1]]]
+        out['window_temperature_c'] = [float(T[i].min()), float(T[i].max())]
     why = _refused(flags) or ('' if len(i) else 'No complete row inside both the time and the temperature window')
     held = None
     if not why:
@@ -177,6 +180,7 @@ def work(track, cycles, settings, *, length=None, length_state=None, geometry=No
         conf, area, L0 = choice(settings['reference_configuration'], 'work.reference_configuration', CONFIGURATIONS), \
             cross_section(geometry), settings['reference_length_mm']
         dd, vol = 'work_density_v1', None
+        out['reference_configuration'], out['force'] = conf, 'measured' if mode == 'column' else 'declared constant'
         if not available(area):
             why = area['reason']
         elif area['configuration'] != conf:
@@ -213,7 +217,7 @@ def work(track, cycles, settings, *, length=None, length_state=None, geometry=No
             unavailable('kJ/m³', dd, why)
 
     for c in cycles:
-        row = {k: c[k] for k in ('number', 'included', 'reason')}
+        row = {**{k: c[k] for k in ('number', 'included', 'reason')}, 'row_rules': c['rules']}
         for name, a, b in (('start_to_turn', c['s'], c['h']), ('turn_to_end', c['h'], c['e']), ('loop', c['s'], c['e'])):
             if refused or a is None or b is None:
                 got, no = None, refused or f'Incomplete cycle: no {"start" if a is None else "end"} row'

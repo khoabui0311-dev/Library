@@ -42,14 +42,17 @@ def _cycle_table(record):
     return table(head, rows)
 
 
+def _from_record(record):
+    out = {'summary.csv': table(['quantity', 'value', 'unit', 'state', 'definition', 'reason'],
+                                [[p, q['value'], q['unit'], q['state'], q['definition'], q.get('reason')] for p, q in walk(record['results'])]),
+           'context.txt': context(record).encode('utf-8')}
+    c = _cycle_table(record)
+    return {**out, 'cycles.csv': c} if c else out
+
+
 def files(record, figures):
     """Every output file as bytes, so that the content is fixed before anything is written."""
-    out = {}
-    out['summary.csv'] = table(['quantity', 'value', 'unit', 'state', 'definition', 'reason'],
-                               [[p, q['value'], q['unit'], q['state'], q['definition'], q.get('reason')] for p, q in walk(record['results'])])
-    c = _cycle_table(record)
-    if c:
-        out['cycles.csv'] = c
+    out = _from_record(record)
     specs = []
     for f in figures:
         name = f'series/{f["figure_id"]}.csv'
@@ -61,7 +64,6 @@ def files(record, figures):
             {'label': s['label'], 'points': len(s['x']), 'state': s['state'], 'connect': s['connect']} for s in f['series']]})
     out['figures.json'] = json.dumps({'schema': 'kpa-lce-figures-1', 'record_sha256': record['record_sha256'], 'figures': specs},
                                      ensure_ascii=False, indent=1, allow_nan=False).encode('utf-8')
-    out['context.txt'] = context(record).encode('utf-8')
     out['result.json'] = json.dumps(record, ensure_ascii=False, indent=1, allow_nan=False).encode('utf-8')
     out['files.json'] = json.dumps({'schema': 'kpa-lce-files-1', 'record_sha256': record['record_sha256'],
                                     'files': {k: hashlib.sha256(v).hexdigest() for k, v in out.items()}}, indent=1).encode('utf-8')
@@ -90,24 +92,58 @@ def reopen(folder):
     """The saved record, after its digest and schema are checked."""
     record = load_json(Path(folder)/'result.json')
     if not isinstance(record, dict) or record.get('schema') != RESULT_SCHEMA:
-        raise LCEError(f'{folder}: not a {RESULT_SCHEMA} record')
+        raise LCEError(f'{folder}: not a {RESULT_SCHEMA} record. Results of an earlier version must be analyzed again')
     body = {k: v for k, v in record.items() if k != 'record_sha256'}
     if tool('kpa_table_import').digest(body) != record.get('record_sha256'):
         raise LCEError(f'{folder}: the record was changed after it was saved')
     return record
 
 
+def damaged_files(folder):
+    """Files that are missing, changed, or not listed. Tables that follow from the record are also written again and compared."""
+    folder = Path(folder)
+    record, listed = reopen(folder), load_json(folder/'files.json')
+    out = [] if listed.get('record_sha256') == record['record_sha256'] else ['files.json belongs to another record']
+    listed = listed['files']
+    need = {'summary.csv', 'context.txt', 'figures.json', 'result.json'} | ({'cycles.csv'} if 'actuation' in record['results'] else set())
+    try:
+        need |= {f['data'] for f in load_json(folder/'figures.json')['figures']}
+    except (LCEError, OSError, KeyError, TypeError) as exc:
+        out.append(f'figures.json: {exc}')
+    out += [f'{n} is missing or was changed' for n, h in listed.items()
+            if not (folder/n).is_file() or hashlib.sha256((folder/n).read_bytes()).hexdigest() != h]
+    out += [f'{n} is not listed in files.json' for n in sorted(need - set(listed))]
+    if not out and record['manifest']['tool']['code_sha256'] == code_digest():
+        out += [f'{n} does not follow from result.json' for n, v in _from_record(record).items() if (folder/n).read_bytes() != v]
+    return out
+
+
+def check_comparison(path):
+    """Is a saved comparison unchanged, and are the results it used still the same?"""
+    path, bad = Path(path), []
+    c = load_json(path)
+    if tool('kpa_table_import').digest({k: v for k, v in c.items() if k != 'comparison_sha256'}) != c.get('comparison_sha256'):
+        return {'status': 'damaged', 'reasons': [f'{path.name} was changed after it was saved'], 'not_checked': []}
+    for r in c['inputs']:
+        try:
+            if reopen(Path(path.parent)/c['records_relative_to']/r['record'])['record_sha256'] != r['record_digest']:
+                bad.append(f'{r["record"]} was analyzed again after this comparison')
+        except (LCEError, OSError) as exc:
+            bad.append(f'{r["record"]}: {exc}')
+    if c['tool_version'] != VERSION or c['code_sha256'] != code_digest():
+        bad.append('The analysis code has changed')
+    return {'status': 'stale' if bad else 'current', 'reasons': bad, 'not_checked': ['The data files of each result: run check on each result folder']}
+
+
 def check(folder, data_dir, config_path=None):
-    """{'status': 'current' | 'stale' | 'damaged' | 'source_missing', 'reasons': [...]}"""
+    """{'status': 'current' | 'stale' | 'damaged' | 'source_missing', 'reasons': [...], 'not_checked': [...]}"""
     folder = Path(folder)
     try:
-        record = reopen(folder)
-        listed = load_json(folder/'files.json')['files']
-    except (LCEError, OSError, KeyError, TypeError) as exc:
-        return {'status': 'damaged', 'reasons': [str(exc)]}
-    bad = [n for n, h in listed.items() if not (folder/n).is_file() or hashlib.sha256((folder/n).read_bytes()).hexdigest() != h]
+        record, bad = reopen(folder), damaged_files(folder)
+    except (LCEError, OSError, KeyError, TypeError, AttributeError) as exc:
+        return {'status': 'damaged', 'reasons': [str(exc)], 'not_checked': []}
     if bad:
-        return {'status': 'damaged', 'reasons': [f'{n} is missing or was changed' for n in bad]}
+        return {'status': 'damaged', 'reasons': bad, 'not_checked': []}
     m, stale, gone = record['manifest'], [], []
     for s in m['sources']:
         p = Path(data_dir)/s['file']
@@ -129,7 +165,8 @@ def check(folder, data_dir, config_path=None):
             if not p.is_file() or load_json(p) != m['cycle_selection']:
                 stale.append('The cycle selection has changed')
     status = 'source_missing' if gone else 'stale' if stale else 'current'
-    return {'status': status, 'reasons': gone + stale}
+    return {'status': status, 'reasons': gone + stale,
+            'not_checked': [] if config_path else ['The config and the cycle file: pass --config to check them']}
 
 
 def _fmt(q):

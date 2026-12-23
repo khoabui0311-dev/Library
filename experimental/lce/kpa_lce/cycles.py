@@ -382,15 +382,26 @@ def repeatability(cycles, settings):
 
 
 def between_specimens(records, unit='%'):
-    """records: [{'specimen_id', 'values': [cycle values]}]. n is the number of specimens, never of cycles."""
+    """records: [{'specimen_id', 'values': [cycle values], optional 'sample_id', 'states'}]. n counts specimens, never cycles.
+
+    Specimens cut from one sample are listed together, with statistics that count each sample once.
+    """
     if not records:
         raise LCEError('No specimens to summarise')
     ids = [r['specimen_id'] for r in records]
     if len(set(ids)) != len(ids):
         raise LCEError('A specimen appears twice: combine its cycles first; repeated cycles are not specimens')
-    per = [{'specimen_id': r['specimen_id'], 'n_cycles': len(r['values']),
+    per = [{'specimen_id': r['specimen_id'], 'sample_id': r.get('sample_id'), 'n_cycles': len(r['values']),
             'mean': statistics.fmean([number(v, 'cycle value') for v in r['values']])} for r in records if r['values']]
     if len(per) != len(records):
         raise LCEError('Every specimen needs at least one value')
-    return {'specimens': per, **_spread([p['mean'] for p in per], unit, 'between_specimen_v1', [],
-                                        'independent specimens (one mean value each)')}
+    states, d = [x for r in records for x in r.get('states', [])], 'between_specimen_v1'
+    out = {'specimens': per, **_spread([p['mean'] for p in per], unit, d, states, 'specimens (one mean value each)')}
+    samples = {}
+    for p in per:
+        samples.setdefault(p['sample_id'] or p['specimen_id'], []).append(p)
+    out['n_samples'], out['samples'] = len(samples), {k: [p['specimen_id'] for p in v] for k, v in samples.items()}
+    if len(samples) < len(per):
+        out['between_samples'] = _spread([statistics.fmean(p['mean'] for p in v) for v in samples.values()], unit, d, states,
+                                         'samples (one mean value each)')
+    return out

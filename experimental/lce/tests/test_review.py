@@ -329,3 +329,163 @@ def test_unequal_ramps_are_reported_or_unmatched(tmp_path):
     assert any('differ in heating rate (60 to 360 °C/min)' in w for w in run_()['warnings'])
     q = run_(rate_tolerance_pct=10)['results']['repeatability']
     assert q['matched_cycles'] == [1] and 'heating rate 360 °C/min' in q['unmatched'][0]['reason']
+
+
+# ------------------------------------------------------------------ findings 2 to 4: comparison
+
+def specimen(folder, sid, peaks, contraction=5.0, analyses=None, kind='free_actuation', src=None, rows=None, **kw):
+    """One saved result; every cycle has 66 rows: 30 s up, 30 s down, 5 s cold."""
+    src = src or source(folder, f'{sid}.csv', TTL, rows or chain(*[dict(up=30, dwell=5, peak=p, contraction=contraction) for p in peaks]))
+    kw.setdefault('cycles', cycles(*[(i + 1, 2 + 66 * i, 32 + 66 * i, 62 + 66 * i) for i in range(len(peaks))]))
+    record.save(*pipeline.analyze(config(src, analyses or {'actuation': ACT}, kind, sid, **kw), folder), folder/sid)
+    return sid
+
+
+def comparison(folder, records, which, metric='contraction_cold_pct', ref=(('hot_temperature_c', 120, 1),), **kw):
+    return run_compare({'schema': 'kpa-lce-compare-1', 'records': records, 'metric': metric, 'reference_conditions': {k: v for k, v, _ in ref},
+                        'tolerances': {k: t for k, _, t in ref}, 'cycles': which, **kw}, folder)
+
+
+def test_each_compared_cycle_must_meet_the_condition(tmp_path, ref):
+    names = [specimen(tmp_path, 'A', [140, 100]), specimen(tmp_path, 'B', [120, 120], rows=chain(*[dict(up=30, dwell=5)] * 2))]
+    c = comparison(tmp_path, names, [1])
+    assert [u['specimen_id'] for u in c['unmatched']] == ['A'] and 'hot_temperature_c = 140, reference 120 ± 1' in c['unmatched'][0]['reason']
+    assert c['groups']['LCE']['n'] == 1 and val(c['groups']['LCE']['mean']) == pytest.approx(ref['peaks']['120'])
+    no(c['groups']['LCE']['sd'], 'n = 1')
+    c = comparison(tmp_path, names, 'all_included')
+    assert {i['specimen_id'] for i in c['individual']} == {'B'}
+    # Values that were not used are listed with value and reason.
+    a = [x for x in c['excluded_values'] if x['specimen_id'] == 'A']
+    assert [x['value'] for x in a] == pytest.approx([ref['peaks']['140'], ref['peaks']['100']]) and 'hot_temperature_c = 100' in a[1]['reason']
+
+
+def test_only_the_matching_cycles_of_a_specimen_are_used(tmp_path, ref):
+    names = [specimen(tmp_path, 'A', [140, 120]), specimen(tmp_path, 'B', [120, 120], 4.5)]
+    c = comparison(tmp_path, names, 'all_included')
+    g = c['groups']['LCE']
+    assert g['n'] == 2 and {p['specimen_id']: p['n_cycles'] for p in g['specimens']} == {'A': 1, 'B': 2} and not c['unmatched']
+    assert val(g['mean']) == pytest.approx((25 + 22.5) / 2) and any('do not meet the conditions' in w for w in c['warnings'])
+
+
+BLOCK = {'force_zero': {'mode': 'declared', 'force_n': 0}, 'preload': {'mode': 'declared', 'force_n': 0}, 'time_window_s': [0, 30],
+         'temperature_window_c': [30, 120], 'length_tolerance_pct': .5, 'programmed_strain_pct': None, 'gaps': {'max_gap_s': 2}}
+
+
+def blocked(folder, sid, statistic, configuration, top=.5):
+    src = source(folder, f'{sid}.csv', ('time', 'temperature', 'force'), [(t, 30 + 3 * t, top * t / 30) for t in range(31)])
+    return specimen(folder, sid, [], analyses={'blocking': {**BLOCK, 'statistic': statistic}}, kind='blocked', src=src, cycles=None,
+                    geometry={'width_mm': 5, 'thickness_mm': .4, 'configuration': configuration}, conditions={'peak_c': 120})
+
+
+def test_different_definitions_are_never_pooled(tmp_path):
+    names = [blocked(tmp_path, 'P', 'max', 'programmed'), blocked(tmp_path, 'Q', 'mean', 'hot', .52), blocked(tmp_path, 'R', 'max', 'programmed', .54)]
+    kw = dict(metric='blocking_stress_mpa', ref=(('peak_c', 120, 1),))
+    with pytest.raises(LCEError, match='area_configuration.*statistic'):
+        comparison(tmp_path, names, 'all_included', **kw)
+    c = comparison(tmp_path, names, 'all_included', reference_basis={'statistic': 'max', 'area_configuration': 'programmed'}, **kw)
+    assert c['groups']['LCE']['n'] == 2 and "statistic is 'mean', not 'max'" in c['unmatched'][0]['reason']
+    assert c['basis']['statistic'] == 'max' and c['basis']['area_configuration'] == 'programmed' and c['basis']['held_length'] == 'declared'
+    # The owner may accept a difference, by name and with a reason; it stays visible.
+    names = [names[0], blocked(tmp_path, 'S', 'mean', 'programmed', .56)]
+    c = comparison(tmp_path, names, 'all_included', accept_basis_differences={'statistic': 'flat plateau, both agree within 1 %'}, **kw)
+    assert c['basis']['statistic'] == ['max', 'mean'] and any('accepted by the owner' in w for w in c['warnings'])
+
+
+def test_different_hot_row_rules_are_never_pooled(tmp_path):
+    rows = chain(dict(up=30, dwell=5, lag=3))
+    out = []
+    for sid, rule in (('A', ['peak']), ('B', ['shortest', '--hot-window-c', '90', '125'])):
+        by_cli(tmp_path, [(t, T, L - (sid == 'B') * .1) for t, T, L in rows], ['--hot-row', *rule, '--cold-end-row', 'first-return'], name=sid)
+        d = json.loads((tmp_path/f'{sid}.json').read_text())
+        d['specimen']['specimen_id'] = sid
+        record.save(*pipeline.analyze(d, tmp_path), tmp_path/f'{sid}.r')
+        out.append(f'{sid}.r')
+    ref_ = (('peak_temperature_c', 120, 1),)
+    with pytest.raises(LCEError, match='hot row rule: last_at_maximum .* shortest_in_window temp_c|hot row rule: last_at_maximum .* shortest_in_window'):
+        comparison(tmp_path, out, 'all_included', ref=ref_)
+    # The largest contraction does not depend on the hot row, so it can be compared.
+    assert comparison(tmp_path, out, 'all_included', metric='largest_contraction_cold_pct', ref=ref_)['groups']['LCE']['n'] == 2
+
+
+def test_one_recording_is_one_specimen(tmp_path):
+    a = specimen(tmp_path, 'A', [120, 120])
+    same = pipeline.load_json(tmp_path/'A'/'result.json')['manifest']['config']['source']
+    copies = [specimen(tmp_path, 'same-file', [120, 120], src=same)]
+    rows = chain(*[dict(up=30, dwell=5)] * 2)
+    copies.append(specimen(tmp_path, 'saved-again', [120, 120], src=source(tmp_path, 'again.csv', TTL, [(t + 1000, T, L) for t, T, L in rows])))
+    copies.append(specimen(tmp_path, 'cut-out', [120], src=source(tmp_path, 'cut.csv', TTL, rows[:66])))
+    copies.append(specimen(tmp_path, 'other-rows', [120, 120], src=same, cycles=cycles((1, 2, 31, 63))))
+    for c in copies:
+        with pytest.raises(LCEError, match='One recording is one specimen'):
+            comparison(tmp_path, [a, c], [1], ref=(('hot_temperature_c', 120, 5),))
+
+
+def test_two_specimens_in_one_file_are_kept(tmp_path):
+    rows = [(t, T, L, 20 - .9 * (20 - L)) for t, T, L in chain(dict(up=30, dwell=5))]
+    with open(tmp_path/'both.csv', 'w') as f:
+        f.write('Time (s),Temperature (degC),Length 1 (mm),Length 2 (mm)\n' + '\n'.join(','.join(map(str, r)) for r in rows))
+    base = source(tmp_path, 'x.csv', TTL, [(0, 30, 20)])
+    for k in (1, 2):
+        cols = [*base['columns'][:2], {**base['columns'][2], 'column': f'Length {k} (mm)'}]
+        specimen(tmp_path, f'S{k}', [120], src={**base, 'file': 'both.csv', 'columns': cols})
+    g = comparison(tmp_path, ['S1', 'S2'], [1])['groups']['LCE']
+    assert g['n'] == 2 and val(g['mean']) == pytest.approx(23.75)
+    # Two specimens one after the other in one column: allowed, but reported.
+    src = source(tmp_path, 'long.csv', TTL, chain(dict(up=30, dwell=5), dict(up=30, dwell=5, contraction=4.5)))
+    specimen(tmp_path, 'T1', [120], src=src)
+    specimen(tmp_path, 'T2', [120], src=src, cycles=cycles((1, 68, 98, 128)))
+    c = comparison(tmp_path, ['T1', 'T2'], [1])
+    assert c['groups']['LCE']['n'] == 2 and any('different rows of one recorded column' in w for w in c['warnings'])
+
+
+def test_specimens_and_samples_are_counted_separately(tmp_path, ref):
+    for sid, film, pct in (('a', 'film-1', 24), ('b', 'film-1', 26), ('c', 'film-2', 31)):
+        specimen(tmp_path, sid, [120], contraction=pct / 5, sample=film)
+    c = comparison(tmp_path, ['a', 'b', 'c'], [1])
+    g, x = c['groups']['LCE'], ref['nested']
+    assert (g['n'], g['n_samples'], g['samples']) == (3, 2, {'film-1': ['a', 'b'], 'film-2': ['c']})
+    assert [val(g['mean']), val(g['sd'])] == pytest.approx([x['mean'], x['sd']])
+    assert [val(g['between_samples'][k]) for k in ('mean', 'sd')] == pytest.approx([x['sample_mean'], x['sample_sd']]) and g['between_samples']['n'] == 2
+    assert any('3 specimens come from 2 sample(s)' in w for w in c['warnings']) and c['individual'][0]['sample_id'] == 'film-1'
+
+
+def test_conditions_nobody_asked_about_are_reported(tmp_path):
+    specimen(tmp_path, 'slow', [120], rows=ramp(90, lag=5), cycles=cycles((1, 2, 92, 212)))
+    specimen(tmp_path, 'fast', [120], rows=ramp(15, lag=5), cycles=cycles((1, 2, 17, 62)))
+    c = comparison(tmp_path, ['slow', 'fast'], [1])
+    assert any('heating_rate_c_per_min is not a declared condition but ranges from 60 to 360' in w for w in c['warnings'])
+    c = comparison(tmp_path, ['slow', 'fast'], [1], ref=(('hot_temperature_c', 120, 1), ('heating_rate_c_per_min', 60, 6)))
+    assert [u['specimen_id'] for u in c['unmatched']] == ['fast']
+
+
+# ------------------------------------------------------------------ saved files
+
+def test_removed_file_entry_and_edited_table_are_damage(tmp_path):
+    specimen(tmp_path, 'A', [120])
+    import hashlib
+    table, listing = tmp_path/'A'/'cycles.csv', tmp_path/'A'/'files.json'
+    table.write_bytes(table.read_bytes().replace(b',25.0,', b',26.0,'))
+    files = json.loads(listing.read_text())
+    for change in (lambda d: d.pop('cycles.csv'), lambda d: d.update({'cycles.csv': hashlib.sha256(table.read_bytes()).hexdigest()})):
+        change(files['files'])
+        listing.write_text(json.dumps(files))
+        assert record.check(tmp_path/'A', tmp_path)['status'] == 'damaged'
+    with pytest.raises(LCEError, match='damaged'):
+        comparison(tmp_path, ['A'], [1])
+
+
+def test_saved_comparison_can_be_checked(tmp_path, capsys):
+    specimen(tmp_path, 'A', [120])
+    specimen(tmp_path, 'B', [120], 4.5)
+    (tmp_path/'out').mkdir()
+    cfg = save(tmp_path/'c.json', {'schema': 'kpa-lce-compare-1', 'records': ['A', 'B'], 'metric': 'contraction_cold_pct', 'cycles': [1],
+                                   'reference_conditions': {'hot_temperature_c': 120}, 'tolerances': {'hot_temperature_c': 1}})
+    out = tmp_path/'out'/'c.json'
+    assert main(['compare', cfg, '--out', str(out)]) == 0 and 'hot row rule = manual' in capsys.readouterr().out
+    assert main(['check', str(out)]) == 0
+    r, figs = pipeline.analyze(config(source(tmp_path, 'B2.csv', TTL, chain(dict(up=30, dwell=5, contraction=4))), {'actuation': ACT}, specimen='B',
+                                      cycles=cycles((1, 2, 32, 62))), tmp_path)
+    record.save(r, figs, tmp_path/'B', replace=True)
+    assert main(['check', str(out)]) == 1 and 'B was analyzed again' in capsys.readouterr().out
+    out.write_text(out.read_text(encoding='utf-8').replace('25.0', '26.0'), encoding='utf-8')
+    assert record.check_comparison(out)['status'] == 'damaged'

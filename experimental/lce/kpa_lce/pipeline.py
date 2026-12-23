@@ -1,4 +1,5 @@
 """Config → import → analysis → one deterministic record and figure-ready series. No clock, network or hidden default."""
+import hashlib
 import json
 import platform
 from pathlib import Path as File
@@ -10,7 +11,7 @@ from ._library import code_digest, identity, tool
 from .contract import (CHANNELS, MEASUREMENT_KINDS, build_track, check_flags, check_specimen, gauge_length)
 from .quantities import (STATES, LCEError, available, choice, keys, number, qualification, result, walk)
 
-CONFIG_SCHEMA, RESULT_SCHEMA = 'kpa-lce-config-1', 'kpa-lce-result-1'
+CONFIG_SCHEMA, RESULT_SCHEMA = 'kpa-lce-config-1', 'kpa-lce-result-2'
 DEFINITIONS = {k: v for m in (actuation, cyc, stability, mechanics, electro) for k, v in m.DEFINITIONS.items()}
 DEFINITIONS.update({
     'cross_section_v1': 'Width × thickness, π·d²/4 or the declared area, in the declared configuration.',
@@ -147,6 +148,26 @@ def _selection(config, base, track, sources):
     if pinned and pinned != sources[0]['dataset_sha256']:
         raise LCEError('The cycles were selected on different data (source or mapping changed). Propose and review them again')
     return sel, checked
+
+
+def _print_of(values):
+    """SHA-256 of recorded values to 1e-9, or None for a constant signal, which different specimens may share."""
+    v = np.round(values, 9) + 0.0
+    return None if not len(v) or np.isnan(v).all() or np.nanmin(v) == np.nanmax(v) else hashlib.sha256(v.astype('<f8').tobytes()).hexdigest()
+
+
+def fingerprints(config, track, sources, cy, blocking_rows):
+    """Which recorded values each cycle rests on, so that a comparison can recognise one recording under two names."""
+    def one(name, a, b):
+        at = next(((s['sha256'], c['number']) for s in sources for c in s['columns'] if c['channel'] == name), None)
+        v = track.data[name]
+        return {'channel': name, 'rows': [int(a), int(b)], 'cycle_sha256': _print_of(v[a:b + 1]), 'column_sha256': whole[name],
+                'file_column': None if at is None else [at[0], at[1]]}
+    signal = (config.get('length_source') or {}).get('source') or ('strain' if 'strain' in track.data else None)
+    whole = {n: _print_of(track.data[n]) for n in {signal, 'force'} if n in track.data}
+    return {'cycles': {str(c['number']): one(signal, c['s'], c['h'] if c['e'] is None else c['e']) for c in cy or []
+                       if c['s'] is not None} if signal in track.data else {},
+            'blocking': None if blocking_rows is None else one('force', *blocking_rows)}
 
 
 def analyze(config, base='.'):
@@ -306,6 +327,8 @@ def analyze(config, base='.'):
             'specimen': config['specimen'], 'conditions': config.get('conditions') or {}, 'sources': sources,
             'masked_rows': [{'row': k, 'reason': v} for k, v in track.excluded.items()],
             'config': config, 'config_sha256': digest(config), 'cycle_selection': sel, 'definitions': {k: DEFINITIONS[k] for k in used},
+            'fingerprints': fingerprints(config, track, sources, cy, None if 'window_rows' not in R.get('blocking', {}) else
+                                         [track.row(r) for r in R['blocking']['window_rows']]),
             'cycle_rules': None if sel is None else {k: DEFINITIONS[k] for k in ('hot_row_rules_v1', 'cold_end_rules_v1') +
                                                      ((sel['definition'],) if sel.get('definition') in DEFINITIONS else ())},
             'evidence_states': STATES,

@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import sys
 import tempfile
 import time
@@ -9,19 +10,24 @@ import warnings
 from pathlib import Path
 
 from . import VERSION, compare as cmp, cycles as cyc, pipeline, record, synthetic
-from ._library import tool
+from ._library import code_digest, tool
 from .quantities import LCEError, available, keys
 
 HOT = {'peak': 'last_at_maximum', 'hold-end': 'last_in_range', 'shortest': 'shortest_in_window', 'longest': 'longest_in_window'}
 COLD_END = {'first-return': 'first_return', 'dwell-end': 'end_of_dwell'}
+# metric: (analysis, unit, value of one cycle, names of the row rules that define it)
 METRICS = {
-    'contraction_cold_pct': ('actuation', '%', lambda c: c['contraction'].get('cold')),
-    'contraction_hot_pct': ('actuation', '%', lambda c: c['contraction'].get('hot')),
-    'recovery_pct': ('actuation', '%', lambda c: c['recovery']),
-    'output_density_kj_m3': ('work', 'kJ/m³', lambda c: c['start_to_turn'].get('output_density')),
-    'loop_output_density_kj_m3': ('work', 'kJ/m³', lambda c: c['loop'].get('output_density')),
-    'blocking_stress_mpa': ('blocking', 'MPa', None),
+    'contraction_cold_pct': ('actuation', '%', lambda c: c['contraction'].get('cold'), ('hot',)),
+    'contraction_hot_pct': ('actuation', '%', lambda c: c['contraction'].get('hot'), ('hot',)),
+    'largest_contraction_cold_pct': ('actuation', '%', lambda c: c['contraction'].get('largest_cold'), ('end',)),
+    'recovery_pct': ('actuation', '%', lambda c: c['recovery'], ('hot', 'end')),
+    'dwell_recovery_pct': ('actuation', '%', lambda c: (c.get('cold_dwell') or {}).get('recovery'), ('hot',)),
+    'output_density_kj_m3': ('work', 'kJ/m³', lambda c: c['start_to_turn'].get('output_density'), ('hot',)),
+    'loop_output_density_kj_m3': ('work', 'kJ/m³', lambda c: c['loop'].get('output_density'), ('end',)),
+    'blocking_stress_mpa': ('blocking', 'MPa', None, ()),
 }
+CYCLE_CONDITIONS = {'hot_temperature': 'hot_temperature_c', 'cold_temperature': 'cold_temperature_c', 'peak_temperature': 'peak_temperature_c',
+                    'heating_rate': 'heating_rate_c_per_min', 'time_to_hot': 'time_to_hot_s'}
 
 
 def _write(path, obj, replace):
@@ -33,43 +39,79 @@ def _write(path, obj, replace):
 
 
 def comparison_record(rec, metric):
-    """One comparison record from one saved result. Estimates and extrapolated values are not compared."""
+    """One comparison record from one saved result: value, conditions, basis and data fingerprint of every cycle.
+
+    Estimates and extrapolated values are not compared.
+    """
     if metric not in METRICS:
         raise LCEError(f'metric must be one of: {", ".join(METRICS)}')
-    part, _, get = METRICS[metric]
+    part, _, get, rules = METRICS[metric]
     m, R = rec['manifest'], rec['results']
     if part not in R:
         raise LCEError(f'{m["dataset_id"]}: the result has no {part} analysis')
-    usable = lambda q: available(q) and q['state'] not in ('estimate', 'extrapolated')
-    if get is None:
-        q = R['blocking']['stress']
-        rows = [{'number': 0, 'value': q['value'] if usable(q) else None, 'included': True, 'reason': ''}]
+    P, prints, cond = R[part], m['fingerprints'], dict(m['conditions'])
+    basis = {'measurement_kind': m['measurement_kind']}
+
+    def entry(n, q, included, reason, **kw):
+        bad = 'no value for this metric' if not q else q.get('reason') if not available(q) else \
+            f'{q["state"]} values are not compared' if q['state'] in ('estimate', 'extrapolated') else None
+        own = {'definition': q['definition']} if q else {}
+        return {'number': n, 'value': None if bad else q['value'], 'state': 'derived' if bad else q['state'], 'included': included,
+                'reason': reason if not included else bad or '', 'conditions': kw['conditions'], 'basis': {**kw['basis'], **own}, 'data': kw['data']}
+    if part == 'blocking':
+        basis.update(statistic=P['statistic'], area_configuration=P['area'].get('configuration', 'not given'),
+                     held_length='checked' if P['length_change_in_window_pct'] is not None else 'declared')
+        own = {'programmed_strain_pct': P['programmed_strain']['value']} if available(P['programmed_strain']) else {}
+        if 'window_temperature_c' in P:
+            own.update(zip(('window_lowest_c', 'window_highest_c'), P['window_temperature_c']))
+        rows = [entry(0, P['stress'], True, '', conditions=own, basis={}, data=prints['blocking'])]
     else:
-        rows = [{'number': c['number'], 'value': get(c)['value'] if usable(get(c)) else None, 'included': c['included'],
-                 'reason': c['reason']} for c in R[part]['cycles']]
-    cond = dict(m['conditions'])
-    for name in ('hot_temperature', 'cold_temperature'):
-        v = [c[name]['value'] for c in R.get('actuation', {}).get('cycles', []) if c['included'] and available(c[name])]
-        if v:
-            cond[name + '_c'] = sum(v) / len(v)
+        act = {c['number']: c for c in R.get('actuation', {}).get('cycles', [])}
+        sel = m['cycle_selection']
+        o = sel.get('settings') or {}
+        window = ''.join(f' {k[11:]} {o[k][0]:g} to {o[k][1]:g}' for k in ('hot_window_c', 'hot_window_s') if k in o)
+        cfg = m['config']
+        if part == 'actuation':
+            basis.update(state_rule=json.dumps(cfg['analyses']['actuation']['state_rule'], sort_keys=True), length_source=cfg['length_source']['source'])
+        else:
+            basis.update(work_path=P['path'], reference_configuration=P.get('reference_configuration', 'not given'), load=P.get('force', 'measured'))
+        rows = []
+        for c in P['cycles']:
+            a = act.get(c['number'], {})
+            own = {name: a[k]['value'] for k, name in CYCLE_CONDITIONS.items() if available(a.get(k))}
+            b = {f'{"hot row" if k == "hot" else "cold end"} rule': (r := c['row_rules'][k]) + (window if r.endswith('_in_window') else '') for k in rules}
+            if metric.startswith('loop'):
+                b['loop'] = 'closed' if available(c['hysteresis']) else 'open'
+            rows.append(entry(c['number'], get(c), c['included'], c['reason'], conditions=own, basis=b, data=prints['cycles'].get(str(c['number']))))
     s = m['specimen']
     return {'specimen_id': s['specimen_id'], 'sample_id': s['sample_id'], 'material_class': s['material_class'], 'synthetic': s['synthetic'],
-            'conditions': cond, 'cycles': rows, 'source_sha256': m['sources'][0]['sha256'], 'record_digest': rec['record_sha256']}
+            'conditions': cond, 'basis': basis, 'cycles': rows, 'source_sha256': [x['sha256'] for x in m['sources']], 'record_digest': rec['record_sha256']}
 
 
-def run_compare(cfg, base):
-
-    keys(cfg, 'compare config', ('schema', 'records', 'metric', 'reference_conditions', 'tolerances', 'cycles'))
+def run_compare(cfg, base, out_dir=None):
+    extra = ('reference_basis', 'accept_basis_differences')
+    keys(cfg, 'compare config', ('schema', 'records', 'metric', 'reference_conditions', 'tolerances', 'cycles'), extra)
     if cfg['schema'] != 'kpa-lce-compare-1' or cfg['metric'] not in METRICS:
         raise LCEError(f'compare: schema kpa-lce-compare-1 and a metric from {", ".join(METRICS)} are required')
-    recs = [comparison_record(record.reopen(Path(base)/r), cfg['metric']) for r in cfg['records']]
+    recs, old = [], []
+    for r in cfg['records']:
+        bad = record.damaged_files(Path(base)/r)
+        if bad:
+            raise LCEError(f'{r}: the result folder is damaged: {"; ".join(bad)}')
+        rec = record.reopen(Path(base)/r)
+        if rec['manifest']['tool']['code_sha256'] != code_digest():
+            old.append(r)
+        recs.append({**comparison_record(rec, cfg['metric']), 'record': r})
     unit = METRICS[cfg['metric']][1]
-    out = cmp.compare(recs, {'metric': cfg['metric'], 'unit': unit, **{k: cfg[k] for k in ('reference_conditions', 'tolerances', 'cycles')}})
-    out['inputs'] = [{k: r[k] for k in ('specimen_id', 'source_sha256', 'record_digest', 'conditions')} for r in recs]
-    out['tool_version'] = VERSION
+    out = cmp.compare(recs, {'metric': cfg['metric'], 'unit': unit, **{k: cfg[k] for k in ('reference_conditions', 'tolerances', 'cycles', *extra) if k in cfg}})
+    if old:
+        out['warnings'].append(f'Made with another version of the analysis code: {", ".join(old)}. Analyze them again')
+    out['inputs'] = [{k: r[k] for k in ('record', 'specimen_id', 'sample_id', 'source_sha256', 'record_digest')} for r in recs]
+    out['records_relative_to'] = os.path.relpath(base, out_dir or base).replace(os.sep, '/')
+    out['tool_version'], out['code_sha256'] = VERSION, code_digest()
     names = list(out['groups'])
     series = [cmp.points(g, [names.index(g) + 1] * len(v['specimens']), [p['mean'] for p in v['specimens']],
-                         [p['specimen_id'] for p in v['specimens']], 'derived') for g, v in out['groups'].items()]
+                         [p['specimen_id'] for p in v['specimens']], v['mean']['state']) for g, v in out['groups'].items()]
     out['figure'] = cmp.figure('comparison', cfg['metric'], ('Material (1 = ' + ', '.join(f'{n}' for n in names[:1]) + ' ...)', '1'),
                                (cfg['metric'], unit), series, ['One point per specimen (mean of its cycles)', 'x order: ' + ', '.join(names)], out['synthetic'])
     out['comparison_sha256'] = tool('kpa_table_import').digest(out)
@@ -187,9 +229,9 @@ def _parser():
     c.add_argument('config')
     c.add_argument('--out', required=True)
     c.add_argument('--replace', action='store_true')
-    c = sub.add_parser('check', help='is a saved result current, stale or damaged?')
-    c.add_argument('result')
-    c.add_argument('--data', required=True, help='folder of the config, which the source paths refer to')
+    c = sub.add_parser('check', help='is a saved result or comparison current, stale or damaged?')
+    c.add_argument('result', help='result folder, or comparison file')
+    c.add_argument('--data', help='folder of the config, which the source paths refer to')
     c.add_argument('--config')
     c = sub.add_parser('show', help='print the short summary of a saved result')
     c.add_argument('result')
@@ -221,7 +263,7 @@ def _demo_run(d, names):
         rec, figs = pipeline.analyze(cfg, d)
         record.save(rec, figs, d/'results'/n, replace=True)
         print(f'{n}: {rec["qualification"]["status"]}, {len(rec["warnings"])} warning(s)')
-    _write(d/'results'/'comparison.json', run_compare(pipeline.load_json(d/'compare.json'), d), True)
+    _write(d/'results'/'comparison.json', run_compare(pipeline.load_json(d/'compare.json'), d, d/'results'), True)
 
 
 def run(argv=None):
@@ -287,18 +329,27 @@ def run(argv=None):
         print(record.context(rec))
         print(f'Saved {len(sizes)} files in {a.out}. Open cycles.csv and summary.csv in Excel.')
     elif a.cmd == 'check':
-        r = record.check(a.result, a.data, a.config)
-        print(r['status'], *('- ' + x for x in r['reasons']), sep='\n')
+        if Path(a.result).is_file():
+            r = record.check_comparison(a.result)
+        elif a.data is None:
+            raise LCEError('Give --data, the folder of the config')
+        else:
+            r = record.check(a.result, a.data, a.config)
+        print(r['status'], *('- ' + x for x in r['reasons']), *('- not checked: ' + x for x in r['not_checked']), sep='\n')
         return 0 if r['status'] == 'current' else 1
     elif a.cmd == 'show':
         print(record.context(record.reopen(a.result)))
     elif a.cmd == 'compare':
-        out = run_compare(pipeline.load_json(a.config), Path(a.config).parent)
+        out = run_compare(pipeline.load_json(a.config), Path(a.config).parent, Path(a.out).parent)
         for g, v in out['groups'].items():
             sd = v['sd']['value']
-            print(f'{g}: mean {v["mean"]["value"]:.4g} {out["unit"]}, SD {"n/a" if sd is None else f"{sd:.3g}"}, n = {v["n"]} specimen(s)')
+            print(f'{g}: mean {v["mean"]["value"]:.4g} {out["unit"]}, SD {"n/a" if sd is None else f"{sd:.3g}"}, n = {v["n"]} specimen(s) from '
+                  f'{v["n_samples"]} sample(s)')
+        print('basis: ' + ', '.join(f'{k} = {v}' for k, v in out['basis'].items()))
         for u in out['unmatched']:
             print(f'not matched: {u["specimen_id"]}: {u["reason"]}')
+        for w in out['warnings']:
+            print('warning:', w)
         _write(a.out, out, a.replace)
     elif a.cmd == 'render':
         render(a.result)
