@@ -1,0 +1,9 @@
+{
+  "component": "DMA-PROTO-01",
+  "origin": "KPA original code written for the VitriFit DMA Studio protocol workflows (isothermal hold, repeated cycles, multifrequency).",
+  "upstream": null,
+  "third_party_code": "none",
+  "library_dependencies": {"components/workbook/ols.py": "ANA-OLS-01 fit_xy, inlined by tools/build_toolbox.py"},
+  "license": "KPA original code. No public license asserted yet: for use in the repository owner's own projects.",
+  "data": "Synthetic closed-form fixtures generated inside the tests; no measured data."
+}
