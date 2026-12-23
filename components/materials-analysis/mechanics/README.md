@@ -7,6 +7,7 @@ returned as `available: False` with a reason. The definitions are in `DEFINITION
 
 | Function | Purpose |
 |---|---|
+| `window_work(strain, stress, strain_low, strain_high, end)` | Work and mean stress over a strain window, endpoints interpolated; refused without full coverage |
 | `signed_work(strain, stress, start, end)` | Trapezoidal ∫σ dε in record order (negative where strain decreases) |
 | `level_crossings`, `value_at` | Where a measured sequence reaches a level; interpolation only between bracketing rows; several hits are ambiguous |
 | `propose_reversals(strain, min_amplitude)` | Proposed reversal rows and cycles (start, peak, end) for the user to confirm; holds reported |

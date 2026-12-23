@@ -9,6 +9,7 @@ Do not edit the copy; fix the component in the Library and copy the regenerated 
 Entry points:
     signed_work(strain, stress, start=0, end=None)
     value_at(x, y, level, start=0, end=None)
+    window_work(strain, stress, *, strain_low, strain_high, end=None)
     propose_reversals(strain, *, min_amplitude=0.0)
     analyze_cycles(strain, stress, cycles, *, time_s=None, reference_stress=None, closure_strain_tolerance=0.0, closure_stress_tolerance=0.0)
     compare_cycles(strain, stress, analysis, *, matched_strain=None, peak_strain_tolerance=0.0)
@@ -40,7 +41,7 @@ License: KPA original code (no third-party code copied). No public license asser
 
 Sources:
     components/workbook/ols.py @ git blob 3d792dda4cf366e66aef1f11fa5ca9d4b2685f5e
-    components/materials-analysis/mechanics/tensile_mech.py @ git blob 919146d1e94fa3d63ed8260f72cb78abf11634a1
+    components/materials-analysis/mechanics/tensile_mech.py @ git blob 437c5f77ebe7e5bc9e8e4e8d2ff835e76164ee09
 """
 from math import isfinite
 import math
@@ -159,6 +160,11 @@ DEFINITIONS = {
         '(value_k / value_1); softening = 1 − W_L,k / W_L,1. With matched strain ε_m: σ_k(ε_m) on each loading '
         'branch by interpolation between bracketing rows, matched softening = 1 − σ_k(ε_m) / σ_1(ε_m). Cycles that '
         'do not reach ε_m are unavailable, not extrapolated.',
+    'mech_window_work_v1':
+        'Work in a strain window: ∫σ dε from ε_low to ε_high along the measured rows, with σ at ε_low and ε_high '
+        'interpolated between the bracketing rows and the trapezoidal rule in between. Each limit must be reached '
+        'exactly once up to the end row, ε_low before ε_high; otherwise unavailable (insufficient coverage or '
+        'ambiguous). Mean stress = W / (ε_high − ε_low).',
     'mech_secant_modulus_v1':
         'Secant modulus E_sec = (σ(ε_b) − σ(ε_a)) / (ε_b − ε_a) between two strains the user chose, σ interpolated '
         'linearly between the bracketing measured rows of the loading curve, or σ(ε_a) = 0 at ε_a = 0 when the '
@@ -527,6 +533,37 @@ def compare_cycles(strain, stress, analysis, *, matched_strain=None, peak_strain
         rows.append(r)
     return {'definition_id': 'mech_cycle_series_v1', 'matched_strain': em, 'peak_strain_tolerance': tol,
             'unequal_strain_ranges': bool(unequal), 'cycles': rows, 'warnings': warnings}
+
+
+def window_work(strain, stress, *, strain_low, strain_high, end=None):
+    did = 'mech_window_work_v1'
+    e, s = _pair(strain, stress)
+    lo, hi = _number(strain_low, 'strain_low'), _number(strain_high, 'strain_high')
+    if not lo < hi:
+        raise MechError('strain_low must be below strain_high')
+    b = _end(end, len(e))
+    info = {'strain_low': lo, 'strain_high': hi, 'end_row': b}
+    hits = {}
+    for name, lvl in (('strain_low', lo), ('strain_high', hi)):
+        c = level_crossings(e, lvl, 0, b)
+        if not c:
+            return _unavailable(did, f'{name} {lvl:g} is not reached up to the end row: insufficient coverage '
+                                     '(no extrapolation)', **info)
+        if len(c) > 1:
+            return _unavailable(did, f'{name} {lvl:g} is reached {len(c)} times: ambiguous', **info)
+        hits[name] = c[0]
+    pl = hits['strain_low']['row_before'] + hits['strain_low']['fraction']
+    ph = hits['strain_high']['row_before'] + hits['strain_high']['fraction']
+    if not pl < ph:
+        return _unavailable(did, 'strain_high is reached before strain_low', **info)
+    xs = [lo] + [float(e[i]) for i in range(len(e)) if pl < i < ph] + [hi]
+    ys = [_at(s, hits['strain_low'])] + [float(s[i]) for i in range(len(e)) if pl < i < ph] + \
+         [_at(s, hits['strain_high'])]
+    xa, ya = np.asarray(xs), np.asarray(ys)
+    w = float(np.sum(np.diff(xa) * (ya[1:] + ya[:-1]) / 2.0))
+    return {'definition_id': did, 'available': True, 'value': w, 'reason': None, 'warnings': [],
+            'stress_low': ys[0], 'stress_high': ys[-1], 'mean_stress': w / (hi - lo),
+            'rows_inside': [i for i in range(len(e)) if pl < i < ph], **info}
 
 
 # --------------------------------------------------------------------------- modulus

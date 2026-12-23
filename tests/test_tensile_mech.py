@@ -6,7 +6,7 @@ import pytest
 
 from tensile_mech import (MechError, analyze_cycles, compare_cycles, correct_compliance, correct_toe, correct_zero,
                           level_crossings, observed_yield, offset_yield, propose_reversals, secant_modulus,
-                          signed_work, tangent_modulus, value_at)
+                          signed_work, tangent_modulus, value_at, window_work)
 
 
 def tri_cycle(e_peak, e1, e2, n=11):
@@ -249,3 +249,19 @@ def test_reproducible():
     a = analyze_cycles(eps, sig, [{'start': 0, 'peak': 10, 'end': len(eps) - 1}], reference_stress=0.0)
     b = analyze_cycles(list(eps), list(sig), [{'start': 0, 'peak': 10, 'end': len(eps) - 1}], reference_stress=0.0)
     assert a == b
+
+
+def test_window_work_interpolated_limits_and_coverage():
+    eps, sig = piecewise(E=1e9, ey=1.0, e_end=0.05, n=6)  # σ = E ε on rows 0, .01, ..., .05
+    r = window_work(eps, sig, strain_low=0.005, strain_high=0.025)
+    assert r['value'] == pytest.approx(0.5 * 1e9 * (0.025 ** 2 - 0.005 ** 2))
+    assert r['stress_low'] == pytest.approx(5e6) and r['rows_inside'] == [1, 2]
+    assert r['mean_stress'] == pytest.approx(1.5e7)
+    short = window_work(eps, sig, strain_low=0.005, strain_high=0.06)
+    assert not short['available'] and 'insufficient coverage' in short['reason']
+    cut = window_work(eps, sig, strain_low=0.005, strain_high=0.025, end=2)
+    assert not cut['available']
+    loop = window_work([0, .02, 0, .02], [0, 1, 0, 1], strain_low=0.005, strain_high=0.01)
+    assert not loop['available'] and 'ambiguous' in loop['reason']
+    with pytest.raises(MechError):
+        window_work(eps, sig, strain_low=0.02, strain_high=0.01)

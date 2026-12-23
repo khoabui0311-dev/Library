@@ -848,6 +848,7 @@
       "entry_points": [
         "signed_work(strain, stress, start=0, end=None)",
         "value_at(x, y, level, start=0, end=None)",
+        "window_work(strain, stress, *, strain_low, strain_high, end=None)",
         "propose_reversals(strain, *, min_amplitude=0.0)",
         "analyze_cycles(strain, stress, cycles, *, time_s=None, reference_stress=None, closure_strain_tolerance=0.0, closure_stress_tolerance=0.0)",
         "compare_cycles(strain, stress, analysis, *, matched_strain=None, peak_strain_tolerance=0.0)",
