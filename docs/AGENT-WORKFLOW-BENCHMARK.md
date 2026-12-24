@@ -1,6 +1,6 @@
 # Agent workflow: inventory and measurements
 
-Measured on 24 December 2026 in one Linux container (4 processors, Python 3.13, Node 22, Chromium 159). Times are single runs unless a number of runs is given. Commits: Library `c063f97`, VitriFit `c1db493`, KPA Electrochemistry `604caf1` (candidate; `main` has no app), PolyLab `f6a132c`.
+Measured on 24 December 2026 in one Linux container (4 processors, Python 3.13, Node 22, Chromium 159). Times are single runs unless a number of runs is given. Commits: Library `c063f97`, VitriFit c1db493, KPA Electrochemistry 604caf1 (candidate; `main` has no app), PolyLab f6a132c.
 
 ## Inventory before this change
 
@@ -16,7 +16,7 @@ No repository had a skill, a common verdict or a checkpoint format.
 **Unnecessary work found**
 - VitriFit's `Project checks` run the whole suite four times per PR push (two systems, two Python versions). Successful runs took 24 minutes (median of 16). PR #65 already works on this; nothing here changes CI.
 - PolyLab: 77 of the last 96 `Visual preview validation` runs were cancelled.
-- `node tools/verify.mjs stale` finds 55 dead references in VitriFit (28 links, 27 branches) and none in the other three. Commit references could not be checked in these shallow clones.
+- `node tools/verify.mjs stale` finds 55 dead references in VitriFit (28 links, 27 branches) and none in the other three. In VitriFit it also lists 36 commits that are not in that repository; some may be Library commits.
 - Test output that nobody reads: KPA's unit tests print 38 KB when they all pass.
 
 ## Checks: time and output
