@@ -63,7 +63,15 @@ Track schema `kpa-lce-track-1`, config `kpa-lce-config-1`, result `kpa-lce-resul
 - Inside the bracket of the unit only known describing words (`corrected`, `raw`, `oven` …) and a channel or sample number may stand. Any other word or number asks.
 - Outside, a number may be part of the name: `Channel 2`, `Force_1`, `Sample 1000`, `L0`, `S100`, `Pt100`, `2024-11-05`, `at 120 °C`. It asks beside a sign (× * / ^ x), as a decimal,
   as 100, 1000 …, and next to the unit from 10 up. So `Force 10 (N)`, `Temp 10 (°C)` and `Load Cell 500 N (N)` ask; `Channel 10 (N)` does not.
-- Not recognised as a factor: one written into a word without a space (`Forcee-3`, `Forcekilo`), `Force10 (N)`, `Force_10 (N)` and `E3` at the start of a header. They are read as names.
+- A power or factor in words asks too, with any number, before or after the word: `10 exp -3`, `10 EE -3`, `exp(-3)`, `10 to the power of 3`; `factor 10`, `scale: 10`, `gain 20`,
+  `10 times`, `multiplied by 5`, `divided by 10`, `10-fold`, `per 10`, `tenths`. So `Scale 1 (N)`, `Force_2_scaled (N)` and `Exp-2 Force (N)` ask, and `(N, exp 2)` inside the bracket.
+  `Exp 2 Force (N)`, `Force exp 2 (N)` and `Channel 2 gain (N)` are names.
+- A scaling word without a number outside the bracket, such as `Force scaled (N)`, does not ask: it states no factor, and `Scale (N)` or `Times (s)` are ordinary names. `(N, scaled)` asks.
+- Not recognised as a factor; check these yourself:
+  - glued to a word: `Forcee-3 (N)`, `Forcekilo (N)`, `Force10 (N)`, `Forcex10 (N)`; also `Force_10 (N)`
+  - at the start: `10 Force (N)`, `E3 Force (N)`, `micro Force (N)`, `per 10 Force (N)`
+  - a small number after a word that is not known as a scaling word, or in another language: `Force (N) ratio 10`; `Force (N) exp 3` is read as experiment 3
+  - a second unit outside the bracket of the unit: `Force mN (N)`, `Force (N) in mN` are read as `N`
 - An empty cell is a missing value and acts as a gap. Text, NaN and infinity stop the import and name the row.
 - Every column declares its origin: `measured`, `instrument_derived` or `extrapolated`. A result that uses an extrapolated column is
   marked `extrapolated`, and it is not used for efficiency or comparison.

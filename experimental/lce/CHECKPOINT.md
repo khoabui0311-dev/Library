@@ -21,7 +21,8 @@ were run before each commit.
 
 ## Correction after the delta review of `14a3d6f`
 
-N1, scale factors in headers: done in `kpa_lce/headers.py`, with tests in `test_review.py`. Open: a delta review of this change by a session that did not write it.
+N1, scale factors in headers: done in `3d3c5da`. Its delta review found factors written in words (`10 exp -3`, `factor 10`): done in the commit that contains this line, with tests
+in `test_review.py`. Open: a delta review of that last change by a session that did not write it.
 
 ## First version
 

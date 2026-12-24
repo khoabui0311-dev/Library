@@ -66,10 +66,25 @@ PLAIN = frozenset("""in unit units deg degree degrees ° at and or from abs abso
 _LABEL = (r'(?:channel|chan|ch|sample|specimen|spec|no|nr|number|tc|thermocouple|sensor|probe|pt|zone|run|cycle|test|trial|position|pos|point|'
           r'experiment|exp|replicate|rep|film|piece|batch|lot|id|step|segment|part|loop|device)')
 _COUNT = re.compile(r'(?<![^\W\d_])(?:thousand|hundred|million|billion|trillion|dozen|myriad|lakh|tausend|tsd|hundert|mio|mrd|mille|millier|cent|miles|'
-                    r'nghìn|ngàn|triệu|trăm)(?:th)?s?(?![^\W\d_])', re.I)
+                    r'nghìn|ngàn|triệu|trăm|zehntel|ten(?=th|s|[\s_]*\ue000))(?:th)?s?(?![^\W\d_])', re.I)
 PREFIX = {'pico': 1e-12, 'nano': 1e-9, 'micro': 1e-6, 'milli': 1e-3, 'centi': 1e-2, 'deci': .1, 'deca': 10, 'deka': 10, 'hecto': 100, 'kilo': 1e3,
           'mega': 1e6, 'giga': 1e9, 'tera': 1e12}
-_MANY = {'hundred': 100, 'thousand': 1e3, 'million': 1e6}
+_MANY = {r'ten(?:ths?|s|[\s-]?fold)?(?![^\W\d_])': 10, 'hundred': 100, 'thousand': 1e3, 'million': 1e6}
+# Words that make a number a factor, however small it is and on whichever side it stands: "factor 10", "10 times". Without a number they are a name.
+_SCALING = (r'(?<![^\W\d_])(?:(?:re|up|down)?scal(?:e|es|ed|er|ing)|factors?|faktor|facteur|coefficients?|gains?|times|multipl(?!ex)[^\W\d_]*|'
+            r'divi[ds][^\W\d_]*|amplifi(?:ed|cation)|attenuat(?:ed|ion)|magnifi(?:ed|cation)|skalier[^\W\d_]*|échelle|fois|hệ số|nhân|chia)(?![^\W\d_])')
+_SMALL = r'(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|fifty|half)(?![^\W\d_])'
+_FACTOR_WORDS = re.compile(
+    rf'{_SCALING}[\W_]*(?:(?:by|of|an?|the|with|to|is|was|minus)(?![^\W\d_])[\W_]*)*(?:\d|{_SMALL})|'
+    rf'(?<![^\W_])(?:\d+|{_SMALL})[\s_-]*(?:fold|times|fois)(?![^\W\d_])|(?<![^\W\d_])tenfold(?![^\W\d_])|'
+    rf'(?<![^\W\d_])(?:per|by|over)[\s_]+\d+[\s_]*(?:$|[()\[\]{{}}\ue000])', re.I)
+_NUMBER_THEN_WORD = re.compile(rf'(?<![^\W_])(?<!-)\d+[\W_]*{_SCALING}', re.I)
+# Powers written in words: "10 exp -3". "Exp 2" is an experiment.
+_POWER = (r'(?<![^\W\d_])(?:exp(?:onent)?|ee|pow(?:er)?|hoch|puissance|mũ|(?:raised[\s_]+)?to[\s_]+(?:the[\s_]+)?(?:power[\s_]+)?(?:of[\s_]+)?)(?![^\W\d_])'
+          r'(?:[\s_]+(?:of|to))?')
+_POWER_WORDS = re.compile(
+    rf'(?<![\d.,])10(?:(?<![^\W\d_]10)|(?={_POWER}))[\W_]*{_POWER}[\W_]*(?:(?:minus|plus)[\W_]*)?\d|'
+    rf'{_POWER}[\s_.:(\[{{^]*(?:[+-]|(?:minus|plus)(?![^\W\d_]))[\s_]*\d|(?<![^\W\d_])(?:exp\s*\(|ee)\s*\d', re.I)
 _NUMBER = re.compile(r'\d+(?:[.,]\d+)*|(?<![^\W_])[.,]\d+')
 _HERE = '\ue000'                        # stands for the unit
 _BESIDE_NUMBER = '_-,;:.#()[]{}|&@°\'"~' + _HERE        # signs that leave a number a plain number
@@ -130,7 +145,7 @@ def _beside(token, start, end):
     if normal(unit) == '1' and unit.strip() != '1':         # ".1" and "*1" are factors, not the unit 1
         return unit
     rest = _ascii(f'{token[:start]} {_HERE} {token[end:]}')
-    text = re.sub(rf'(?i)(?<![^\W_]){_LABEL}[\s.:#_-]*(?:(?!10)\d{{1,2}}|(?<=[^\W\d_])10)(?!\w|[.,]\d|\s*[\^*/%])', ' ', rest)
+    text = re.sub(rf'(?i)(?<![^\W_])(?!exp(?![^\W\d_])){_LABEL}[\s.:#_-]*(?:(?!10)\d{{1,2}}|(?<=[^\W\d_])10)(?!\w|[.,]\d|\s*[\^*/%])', ' ', rest)
     if normal(unit) == '%':
         text = re.sub(rf'(?i)(?<={_HERE})\s+of\s+(?:l_?0|(?:the\s+)?(?:original|initial|gauge)\s+length)\s*$', ' ', text)
     text = re.sub(rf'^\s*[^\W\dkmµμ_](?=\s+in\s+{_HERE})', '', text)       # "T in °C"
@@ -157,6 +172,10 @@ def _around(name, unit, quantity, bracket):
                                       rf'(?:{"|".join(PREFIX)})[\s_,;:/-]*(?:$|[()\[\]{{}}{_HERE}]))', p):
         return shown
     if normal(unit) != '%' and re.search(rf'[%‰]\s*(?:$|of\b|[(\[{{]|{_HERE})|\bpp[mb]\b', p):
+        return shown
+    # "Sample 10 exp 2" and "Channel 2 gain" name a sample and a channel.
+    named = re.sub(rf'(?i)(?<![^\W\d_])(?!exp(?![^\W\d_])){_LABEL}[\s.:#_-]*\d+(?=[\s_])', ' ', p)
+    if _POWER_WORDS.search(named) or _FACTOR_WORDS.search(p) or _NUMBER_THEN_WORD.search(named):
         return shown
     for m in _NUMBER.finditer(p):
         n, left, right = m[0], p[:m.start()], p[m.end():]
@@ -206,6 +225,7 @@ def _values(text):
     """Every factor that a text could mean. Used only to see whether the owner's unit can be the scaled one, never on data."""
     t, out = re.sub(r"(?<=\d)'(?=\d)|[(){}]", '', _ascii(text).casefold()), set()
     num = lambda x: {float(v) for v in (x.replace(',', '.'), x.replace(',', '')) if re.fullmatch(r'\d*\.?\d+', v)}
+    t = re.sub(rf'(?:10[\W_]*)?{_POWER}[\W_]*?(minus|(?=[+-]?\s?\d))[\W_]*?(?=[+-]?\s?\d)', lambda m: '10^' + '-' * bool(m[1]), t)
     power = lambda x: 10.0 ** int(x) if len(x) < 9 and abs(int(x)) < 100 else 1.0
     for pattern, values in (        # each number is read once, by the first pattern that fits
             (r'10\s*(?:\^|\*\*)\s*([+-]?)\s?(\d+)|(?<![\d.,])10\s?([+-]\d+)', lambda m: {power(m[3] or m[1] + m[2])}),

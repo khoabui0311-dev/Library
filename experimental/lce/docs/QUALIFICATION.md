@@ -6,15 +6,17 @@ Linux, Python 3.13.18, NumPy 2.5.5, SciPy 1.18.1.
 
 | Check | Result |
 |---|---|
-| LCE tests, `python -m pytest tests` in `experimental/lce` | 310 passed, 0 failed, 0 skipped (also with Python 3.11) |
+| LCE tests, `python -m pytest tests` in `experimental/lce` | 363 passed, 0 failed, 0 skipped (also with Python 3.11) |
 | The 101 tests added for scale factors in headers, on `14a3d6f` | 38 fail there; the other 63 are controls that pass on both |
+| The 53 tests added for factors in words, and 3 extended tests, on `3d3c5da` | 32 fail there; the other 24 are 20 names and 4 forms that already asked |
+| 1,184 headers with a factor in words | `3d3c5da` accepted 630 as the plain unit; now 1 (`per 10 Force (N)`) |
 | 27,720 headers with a factor (77 spellings, 40 positions, 8 quantities) | `14a3d6f` accepted 22,945 as the plain unit; now 340: glued to a word, a leading `E3`, or a lone `x`; see [SPECIFICATION](SPECIFICATION.md) |
 | The first 98 tests of `tests/test_review.py` on the reviewed head `a06b047` | All 98 fail there; some only because the option or record field did not exist |
 | The reviewer's script on the new code | Every reported case is now right, refused or reported; see [REVIEW-6487482187](REVIEW-6487482187.md) |
 | Deliberate errors in the new code: 24 single changes | All 24 made a test fail (two only after tests were added for them) |
 | Library toolbox generator, `build_toolbox.py --check` | Up to date |
 | Library tests for the toolbox and the reused tools (4 files) | 104 passed |
-| Full Library suite, `tools/run_tests.sh`, with the scale-factor change | 984 passed, 1 failed: a browser test that needs `/usr/bin/chromium`, which this machine lacks. It fails on `14a3d6f` too |
+| Full Library suite, `tools/run_tests.sh`, with the first scale-factor change (`3d3c5da`) | 984 passed, 1 failed: a browser test that needs `/usr/bin/chromium`, which this machine lacks. It fails on `14a3d6f` too |
 | `reference/compare_host.py` against VitriFit `4338d906` | Same proposal (with the host's row rules), contraction, drift and constant-load work on 3 synthetic cycles |
 | Command line: demo, propose, confirm, analyze, check, show, compare, render, benchmark | Ran on synthetic data |
 

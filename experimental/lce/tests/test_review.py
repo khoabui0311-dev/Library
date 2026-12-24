@@ -185,9 +185,32 @@ def test_numbers_in_a_name_do_not_need_a_statement(header, quantity, unit):
     assert headers.check(header, quantity, unit, 'x') == 'header'
 
 
+POWERS_IN_WORDS = ['10 exp -3', '10exp-3', '10 exp(-3)', '10 EXP −3', '10 exp 3', '10 EE -3', 'exp -3', 'exp(-3)', '10 exp minus 3', '10 to the power of -3']
+FACTORS_IN_WORDS = ['factor 10', 'factor: 5', 'factor 50', 'factor ten', 'scale: 10', 'scale factor 2', 'scaled by a factor of 10', 'scaling 10', 'gain 20', 'times 10', '10 times',
+                    'multiplied by 10', 'multiply 10', 'multiplier 5', 'divided by 10', 'divisor 20', '10-fold', 'tenfold', '10 gain', 'Faktor 10', 'tenths']
+
+
+# Correction after the delta review of 3d3c5da: factors written in words.
+@pytest.mark.parametrize('factor', POWERS_IN_WORDS + FACTORS_IN_WORDS)
+def test_factor_in_words_is_never_a_confirmed_unit(factor):
+    for quantity, unit in (('force', 'N'), ('time', 's'), ('temperature', '°C'), ('length', 'mm'), ('strain', '%'), ('stress', 'MPa'), ('voltage', 'V'), ('current', 'A')):
+        for form in ('Value {} ({})', 'Value {} {}', 'Value ({} {})', 'Value ({1}) {0}', 'Value ({1}) ({0})', 'Value ({1}, {0})', 'Value ({}) ({})', '{} Value ({})', 'Value_{}_({})'):
+            header = form.format(factor, unit)
+            with pytest.raises(LCEError, match='"unit_basis"'):
+                headers.check(header, quantity, unit, 'x')
+            assert headers.check(header, quantity, unit, 'x', 'manual, page 4') == 'owner', header
+
+
+@pytest.mark.parametrize('header', ['Exp 2 Force (N)', 'Force exp 2 (N)', 'Force (N) exp 2', 'Exp. 10 Force (N)', 'Sample 10 Exp 2 Force (N)', 'S10 exp 2 Force (N)', 'Experiment 3 Force (N)',
+                                    'Scaled Force (N)', 'Force scaled (N)', 'Scaled Force 1 (N)', 'Full scale Force (N)', 'Channel 2 gain Force (N)', 'Scaffold 2 Force (N)', 'Fold 2 Force (N)',
+                                    'Multiplex 2 (N)', 'Amplifier 2 (N)', 'Powder 2 Force (N)', 'Tensile Force 2 (N)', 'Film 5 by 5 Force (N)', 'Draw ratio 2 Force (N)'])
+def test_names_that_resemble_a_factor_in_words(header):
+    assert headers.check(header, 'force', 'N', 'x') == 'header'
+
+
 def test_owner_states_the_scaled_or_the_plain_unit_but_no_other():
     ok = lambda header, unit: headers.check(header, 'force', unit, 'x', 'manual, page 4') == 'owner'
-    assert all(ok(h, 'mN') for h in ('Force (10^-3 N)', 'Force (N) ×10⁻³', 'Force (0,001 N)', 'Force (N x 1/1000)', 'Force (milli N)', 'Force x10^3 / N'))
+    assert all(ok(h, 'mN') for h in ('Force (10^-3 N)', 'Force (N) ×10⁻³', 'Force (0,001 N)', 'Force (N x 1/1000)', 'Force (milli N)', 'Force x10^3 / N', 'Force 10 exp -3 (N)', 'Force (exp(-3) N)'))
     assert ok('Force (x1000 N)', 'kN')
     for header, unit in (('Force (10^-3 g)', 'N'), ('Force (10^-6 N)', 'mN'), ('Force (mN)', 'N'), ('Force 10^-3 (V)', 'N')):
         with pytest.raises(LCEError, match='says'):
@@ -207,7 +230,7 @@ def scaled_force(folder, header, unit, name='B', time='Time (s)', **extra):
 
 
 def test_scaled_force_is_not_a_thousand_times_too_large(tmp_path):
-    for header in ('Force (10^-3 N)', 'Force (N) x10^-3', 'Force ×10⁻³ N'):
+    for header in ('Force (10^-3 N)', 'Force (N) x10^-3', 'Force ×10⁻³ N', 'Force 10 exp -3 (N)', 'Force (N) factor 10'):
         with pytest.raises(LCEError, match=re.escape(repr(header))):
             scaled_force(tmp_path, header, 'N')
     with pytest.raises(LCEError, match='B.csv, column 1.*never applied'):
@@ -225,6 +248,11 @@ def test_factor_in_a_second_header_row_or_in_excel(tmp_path):
     openpyxl = pytest.importorskip('openpyxl')
     col = {'column': 1, 'channel': 'force', 'unit': 'N', 'origin': 'measured'}
     (tmp_path/'u.csv').write_text('Force\n10^-3 N\n1\n', encoding='utf-8')
+    (tmp_path/'e.csv').write_text('Force\n10 exp -3\nN\n1\n', encoding='utf-8')
+    (tmp_path/'f.csv').write_text('Force (N)\nfactor 10\n1\n', encoding='utf-8')
+    for name, rows in (('e.csv', 3), ('f.csv', 2)):
+        with pytest.raises(LCEError, match='never applied'):
+            pipeline.load_track({'file': name, 'format': 'csv', 'encoding': 'utf-8', 'delimiter': ',', 'header_rows': rows, 'decimal': '.', 'columns': [col]}, tmp_path, 'x')
     wb = openpyxl.Workbook()
     for v in ('Force x10⁻³', 'N', 1.0):
         wb.active.append([v])
@@ -234,15 +262,16 @@ def test_factor_in_a_second_header_row_or_in_excel(tmp_path):
             pipeline.load_track({**src, 'header_rows': 2, 'decimal': '.', 'columns': [col]}, tmp_path, 'x')
 
 
-def test_saved_result_with_a_header_that_is_no_longer_accepted(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize('scaled', ['Force (10^-3 N)', 'Force 10 exp -3 (N)', 'Force (N) factor 10'])
+def test_saved_result_with_a_header_that_is_no_longer_accepted(tmp_path, monkeypatch, capsys, scaled):
     check = headers.check
     monkeypatch.setattr(headers, 'check', lambda *a: 'header')            # as 14a3d6f saved it
-    scaled_force(tmp_path, 'Force (10^-3 N)', 'N')
+    scaled_force(tmp_path, scaled, 'N')
     scaled_force(tmp_path, 'Force (N)', 'N', 'G')
     monkeypatch.setattr(headers, 'check', check)
     before = {p: p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
     got = record.check(tmp_path/'B', tmp_path)
-    assert got['status'] == 'stale' and len(got['reasons']) == 1 and 'no longer accepted' in got['reasons'][0] and "'Force (10^-3 N)'" in got['reasons'][0]
+    assert got['status'] == 'stale' and len(got['reasons']) == 1 and 'no longer accepted' in got['reasons'][0] and repr(scaled) in got['reasons'][0]
     assert record.check(tmp_path/'G', tmp_path)['status'] == 'current'
     for name, n in (('B', 1), ('G', 0)):
         assert main(['show', str(tmp_path/name)]) == 0 and capsys.readouterr().out.count('no longer accepted') == n
