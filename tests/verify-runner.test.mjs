@@ -12,7 +12,7 @@ const checks = {
   ok: { run: pass(3), tests: true }, bad: { run: `node -e "console.log('AssertionError: 1 vs 2');process.exit(1)"` },
   empty: { run: pass(0), tests: true }, missing: { run: 'node -v', needs: 'no/such/file', setup: 'make it' }, absent: { run: 'node -v', exists: 'later' },
   slow: { run: 'node -e "setTimeout(()=>{},60000)"', timeout: 1 }, steps: { run: `node -e "console.log('all 4 steps passed');console.log('all 5 steps passed')"`, steps: 'all (\\d+) steps' },
-  windows: { external: 'CI only' }, edits: { run: `node -e "require('fs').writeFileSync('src/new.mjs','1')"` },
+  windows: { external: 'CI only' }, build: { run: `node -e "require('fs').mkdirSync(process.argv[1],{recursive:true})" {out}` }, edits: { run: `node -e "require('fs').writeFileSync('src/new.mjs','1')"` },
   unit: { run: 'node --test --test-reporter=tap {files}', glob: 'tests/*.test.mjs', shards: 2, lane: 'u', tests: true },
 };
 const config = { name: 'demo', base: 'main', setup: 'nothing', checks, tiers: { quick: ['ok'], full: ['ok', 'windows'] },
@@ -82,7 +82,9 @@ test('an older checkout without the tool can be checked with the runner of anoth
   const { git, dir, run } = repo(t), old = `${dir}-old`; t.after(() => rmSync(old, { recursive: true, force: true }));
   git('rm', '-rq', '--cached', 'tools'); git('commit', '-qm', 'without tools'); git('worktree', 'add', '-q', '--detach', old); git('checkout', '-q', '-f', 'HEAD~1');
   const r = spawnSync(process.execPath, [path.join(dir, 'tools/verify.mjs'), 'quick'], { cwd: old, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /PASS +ok/); assert.ok(!r.stdout.includes(git('rev-parse', 'HEAD').slice(0, 12)), 'names the commit of the other checkout'); assert.equal(run('quick').code, 0);
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /PASS +ok/);
+  assert.equal(spawnSync(process.execPath, [path.join(dir, 'tools/verify.mjs'), 'build'], { cwd: old }).status, 0, 'build products have a place in a worktree');
+  assert.ok(!r.stdout.includes(git('rev-parse', 'HEAD').slice(0, 12)), 'names the commit of the other checkout'); assert.equal(run('quick').code, 0);
 });
 test('repeat runs a check again and again', t => { const r = repo(t).run('repeat', '3', 'ok'); assert.equal(r.code, 0); assert.match(r.out, /VERDICT PASS \| 3\/3/); });
 test('repeat takes one test file too', t => { const r = repo(t).run('repeat', '2', 'tests/other.test.mjs'); assert.equal(r.code, 0, r.out); assert.match(r.out, /VERDICT PASS \| 2\/2/); });
