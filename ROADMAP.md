@@ -4,7 +4,7 @@
 
 **Goal:** this repository is a toolbox. An agent building another app takes a tool, code or module from here and drops it into that code base without redoing development and testing. Start at [TOOLS.md](TOOLS.md): each tool is one self-contained file in `toolbox/` that is copied into the new repository as is. The Library is not an app to run; its tests and CI exist only so copied tools are already verified.
 
-**Lean process:**
+**Lean process** (amended by the owner on 2026-12-24: independent review also covers numerical correctness, units, provenance, pooling, saved-record integrity and scientific defaults, and a consumer app keeps its own integration tests; see [AGENTS.md](AGENTS.md)):
 - One task = one branch = one PR with tests. CI (`.github/workflows/tests.yml`, `tools/run_tests.sh`) is the gate. The owner reviews and merges; agents never self-merge or release.
 - The CORE/SCI/PM role split, claims, PM gates and checkpoint comments are no longer required for ordinary changes. An independent review is requested only for scientific method changes, and is recorded as a label in the tool's `validation` field rather than blocking use.
 - Priority: small, pure, reusable tools with a `TOOLS.json` entry, a generated single file in `toolbox/` (`python tools/build_toolbox.py`) and a CI-checked example. App-level work (Figure Studio, workspace UI) comes after, assembled from these tools.

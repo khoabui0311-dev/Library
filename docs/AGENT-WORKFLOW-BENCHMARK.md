@@ -82,3 +82,5 @@ Nothing was changed; each needs its own small PR.
 - Codex was not measured: it is not installed here and `developers.openai.com` is blocked. The skill follows the open Agent Skills format; its location `.agents/skills` comes from OpenAI's documentation as shown in search results.
 - Windows was not tested. The runner has code for Windows, but it has only run on Linux.
 - Token counts are not quota or price: cached input counts differently. No saving in quota is claimed.
+
+**Note, 2026-12-24.** These numbers were measured with the first version of the runner. Since then a single browser check also rebuilds `dist` first, so it takes longer than before. The numbers were not measured again.

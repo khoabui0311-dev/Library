@@ -27,12 +27,12 @@
     "node-tests": { "run": "node --test {files}", "glob": "tests/*.?js", "timeout": 1500, "tests": true, "about": "every Node test script" }
   },
   "focus": {
-    "ignore": "\\.(md|txt|svg|png|csv|ya?ml)$|^(sources|toolbox|research|docs|licenses|recipes)/|^tools/verify\\.json$",
+    "ignore": "\\.(md|svg|png|ya?ml)$|^(sources|research|docs|licenses|recipes)/|^tools/verify\\.json$",
     "suites": [
       { "check": "pytest", "match": "^tests/test_.*\\.py$", "run": "{python} -m pytest -q -p no:cacheprovider {files}" },
       { "check": "node-tests", "match": "^tests/.*\\.[mc]js$", "run": "node --test {files}" }
     ],
-    "rules": [{ "match": "^(components/|TOOLS\\.json|tools/build_toolbox\\.py)", "checks": ["toolbox-current"] }]
+    "rules": [{ "match": "^(components/|toolbox/|TOOLS\\.json|tools/build_toolbox\\.py)", "checks": ["toolbox-current"] }]
   },
   "stale": { "ignore": "^sources/" }
 }

@@ -21,7 +21,7 @@ Every KPA repository has the same four things:
 
 You get a verdict, the commit, what failed or did not run, and the next action.
 
-- **PASS**: every check in that set ran and passed on that commit.
+- **PASS**: every check in that set ran and passed on that commit. This is a self-check by the session that ran it, not an acceptance.
 - **FAIL**: at least one check failed.
 - **INCOMPLETE**: something could not run, for example the Windows installer on Linux. Never read this as a pass.
 
@@ -29,12 +29,21 @@ You get a verdict, the commit, what failed or did not run, and the next action.
 
 | Can run without supervision | Needs the owner | Needs an independent scientific review |
 |---|---|---|
-| All checks, repeats and checkpoints | Merge, release, licence, new dependency | New or changed method, formula, model or default |
-| A draft PR that corrects documents | Tests with real laboratory files | Changed threshold, tolerance or expected value |
-| Fixes that a failing test proves, as a draft PR | Starting a schedule or a paid service | Whether a reference case is really independent |
-| Lists of flaky or slow tests | Changes to CI or permissions | Uncertainty, aggregation and pooling rules |
+| All checks, repeats and checkpoints | Merge, release, licence, new dependency | Numerical correctness: method, formula, threshold, tolerance, expected value |
+| A draft PR that corrects documents | Tests with real laboratory files | Units, and the provenance shown with a result |
+| Fixes that a failing test proves, as a draft PR | Starting a schedule or a paid service | Pooling, aggregation and uncertainty rules |
+| Lists of flaky or slow tests | Changes to CI or permissions | Integrity of saved records, and scientific defaults |
 
-The reviewer must be a person, or a fresh session that did not write the change and gets only the diff, the claim and the sources. A `numeric` PASS is material for that review, not its result.
+The reviewer must be a person, or a fresh session that did not write the change and gets only the diff, the claim and the sources. A `numeric` PASS is material for that review, not its result. The session that wrote a change cannot approve it. To start a review, open a fresh session and say: "Review PR 65 independently at commit <sha>."
+
+The researcher, not the tool or the agent, chooses models, fit windows, free and fixed parameters and physical assignments. A Library tool that was accepted does not need a second review in each app, but each app still tests how it uses the tool.
+
+## Limits of the runner
+
+- **State:** it names the commit and marks every uncommitted or untracked file. It does not see files that `.gitignore` excludes (`node_modules`, `.env`, `dist`) or the installed package versions. Browser checks therefore rebuild `dist` first.
+- **CI results:** counted only from GitHub Actions, only for this exact commit, and only when every job named in `verify.json` is there. A pull request run normally tests a merge with the base branch; it counts only while the base has nothing new.
+- **Windows:** the runner's tests ran with the Windows builds of Node 22 and Git under Wine on Linux: 22 passed, and 3 need a POSIX shell and were skipped. It has not been used on a real Windows computer, and no CI job runs it there. Keep one command below about 8,000 characters.
+- **`focus`:** follows names, so it can miss tests. `full` is the gate.
 
 Could be automated later, in this order: the routines in [MAINTENANCE-ROUTINES.md](MAINTENANCE-ROUTINES.md); a fresh-session review of each draft PR; a check in CI that `AGENTS.md` still points at existing files. Do not automate merging, scientific acceptance or releases.
 
