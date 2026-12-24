@@ -12,7 +12,7 @@ const checks = {
   ok: { run: pass(3), tests: true }, bad: { run: `node -e "console.log('AssertionError: 1 vs 2');process.exit(1)"` },
   empty: { run: pass(0), tests: true }, missing: { run: 'node -v', needs: 'no/such/file', setup: 'make it' }, absent: { run: 'node -v', exists: 'later' },
   slow: { run: 'node -e "setTimeout(()=>{},60000)"', timeout: 1 }, steps: { run: `node -e "console.log('all 4 steps passed');console.log('all 5 steps passed')"`, steps: 'all (\\d+) steps' },
-  windows: { external: 'CI only' }, build: { run: `node -e "require('fs').mkdirSync(process.argv[1],{recursive:true})" {out}` }, edits: { run: `node -e "require('fs').writeFileSync('src/new.mjs','1')"` },
+  windows: { external: 'CI only' }, ci: { external: 'CI only', ci: '^win' }, build: { run: `node -e "require('fs').mkdirSync(process.argv[1],{recursive:true})" {out}` }, edits: { run: `node -e "require('fs').writeFileSync('src/new.mjs','1')"` },
   unit: { run: 'node --test --test-reporter=tap {files}', glob: 'tests/*.test.mjs', shards: 2, lane: 'u', tests: true },
 };
 const config = { name: 'demo', base: 'main', setup: 'nothing', checks, tiers: { quick: ['ok'], full: ['ok', 'windows'] },
@@ -85,6 +85,14 @@ test('an older checkout without the tool can be checked with the runner of anoth
   assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /PASS +ok/);
   assert.equal(spawnSync(process.execPath, [path.join(dir, 'tools/verify.mjs'), 'build'], { cwd: old }).status, 0, 'build products have a place in a worktree');
   assert.ok(!r.stdout.includes(git('rev-parse', 'HEAD').slice(0, 12)), 'names the commit of the other checkout'); assert.equal(run('quick').code, 0);
+});
+test('a CI gate counts the newest run of each job, and a missing or running one is not a pass', { skip: process.platform === 'win32' }, t => {
+  const { dir, git, first } = repo(t), bin = `${dir}-bin`; mkdirSync(bin); t.after(() => rmSync(bin, { recursive: true, force: true })); git('remote', 'add', 'origin', 'https://example.invalid/o/r.git');
+  const gate = (...runs) => { writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\ncase "$2" in repos/o/r/commits/${first}/check-runs*) echo '${JSON.stringify({ check_runs: runs.map(([name, status, conclusion], i) => ({ id: i, name, status, conclusion })) })}';; *) exit 1;; esac\n`, { mode: 0o755 });
+    return spawnSync(process.execPath, ['tools/verify.mjs', 'ci'], { cwd: dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' }).status; };
+  assert.equal(gate(['win a', 'completed', 'success'], ['win a', 'completed', 'cancelled'], ['mac', 'completed', 'failure']), 0);
+  assert.equal(gate(['win a', 'completed', 'failure'], ['win a', 'completed', 'success']), 0); assert.equal(gate(['win a', 'completed', 'success'], ['win a', 'completed', 'failure']), 1);
+  assert.equal(gate(['win a', 'completed', 'success'], ['win b', 'in_progress', null]), 2); assert.equal(gate(['win a', 'completed', 'cancelled']), 2); assert.equal(gate(['mac', 'completed', 'success']), 2);
 });
 test('repeat runs a check again and again', t => { const r = repo(t).run('repeat', '3', 'ok'); assert.equal(r.code, 0); assert.match(r.out, /VERDICT PASS \| 3\/3/); });
 test('repeat takes one test file too', t => { const r = repo(t).run('repeat', '2', 'tests/other.test.mjs'); assert.equal(r.code, 0, r.out); assert.match(r.out, /VERDICT PASS \| 2\/2/); });
