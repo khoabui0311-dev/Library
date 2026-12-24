@@ -4,20 +4,20 @@ Exact definitions are also in the code (`DEFINITIONS` in each module) and are wr
 
 ## How sources were checked
 
-Publisher sites are blocked in the environment where this was written. **No paper was opened.** The table rests on search-engine summaries,
-so read the original before citing any of these in a paper.
+**Read in the original:** Tajbakhsh and Terentjev (arXiv version) and VIM 2.20 and 2.21. **Not opened:** all the others. Publisher sites are blocked here and
+PMC asks for a human check, so those rows rest on search-engine summaries. Read the original before citing them in a paper.
 
-| Topic | Source | What the search summary supports |
+| Topic | Source | What the text or the search summary supports |
 |---|---|---|
 | Actuation strain, initial-length denominator | Review, *Adv. Funct. Mater.* 2026, [10.1002/adfm.202518797](https://doi.org/10.1002/adfm.202518797) | ΔL/L₀, with the sign chosen to keep contraction or extension positive |
 | Actuation strain, hot-length denominator | *Nat. Commun.* 2026, [10.1038/s41467-026-72965-w](https://doi.org/10.1038/s41467-026-72965-w) | (L_cold − L_heat)/L_heat |
-| Isotropic reference λ = L/L_iso | Search results include Tajbakhsh and Terentjev, [arXiv:cond-mat/0106138](https://arxiv.org/abs/cond-mat/0106138) | λ relative to the isotropic length; which result states it was not established |
+| Isotropic reference λ = L/L_iso | Tajbakhsh and Terentjev 2001, [arXiv:cond-mat/0106138v3](https://arxiv.org/abs/cond-mat/0106138) | **Read.** λ = L/L₀ with L₀ the length of the same sample in the isotropic phase; elongation on cooling |
 | Blocking stress at held strain in a DMA | [PMC7412247](https://pmc.ncbi.nlm.nih.gov/articles/PMC7412247/) | Stress needed to hold the strain constant while heating |
 | ½ · blocking stress · free strain | *Adv. Mater. Technol.*, [10.1002/admt.71401](https://doi.org/10.1002/admt.71401) | Used there as a work density |
 | Work density per cycle and volume | Madden et al., *IEEE J. Ocean. Eng.* 2004, [10.1109/JOE.2004.833135](https://doi.org/10.1109/JOE.2004.833135) | Work of one cycle divided by actuator volume |
 | Fixity and recovery ratios | Shape-memory literature, e.g. [PMC14671](https://pmc.ncbi.nlm.nih.gov/articles/PMC14671/) | ε_u/ε_m and (ε_m − ε_p)/(ε_m − previous ε_p) |
 | Exchangeable-bond LCE | Pei et al., *Nat. Mater.* 2014, [10.1038/nmat3812](https://doi.org/10.1038/nmat3812) | Context only; no definition taken |
-| Repeatability | [VIM 2.20](https://jcgm.bipm.org/vim/en/2.20.html), [2.21](https://jcgm.bipm.org/vim/en/2.21.html) | Same procedure, operator, system, conditions and place, over a short time |
+| Repeatability | [VIM 2.20](https://jcgm.bipm.org/vim/en/2.20.html), [2.21](https://jcgm.bipm.org/vim/en/2.21.html) | **Read.** Same procedure, operators, system, conditions and place; replicates on the same or similar objects over a short time |
 | Repeated measurements are not extra n | Lazic et al., *PLoS Biol.* 2018, [10.1371/journal.pbio.2005282](https://doi.org/10.1371/journal.pbio.2005282) | Pseudoreplication |
 | Sample SD, uncorrelated propagation | JCGM 100:2008 (GUM), 4.2 and 5.1 | Not confirmed from the text; standard statistics |
 

@@ -17,7 +17,7 @@ Branch `claude/determined-newton-5cw9rq`, based on `a5b8d44fab4405d8740739d12459
 Details and what stays open: [REVIEW-6487482187](docs/REVIEW-6487482187.md). The 209 tests were run on this commit. During the work the tests that existed at that point
 were run before each commit.
 
-**Open:** independent delta review of `a06b047..head`; the cited papers; Windows; real files. No merge or release before that.
+**Open:** independent delta review of `a06b047..head`; the cited papers that were not read (see SPECIFICATION); Windows; real files. No merge or release before that.
 
 ## First version
 
