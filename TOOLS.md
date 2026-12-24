@@ -57,6 +57,7 @@ Keep the header: it records the source blobs the copy came from.
 | REL-KIN-01 | experimental | [`toolbox/kpa_rel_kinetics.py`](toolbox/kpa_rel_kinetics.py) | Select eligible observations and fit Arrhenius, VFT and observed interval windows. | numpy, scipy |
 | REL-TTS-01 | experimental | [`toolbox/kpa_rel_tts.py`](toolbox/kpa_rel_tts.py) | Shift fitted curves by tau ratios and measure pairwise overlap without bridging excluded rows. | numpy |
 | REL-SPECTRUM-01 | experimental | [`toolbox/kpa_rel_spectrum.py`](toolbox/kpa_rel_spectrum.py) | Invert positive moduli with the v2 augmented NNLS fixed-alpha relaxation spectrum. | numpy, scipy |
+| MECH-TENSILE-01 | experimental | [`toolbox/kpa_tensile_mech.py`](toolbox/kpa_tensile_mech.py) | Cyclic tensile loops (work, net cycle work, residual strain, retention), secant/tangent modulus, offset/observed yield, explicit zero/compliance/toe corrections · [definitions and limits](components/materials-analysis/mechanics/) | numpy, scipy |
 
 [Stress relaxation API, source and limitations](components/materials-analysis/relaxation/README.md) · Academic and Research License.
 

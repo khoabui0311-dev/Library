@@ -881,6 +881,38 @@
       "example": "from kpa_dma_protocols import value_at, hold_analysis, frequency_arrhenius\nr = value_at([0, 2, 5, 9], [10, 14, 20, 28], 7, row_ids=['a', 'b', 'c', 'd'], method='linear_consecutive', max_step=4)\nassert abs(r['value'] - 24) < 1e-12 and r['source_rows'] == ['c', 'd']\nh = hold_analysis([0, 1, 2, 3], {'E1': {'values': [4.0, 4.0, 3.0, 2.0], 'unit': 'MPa'}}, row_ids=['a', 'b', 'c', 'd'], time_unit='h', signal='E1', start=0, duration=3, reference_time=0, method='exact_row')\nassert h['end_of_hold']['retention_percent'] == 50.0\nimport math\nf = [1, 3, 10, 30]\ntg = [250e3 / (8.314462618 * (80 - math.log(v))) for v in f]\na = frequency_arrhenius(f, tg, frequency_unit='Hz', temperature_unit='K')\nassert abs(a['ea_kj_mol'] - 250) < 1e-6\nprint('ok', round(a['ea_kj_mol'], 3))\n",
       "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
       "language": "python"
+    },
+    {
+      "id": "MECH-TENSILE-01",
+      "file": "toolbox/kpa_tensile_mech.py",
+      "status": "experimental",
+      "language": "python",
+      "need": "Cyclic tensile loops (work, net cycle work, residual strain, retention, softening), secant/tangent modulus, offset and observed yield, and explicit zero/compliance/toe corrections on measured rows.",
+      "module": "components/materials-analysis/mechanics/tensile_mech.py",
+      "entry_points": [
+        "signed_work(strain, stress, start=0, end=None)",
+        "value_at(x, y, level, start=0, end=None)",
+        "window_work(strain, stress, *, strain_low, strain_high, end=None)",
+        "propose_reversals(strain, *, min_amplitude=0.0)",
+        "analyze_cycles(strain, stress, cycles, *, time_s=None, reference_stress=None, closure_strain_tolerance=0.0, closure_stress_tolerance=0.0)",
+        "compare_cycles(strain, stress, analysis, *, matched_strain=None, peak_strain_tolerance=0.0)",
+        "secant_modulus(strain, stress, *, strain_a, strain_b, reference='curve', end=None)",
+        "tangent_modulus(strain, stress, *, strain_center, half_width, end=None)",
+        "offset_yield(strain, stress, *, modulus, intercept, offset, search_from, end=None, choose=None)",
+        "observed_yield(strain, stress, *, min_drop, end=None)",
+        "correct_zero(values, reference)",
+        "correct_compliance(displacement_mm, force_n, compliance_mm_per_n, *, signal='crosshead')",
+        "correct_toe(strain, *, modulus, intercept)"
+      ],
+      "returns": "Dicts with definition_id, available/value/reason (unavailable values carry a reason, never a guess), warnings and the rows used; DEFINITIONS gives every formula.",
+      "third_party": [
+        "numpy",
+        "scipy"
+      ],
+      "limits": "Strain mm/mm, stress Pa, force N, displacement mm, compliance mm/N, time s; no unit conversion. Rows in record order; no smoothing, resampling, loop closure or extrapolation. Cycles and yield choices are the caller's (propose_reversals is a proposal). Net cycle work equals the loop area only when the closing chord does no work. No ASTM/ISO conformity claimed.",
+      "validation": "Pending qualification. Closed-form synthetic cases in tests/test_tensile_mech.py; no independent scientific review.",
+      "license": "KPA original code (no third-party code copied). No public license asserted yet: for use in the repository owner's own projects.",
+      "example": "from kpa_tensile_mech import analyze_cycles\nr = analyze_cycles([0, .1, .2, .15, .05], [0, 1e5, 2e5, 1e5, 0], [{'start': 0, 'peak': 2, 'end': 4}], reference_stress=0.0)\nc = r['cycles'][0]\nassert abs(c['loading_work'] - 2e4) < 1e-6 and c['status'] == 'open'\nassert abs(c['residual_strain']['value'] - 0.05) < 1e-12\nprint('ok', c['net_work'])\n"
     }
   ]
 }
