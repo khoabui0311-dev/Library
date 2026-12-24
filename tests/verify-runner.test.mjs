@@ -1,7 +1,7 @@
 // tools/verify.mjs must never call something a pass that did not run. Each test uses its own small git repository.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -23,6 +23,8 @@ const checks = {
   fixed: { run: 'node --test --test-reporter=tap tests/other.test.mjs tests/third.test.mjs', tests: true, expect: ['known gap'] }, seen: { run: `node -e "console.log(['APP_COMMAND','E2E_ONLY','NODE_OPTIONS','MINE'].filter(k=>process.env[k]).join()||'nothing');"` },
   npm: { run: 'npm run -s t', tests: true }, vite: { run: `node -e "console.log(' ✓ tests/one.test.ts (2 tests) 5ms');console.log(' Tests  2 passed'+(process.argv[1]||''))"`, tests: true, covers: 'tests/*.test.ts' },
   vskip: { run: `node -e "console.log(' Test Files  1 passed (1)');console.log(' Tests  2 passed | 1 skipped (3)')"`, tests: true }, port: { run: 'node -v', port: 47613 },
+  wait: { run: `node -e "const f=require('fs'),i=setInterval(()=>{if(f.existsSync('.git/go'))clearInterval(i)},30)"` }, side1: { run: 'node src/flaky.mjs', lane: 's' }, side2: { run: 'node src/wait.mjs', lane: 's' },
+  spec: { run: 'node --test --test-reporter=spec tests/other.test.mjs tests/third.test.mjs', tests: true, expect: ['known gap'] },
   unit: { run: 'node --test --test-reporter=tap {files}', glob: 'tests/*.test.mjs', shards: 2, lane: 'u', tests: true, needsFor: [{ match: 'screen', needs: 'no/browser' }] },
 };
 const config = { name: 'demo', base: 'main', pass: ['MINE'], setup: 'nothing', checks, tiers: { quick: ['ok'], full: ['ok', 'windows'] },
@@ -101,12 +103,12 @@ test('a CI gate: every named job, this exact commit, the newest result', POSIX, 
   // each run: [job, conclusion, other fields]; "behind" is what GitHub says about the base branch, "short" leaves results out of its answer
   const gate = (runs, { check = 'ci', behind = 0, pageSize = 100, events = [], short = 0 } = {}) => {
     const flows = runs.map((r, i) => ({ id: 100 + i, path: '.github/workflows/tests.yml', event: 'push', status: r[1] ? 'completed' : 'in_progress', created_at: '2026-01-02', head_sha: git('rev-parse', 'HEAD'), pull_requests: [], ...r[2]?.flow }));
-    const jobs = runs.map(([name, conclusion, more], i) => { const { flow, ...rest } = more || {}; return { id: i + 1, name, status: conclusion ? 'completed' : 'in_progress', conclusion, head_sha: flows[i].head_sha, app: { slug: 'github-actions' }, details_url: `https://github.com/o/r/actions/runs/${100 + i}/job/${i}`, ...rest }; }).filter(x => x.name);
+    const jobs = runs.map(([name, conclusion, more], i) => { const { flow, say = [], count = say.length, ...rest } = more || {}; return { say, output: { annotations_count: count }, id: i + 1, name, status: conclusion ? 'completed' : 'in_progress', conclusion, head_sha: flows[i].head_sha, app: { slug: 'github-actions' }, details_url: `https://github.com/o/r/actions/runs/${100 + i}/job/${i}`, ...rest }; }).filter(x => x.name);
     writeFileSync(path.join(bin, 'data.json'), JSON.stringify({ jobs, flows, events, behind, pageSize, short }));
     writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}\nconst d = JSON.parse(require('fs').readFileSync(${JSON.stringify(path.join(bin, 'data.json'))})), u = process.argv[3], q = new URLSearchParams(u.split('?')[1]), p = +q.get('page') || 1, cut = (l, key) => ({ total_count: l.length, [key]: l.slice(0, l.length - d.short).slice((p - 1) * d.pageSize, p * d.pageSize) });
 // like GitHub: without filter=all only the last attempt of a job in one run
 const last = d.jobs.filter((x, i) => !d.jobs.some((y, k) => k > i && y.name === x.name && y.details_url.split('/job/')[0] === x.details_url.split('/job/')[0]));
-if (/check-runs/.test(u)) console.log(JSON.stringify(cut(q.get('filter') === 'all' ? d.jobs : last, 'check_runs'))); else if (/actions\\/runs/.test(u)) console.log(JSON.stringify(cut(d.flows, 'workflow_runs')));
+if (/annotations/.test(u)) console.log(JSON.stringify(d.jobs.find(x => x.id === +u.match(/check-runs\\/(\\d+)/)[1]).say.slice((p - 1) * 100, p * 100))); else if (/check-runs/.test(u)) console.log(JSON.stringify(cut(q.get('filter') === 'all' ? d.jobs : last, 'check_runs'))); else if (/actions\\/runs/.test(u)) console.log(JSON.stringify(cut(d.flows, 'workflow_runs')));
 else if (/events/.test(u)) console.log(JSON.stringify(d.events)); else if (/compare\\/main\\.\\.\\./.test(u)) console.log(process.argv.includes('-q') ? d.behind : JSON.stringify({ behind_by: d.behind })); else process.exit(1);\n`, { mode: 0o755 });
     const r = spawnSync(process.execPath, ['tools/verify.mjs', check], { cwd: dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' }); gate.out = r.stdout; return r.status; };
   const a = ['win a', 'success'], b = ['win b', 'success'], pr = { flow: { event: 'pull_request', pull_requests: [{ number: 5, base: { ref: 'main' } }] } };
@@ -128,13 +130,25 @@ else if (/events/.test(u)) console.log(JSON.stringify(d.events)); else if (/comp
   assert.equal(gate([['win a', 'failure', same], ['win a', 'success', same], b]), 0); assert.match(gate.out, /1 earlier attempt\(s\) failed/); assert.match(gate.out, /NOTE +a CI job failed at first/); gate([a, b]); assert.doesNotMatch(gate.out, /earlier attempt|CI job failed/);
   assert.equal(gate([a, b, [null, null]]), 2, 'a newer run has started and lists no jobs yet'); assert.equal(gate([a, b, [null, null, { flow: { path: '.github/workflows/docs.yml' } }]]), 0, 'another workflow does not matter');
   assert.equal(gate([a, b, ['win a', 'success', { flow: { path: '.github/workflows/tests.yml', event: 'pull_request_target' } }]]), 0); assert.equal(gate([a, ['win b', 'success', { flow: { event: 'pull_request_target' } }]]), 2, 'does not run the code of this commit');
+  // GitHub calls a job that ran into its time limit "cancelled", like one that a newer run replaced: only the message tells
+  const m = (message, more) => ({ path: '.github', annotation_level: 'failure', message, ...more }), limit = m('The job has exceeded the maximum execution time of 30m0s'), gone = m('Canceling since a higher priority waiting request for tests-x exists'), end = m('The operation was canceled.'), warn = m('Node.js 20 is deprecated.', { annotation_level: 'warning' });
+  assert.equal(gate([['win a', 'cancelled', { ...same, say: [limit, warn, end] }], ['win a', 'success', same], b]), 0); assert.match(gate.out, /win a: success \(1 earlier attempt\(s\) ran into the time limit\); win b: success/); assert.match(gate.out, /NOTE +a CI job failed at first or ran into its time limit/);
+  assert.equal(gate([['win a', 'cancelled', { say: [m('The job running on runner GitHub Actions 4 has exceeded the maximum execution time of 360 minutes.')] }], a, b]), 0, 'also in an earlier run'); assert.match(gate.out, /ran into the time limit/);
+  assert.equal(gate([['win a', 'failure', same], ['win a', 'cancelled', { ...same, say: [limit] }], ['win a', 'success', same], b]), 0); assert.match(gate.out, /\(1 earlier attempt\(s\) failed; 1 earlier attempt\(s\) ran into the time limit\)/);
+  assert.equal(gate([['win a', 'cancelled', { say: [...Array(100).fill(warn), limit] }], a, b]), 0); assert.match(gate.out, /time limit/, 'reads all pages of messages');
+  assert.equal(gate([a, b, ['win a', 'cancelled', { say: [limit] }]]), 1, 'the newest attempt ran into the limit'); assert.match(gate.out, /win a: timed_out/); assert.equal(gate([['win a', 'cancelled', { say: [limit] }], b]), 1);
+  assert.equal(gate([a, b, ['win a', 'cancelled', { say: [gone] }]]), 0, 'replaced by a newer run: says nothing'); assert.doesNotMatch(gate.out, /attempt|NOTE +a CI/); assert.equal(gate([['win a', 'cancelled', { say: [gone] }], b]), 2);
+  for (const say of [[end], [], [m('limit: The job has exceeded the maximum execution time of 1s', { path: 'src/a.py' })], [m(limit.message, { path: 'src/a.py' })], [m(limit.message, { annotation_level: 'warning' })]]) {
+    assert.equal(gate([['win a', 'cancelled', { say }], a, b]), 0); assert.match(gate.out, /win a: success \(1 other attempt\(s\) cancelled, GitHub gives no clear reason\)/); assert.doesNotMatch(gate.out, /time limit|NOTE +a CI/, 'no time limit is claimed without evidence');
+  }
+  assert.equal(gate([['win a', 'cancelled', { say: [end], count: 2 }], a, b]), 2, 'GitHub announced more messages than it gave'); assert.match(gate.out, /announced 2 messages/);
   // renamed jobs: one complete set is needed, and no job of either set may have failed
   const one = ['win 1/2', 'success'], two = ['win 2/2', 'success'], sets = { check: 'sets' };
   assert.equal(gate([a], sets), 0); assert.equal(gate([one, two], sets), 0); assert.equal(gate([one], sets), 2); assert.equal(gate([one, ['win 2/2', 'failure']], sets), 1); assert.equal(gate([one, two, ['win 3/3', 'failure']], sets), 1);
   // the same job name in two workflows, and a job that was skipped on purpose
   const setup = { check: 'setup' }, inst = (x, name = 'installer') => [name, x, { flow: { path: '.github/workflows/installer.yml' } }];
   assert.equal(gate([inst('success'), inst('skipped', 'native')], setup), 0); assert.equal(gate([inst('success')], setup), 0); assert.equal(gate([inst('skipped'), ['native', 'success']], setup), 2, 'the installer was not built'); assert.equal(gate([['installer', 'success']], setup), 2, 'another workflow');
-  assert.equal(gate([inst('success'), ['native', 'failure']], setup), 1); assert.equal(gate([inst('failure')], setup), 1);
+  assert.equal(gate([inst('success'), ['native', 'failure']], setup), 1); assert.equal(gate([inst('failure')], setup), 1); assert.equal(gate([inst('success'), ['native', 'cancelled', { say: [limit] }]], setup), 1, 'an optional job may be skipped, but not run into its limit');
   mkdirSync(path.join(dir, '.github/workflows'), { recursive: true }); writeFileSync(path.join(dir, '.github/workflows/tests.yml'), 'steps:\n  - uses: actions/checkout@v4\n    with:\n      ref: ${{ github.event.pull_request.head.sha }}\n'); git('add', '-A'); git('commit', '-qm', 'ci');
   assert.equal(gate([['win a', 'success', pr]], { behind: 2, check: 'head' }), 0, 'the workflow file checks out the head');
   writeFileSync(path.join(dir, 'new.txt'), 'x'); assert.equal(gate([a, b]), 2, 'uncommitted changes');
@@ -205,6 +219,47 @@ test('focus finds the tests that read a changed data file or document', t => {
   write('docs/fix/a.csv', '2'); let r = run('focus', '--base', 'HEAD'); assert.equal(r.code, 1, r.out); assert.match(r.out, /1 test files/); write('docs/fix/a.csv', '1'); write('docs/guide.md', '2'); assert.equal(run('focus', '--base', 'HEAD').code, 1); write('docs/guide.md', '1');
   write('docs/deep/b.csv', '2'); r = run('focus', '--base', 'HEAD'); assert.equal(r.code, 2, 'a test names a folder above it'); assert.match(r.out, /no test found for: docs\/deep\/b\.csv/); write('docs/deep/b.csv', '1');
   write('docs/notes.md', 'x'); write('src/core.mjs', 'export const two = 1 + 1;\n'); r = run('focus', '--base', 'HEAD'); assert.equal(r.code, 0, r.out); assert.match(r.out, /not looked at.*docs\/notes\.md/);
+});
+test('a skipped group of Node tests is noticed, although Node counts 0 skipped tests', t => {
+  const { run, write } = repo(t), D = "import test, { describe } from 'node:test';\n", bad = "test('a', () => { throw new Error('x'); });", put = (c, s) => { write('tests/third.test.mjs', `${D}${s}\n`); return run(c); };
+  for (const c of ['fixed', 'spec']) {
+    let r = put(c, `describe('reference cases', { skip: 'fixture missing' }, () => { ${bad} ${bad} });`); assert.equal(r.code, 2, r.out); assert.match(r.out, /PARTIAL .*1 passed, 1 skipped and not expected: reference cases +fixture missing/);
+    r = put(c, `describe('all', () => { describe.skip('inner', () => { ${bad} }); test('b', () => {}); });`); assert.equal(r.code, 2, r.out); assert.match(r.out, /1 skipped and not expected: inner/);
+    r = put(c, `describe('later', { todo: 'not ready' }, () => { test('b', () => {}); });`); assert.equal(r.code, 2, r.out); assert.match(r.out, /todo and not expected/);
+    r = put(c, `describe('cases', { skip: 'known gap' }, () => { ${bad} });`); assert.equal(r.code, 0, r.out); assert.match(r.out, /1 passed, 1 skipped group\(s\), expected/);
+    r = put(c, `describe('cases', { skip: 'known gap' }, () => { ${bad} }); describe('others', { skip: true }, () => { ${bad} });`); assert.equal(r.code, 2, r.out); assert.match(r.out, /1 skipped and not expected: others/);
+    r = put(c, "describe('group', () => { test('b # SKIP nothing', () => {}); });"); assert.equal(r.code, 0, `an ordinary group, and a name that only looks like a skip: ${r.out}`);
+  }
+});
+// Start a run, stop it when its record (or, for a runner that writes none, its output) shows what was waited for
+const stopped = (dir, checks, when, signal) => new Promise((done, fail) => {
+  const env = { ...process.env }; delete env.NODE_TEST_CONTEXT; const child = spawn(process.execPath, ['tools/verify.mjs', ...checks], { cwd: dir, env }), at = Date.now(); let out = '';
+  child.stdout.on('data', d => { out += d; }); child.on('error', fail); child.on('close', (code, sig) => done({ out, code, sig }));
+  const look = setInterval(() => { const d = path.join(dir, '.git/kpa-verify'), text = existsSync(d) ? readdirSync(d, { recursive: true }).filter(f => /\.json$/.test(f)).map(f => readFileSync(path.join(d, f), 'utf8')).join() : ''; if (when(out + text) || Date.now() - at > 25000) { clearInterval(look); child.kill(signal); } }, 20);
+});
+test('a run that is stopped keeps the failure it had, and says what has no result', async t => {
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGKILL']) {
+    const { run, dir, write } = repo(t), all = ['flaky', 'wait', 'ok']; const s = await stopped(dir, all, x => /first/.test(x), signal); write('.git/go', '');
+    if (signal !== 'SIGKILL' && process.platform !== 'win32') { assert.equal(s.code, 130); assert.match(s.out, /VERDICT FAIL \| stopped before the end/); }
+    let h = run('handoff', '--done', 'a', '--next', 'b').out; assert.match(h, /FAIL `node tools\/verify\.mjs flaky wait ok`: flaky FAIL .*not finished, no result for wait, ok/); assert.doesNotMatch(h, /wait FAIL|SIGKILL/, 'the check that was cut off did not fail');
+    const r = run(...all); assert.equal(r.code, 0, r.out); assert.match(r.out, /NOTE +failed 1 time\(s\) before at this same state \(flaky\)/); assert.match(r.out, /NOTE +stopped 1 time\(s\) before the end .*without a result for wait, ok/);
+    run(...all); h = run('handoff', '--done', 'a', '--next', 'b').out; assert.match(h, /PASS `node[^\n]*FAILED 1 time\(s\) before at this commit; stopped before the end 1 time/, 'also after one more pass');
+    assert.deepEqual(readdirSync(path.join(dir, '.git/kpa-verify'), { recursive: true }).filter(f => /\.tmp$/.test(f)), [], 'no half record is left');
+  }
+});
+test('a run that is stopped without a failure is INCOMPLETE, and an undisturbed run says nothing about it', async t => {
+  const { run, dir, write } = repo(t); await stopped(dir, ['ok', 'wait'], x => /3 passed/.test(x), 'SIGTERM'); write('.git/go', ''); assert.match(run('handoff', '--done', 'a', '--next', 'b').out, /- INCOMPLETE `node[^\n]*ok 3 passed; not finished, no result for wait/);
+  let r = run('ok', 'wait'); assert.equal(r.code, 0, r.out); assert.doesNotMatch(r.out, /NOTE +failed/); assert.match(r.out, /NOTE +stopped 1 time/);
+  r = run('ok'); assert.equal(r.code, 0); assert.doesNotMatch(r.out, /NOTE/); run('ok'); assert.doesNotMatch(run('handoff', '--done', 'a', '--next', 'b').out, /mjs ok`[^\n]*(stopped|not finished|FAILED)/);
+});
+test('a failure beside a check that still runs is kept too', async t => {
+  const { run, dir, write, commit } = repo(t); write('src/flaky.mjs', "import fs from 'node:fs'; const n = fs.existsSync('.git/ran'); fs.writeFileSync('.git/ran', ''); if (!n) console.log('AssertionError: first'); process.exit(n ? 0 : 1);"); write('src/wait.mjs', "import fs from 'node:fs'; const i = setInterval(() => { if (fs.existsSync('.git/go')) clearInterval(i); }, 30);"); commit('side');
+  await stopped(dir, ['side1', 'side2'], x => /AssertionError: first/.test(x), 'SIGKILL'); write('.git/go', ''); const r = run('side1', 'side2'); assert.equal(r.code, 0, r.out); assert.match(r.out, /failed 1 time\(s\) before at this same state \(side1\)/);
+});
+test('two runs of the same command at the same time do not erase each other', async t => {
+  let over = false; const { dir, write, run } = repo(t), a = stopped(dir, ['flaky', 'wait'], () => over, 'SIGKILL'); while (!existsSync(path.join(dir, '.git/ran'))) await new Promise(r => setTimeout(r, 20));
+  const b = new Promise(done => execFile(process.execPath, ['tools/verify.mjs', 'flaky', 'wait'], { cwd: dir }, (e, out) => done({ code: e?.code || 0, out }))); await new Promise(r => setTimeout(r, 1200)); write('.git/go', ''); assert.equal((await b).code, 0); over = true; await a;
+  const r = run('flaky', 'wait'); assert.equal(r.code, 0); assert.match(r.out, /failed 1 time\(s\) before at this same state \(flaky\)/);
 });
 test('a repository git cannot read gives no verdict', t => { const { run, dir } = repo(t); writeFileSync(path.join(dir, '.git/index'), 'junk'); const r = run('quick'); assert.equal(r.code, 2); assert.match(r.err, /nothing is verified/); });
 test('staged, unstaged and untracked changes are all dirty', t => {
