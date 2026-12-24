@@ -16,6 +16,9 @@ const checks = {
   flaky: { run: `node -e "const fs=require('fs'),f='.git/ran',n=fs.existsSync(f);fs.writeFileSync(f,'');if(!n)console.log('AssertionError: first');process.exit(n?0:1)"` },
   make: { run: 'node src/make.mjs' }, page: { run: `node -e "console.log(require('fs').readFileSync('.git/built','utf8'))"`, after: 'make' },
   options: { run: `node -e "process.exit(process.env.PYTEST_ADDOPTS||process.env.PYTHONOPTIMIZE?1:0)"` }, liar: { run: `node -e "console.log('# pass 2');console.log('# fail 1')"`, tests: true }, python: { run: '{python} -V' },
+  skips: { run: `node -e "console.log(process.argv[1])" "=== 31 passed, 2 skipped in 0.10s ==="`, tests: true }, skipsNode: { run: `node -e "console.log('# pass 3');console.log('# skipped 1')"`, tests: true },
+  skipsVitest: { run: `node -e "console.log('      Tests  3 passed | 1 skipped (4)')"`, tests: true }, only: { run: `node -e "process.exit(process.env.E2E_ONLY||process.env.APP_COMMAND||process.env.APP_PATH||process.env.PYTEST_PLUGINS?1:0)"` },
+  nodeOptions: { run: `node -e "process.exit(process.env.NODE_OPTIONS==='--max-old-space-size=512'?0:1)"` },
   server: { run: `node -e "const c=require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},60000)'],{stdio:'ignore'});require('fs').writeFileSync('.git/pid',''+c.pid);c.unref()"` },
   unit: { run: 'node --test --test-reporter=tap {files}', glob: 'tests/*.test.mjs', shards: 2, lane: 'u', tests: true },
 };
@@ -93,10 +96,10 @@ test('an older checkout without the tool can be checked with the runner of anoth
 test('a CI gate: every named job, this exact commit, the newest result', POSIX, t => {
   const { dir, git, first } = repo(t), bin = `${dir}-bin`; mkdirSync(bin); t.after(() => rmSync(bin, { recursive: true, force: true })); git('remote', 'add', 'origin', 'https://example.invalid/o/r.git');
   // each run: [job, conclusion, other fields]; "behind" is what GitHub says about the base branch
-  const gate = (runs, { check = 'ci', behind = 0, pageSize = 100 } = {}) => {
+  const gate = (runs, { check = 'ci', behind = 0, pageSize = 100, missing = 0 } = {}) => {
     const flows = runs.map((r, i) => ({ id: 100 + i, event: 'push', head_sha: first, pull_requests: [], ...r[2]?.flow }));
     const jobs = runs.map(([name, conclusion, more], i) => { const { flow, ...rest } = more || {}; return { id: i, name, status: conclusion ? 'completed' : 'in_progress', conclusion, head_sha: first, app: { slug: 'github-actions' }, details_url: `https://github.com/o/r/actions/runs/${100 + i}/job/${i}`, ...rest }; });
-    const put = (f, key, all) => { for (let p = 1; p <= Math.ceil(all.length / pageSize) + 1; p++) writeFileSync(path.join(bin, `${f}${p}`), JSON.stringify({ total_count: all.length, [key]: all.slice((p - 1) * pageSize, p * pageSize) })); };
+    const put = (f, key, all) => { for (let p = 1; p <= Math.ceil(all.length / pageSize) + 1; p++) writeFileSync(path.join(bin, `${f}${p}`), JSON.stringify({ total_count: all.length + (key === 'check_runs' ? missing : 0), [key]: all.slice((p - 1) * pageSize, p * pageSize) })); };
     put('jobs', 'check_runs', jobs); put('flows', 'workflow_runs', flows);
     writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\np=\${2##*page=}\ncase "$2" in repos/o/r/commits/${first}/check-runs*) cat ${bin}/jobs$p;; repos/o/r/actions/runs?head_sha=${first}*) cat ${bin}/flows$p;; repos/o/r/compare/main...${first}) echo ${behind};; *) exit 1;; esac\n`, { mode: 0o755 });
     const r = spawnSync(process.execPath, ['tools/verify.mjs', check], { cwd: dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' }); return r.status; };
@@ -112,6 +115,7 @@ test('a CI gate: every named job, this exact commit, the newest result', POSIX, 
   assert.equal(gate([...Array(5).fill(['mac', 'success']), a, b], { pageSize: 3 }), 0, 'reads all pages'); assert.equal(gate([a, b, ['mac', 'success'], ['win a', 'failure']], { pageSize: 3 }), 1);
   assert.equal(gate([['win a', 'success', pr], ['win b', 'success', pr]]), 0, 'a merge with a base that has nothing new is this commit');
   assert.equal(gate([['win a', 'success', pr], ['win b', 'success', pr]], { behind: 2 }), 2, 'a merge with a newer base is not'); assert.equal(gate([['win a', 'success', pr]], { behind: 2, check: 'head' }), 0, 'unless the workflow checks out the head');
+  assert.equal(gate([a, b], { missing: 1 }), 2, 'GitHub announced more jobs than it listed');
   writeFileSync(path.join(dir, 'new.txt'), 'x'); assert.equal(gate([a, b]), 2, 'uncommitted changes');
 });
 test('files with unusual names, links and repositories inside are part of the state', POSIX, t => {
@@ -123,6 +127,19 @@ test('files with unusual names, links and repositories inside are part of the st
   for (const f of ['inner', 'link', 'độ bền "1".dat']) rmSync(path.join(dir, f), { recursive: true }); git('update-index', '--assume-unchanged', 'src/core.mjs'); assert.match(run('quick').out, /\(clean\)/); write('src/core.mjs', 'changed'); assert.ok(id(), 'a change hidden from git status');
 });
 test('a repository git cannot read gives no verdict', t => { const { run, dir } = repo(t); writeFileSync(path.join(dir, '.git/index'), 'junk'); const r = run('quick'); assert.equal(r.code, 2); assert.match(r.err, /nothing is verified/); });
+test('files of the commit that are missing but hidden from git status give no pass', t => {
+  for (const hide of [g => g('update-index', '--assume-unchanged', 'tests/broken.test.mjs'), g => g('update-index', '--skip-worktree', 'tests/broken.test.mjs'), g => g('sparse-checkout', 'set', '--no-cone', '/*', '!/tests/broken.test.mjs')]) {
+    const { run, write, commit, git, dir } = repo(t); write('tests/broken.test.mjs', "import test from 'node:test';\ntest('b', () => { throw new Error('x'); });\n"); commit('broken');
+    assert.equal(run('unit').code, 1); hide(git); rmSync(path.join(dir, 'tests/broken.test.mjs'), { force: true }); assert.equal(git('status', '--porcelain'), '');
+    const r = run('unit'); assert.equal(r.code, 2, r.out); assert.doesNotMatch(r.out, /\(clean\)/); assert.match(r.out, /1 file\(s\) of this commit are not in this checkout.*broken/);
+    assert.match(run('handoff', '--done', 'a', '--next', 'b').err, /not complete/);
+  }
+});
+test('focus sees an edit that is hidden from git status', t => { const { run, write, git } = repo(t); git('update-index', '--assume-unchanged', 'src/core.mjs'); write('src/core.mjs', 'export const two = 3;\n'); assert.match(run('focus', '--dry').out, /unit: tests\/middle\.test\.mjs/); });
+test('skipped tests did not run: INCOMPLETE, also in the checkpoint', t => {
+  const { run } = repo(t); for (const c of ['skips', 'skipsNode', 'skipsVitest']) { const r = run(c); assert.equal(r.code, 2, r.out); assert.match(r.out, /PARTIAL .*skipped/); assert.match(r.out, /VERDICT INCOMPLETE/); }
+  assert.match(run('handoff', '--done', 'a', '--next', 'b').out, /INCOMPLETE .*skips.*31 passed, 2 skipped/);
+});
 test('staged, unstaged and untracked changes are all dirty', t => {
   const { run, write, git } = repo(t);
   for (const change of [() => write('src/core.mjs', 'a'), () => git('add', '-A'), () => { git('stash', '-q'); write('src/u.mjs', 'a'); }]) { change(); assert.match(run('quick').out, /uncommitted/); assert.match(run('handoff', '--done', 'a', '--next', 'b').err, /commit first/); }
@@ -148,6 +165,13 @@ test('a check that uses a build gets a new one, or does not run', t => {
 });
 test('settings of the shell cannot thin out the tests, and printed failures count', t => {
   const { dir, run } = repo(t), r = spawnSync(process.execPath, ['tools/verify.mjs', 'options'], { cwd: dir, env: { ...process.env, PYTEST_ADDOPTS: '-k one', PYTHONOPTIMIZE: '1' } }); assert.equal(r.status, 0); assert.equal(run('liar').code, 1);
+});
+test('NODE_OPTIONS cannot deselect a failing test, and variables of an e2e driver do not reach it', t => {
+  const { dir, write, commit } = repo(t); write('tests/broken.test.mjs', "import test from 'node:test';\ntest('broken', () => { throw new Error('x'); });\n"); commit('broken');
+  const go = (check, extra) => spawnSync(process.execPath, ['tools/verify.mjs', check], { cwd: dir, env: { ...process.env, NODE_TEST_CONTEXT: '', ...extra }, encoding: 'utf8' });
+  for (const o of ['--test-skip-pattern=broken', '--test-name-pattern=middle', '--test-shard=1/4']) { const r = go('unit', { NODE_OPTIONS: o }); assert.equal(r.status, 1, r.stdout); assert.match(r.stdout, /not passed to the checks: .*NODE_OPTIONS/); }
+  const kept = go('nodeOptions', { NODE_OPTIONS: '--max-old-space-size=512 --test-only' }); assert.equal(kept.status, 0, kept.stdout); assert.match(kept.stdout, /NODE_OPTIONS --test-only/);
+  assert.equal(go('only', { E2E_ONLY: 'CV', APP_COMMAND: 'other', APP_PATH: '/x', PYTEST_PLUGINS: 'x' }).status, 0);
 });
 test('missing Python is missing set-up, not a failed check', t => { const { dir } = repo(t), r = spawnSync(process.execPath, ['tools/verify.mjs', 'python'], { cwd: dir, env: { ...process.env, PYTHON: 'no-such-python' }, encoding: 'utf8' }); assert.equal(r.status, 2, r.stdout); assert.match(r.stdout, /missing Python/); });
 test('a server left running by a check is stopped', POSIX, async t => {

@@ -42,24 +42,37 @@ function state() {
   const sha = git('rev-parse', 'HEAD'), status = git('status', '--porcelain', '--untracked-files=all');
   if (!sha || status === null) die('git cannot read the state of this checkout: nothing is verified');
   // files that git was told to ignore changes in (assume-unchanged, skip-worktree) never show in "git status"
-  const hidden = names('ls-files', '-v').filter(l => /^[a-zS]/.test(l)).map(l => l.slice(2)).filter(f => existsSync(f) && git('hash-object', '--', f) !== git('rev-parse', `:${f}`));
-  if (!status && !hidden.length) return { sha, dirty: false, id: sha.slice(0, 12) };
+  const there = f => lstatSync(f, { throwIfNoEntry: false }), quiet = names('ls-files', '-v').filter(l => /^[a-zS]/.test(l)).map(l => l.slice(2));
+  const missing = quiet.filter(f => !there(f));   // deleted, or left out by a sparse checkout: tests can be among them
+  const hidden = quiet.filter(f => there(f) && git('hash-object', '--', f) !== git('rev-parse', `:${f}`));
+  if (!status && !hidden.length && !missing.length) return { sha, dirty: false, id: sha.slice(0, 12), hidden, missing };
   const diff = git('diff', 'HEAD', '--binary', '--no-ext-diff', '--no-textconv'); if (diff === null) die('git cannot read the uncommitted changes: nothing is verified');
   const h = createHash('sha256').update(diff);
   for (const f of [...names('ls-files', '-o', '--exclude-standard'), ...hidden]) {
     const kind = lstatSync(f);                 // a link counts by its target name, a repository inside this one by its commit and status
     h.update(f).update(kind.isSymbolicLink() ? readlinkSync(f) : kind.isDirectory() ? `${git('-C', f, 'rev-parse', 'HEAD')} ${git('-C', f, 'status', '--porcelain')}` : readFileSync(f));
   }
-  return { sha, dirty: true, id: `${sha.slice(0, 12)}+${h.digest('hex').slice(0, 8)}` };
+  for (const f of missing) h.update(`missing ${f}\0`);
+  return { sha, dirty: true, hidden, missing, id: `${sha.slice(0, 12)}+${h.digest('hex').slice(0, 8)}` };
 }
-const label = s => `${s.sha.slice(0, 12)} (${s.dirty ? `with uncommitted changes, ${s.id.split('+')[1]}` : 'clean'})`;
+const label = s => `${s.sha.slice(0, 12)} (${s.dirty ? `${s.missing.length ? 'not the complete commit' : 'with uncommitted changes'}, ${s.id.split('+')[1]}` : 'clean'})`;
 
 /* ---------- environment ---------- */
 const venv = ['.venv/bin/python', '.venv/Scripts/python.exe'].find(p => existsSync(p));
 const python = process.env.PYTHON || (venv ? path.resolve(venv) : sh('python', '--version') !== null ? 'python' : 'python3');
 const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', NO_COLOR: '1', FORCE_COLOR: '0' };
 const chromium = [process.env.CHROMIUM_PATH, process.env.CHROMIUM_EXECUTABLE, '/opt/pw-browsers/chromium', '/usr/bin/chromium'].find(p => p && existsSync(p));
-for (const k of ['PYTEST_ADDOPTS', 'PYTHONOPTIMIZE', 'NODE_TEST_CONTEXT']) delete env[k];   // they can deselect tests, or switch "assert" off
+// Settings of the shell that can deselect tests, switch "assert" off or start another app never reach a check.
+// A check that needs one gets it from "env" in the settings, where it is part of the commit.
+const UNSAFE = ['PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTHONOPTIMIZE', 'NODE_TEST_CONTEXT', 'E2E_ONLY', 'APP_COMMAND', 'APP_PATH'];
+const removed = Object.keys(env).filter(k => UNSAFE.includes(k.toUpperCase()) && env[k]);   // Windows ignores case in these names
+for (const k of removed) delete env[k];
+// NODE_OPTIONS can filter tests or load code, but also holds memory and certificate settings: only those are kept
+for (const k of Object.keys(env).filter(k => k.toUpperCase() === 'NODE_OPTIONS')) {
+  const all = env[k].split(/\s+/).filter(Boolean), safe = all.filter(o => /^--(max-old-space-size=\d+|use-(openssl|system|bundled)-ca|use-env-proxy)$/.test(o));
+  if (safe.length < all.length) removed.push(`NODE_OPTIONS ${all.filter(o => !safe.includes(o)).join(' ')}`);
+  if (safe.length) env[k] = safe.join(' '); else delete env[k];
+}
 if (chromium) env.CHROMIUM_PATH = env.CHROMIUM_EXECUTABLE = chromium;
 if (cfg.pythonpath) {                         // these folders and all below them, as tools/run_tests.sh of the Library does
   const below = d => [d, ...readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory() && e.name !== '__pycache__').flatMap(e => below(path.join(d, e.name)))];
@@ -75,13 +88,13 @@ const clean = t => t.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '\n')
 function count(text) {                       // test counts of pytest, node --test, vitest; else what the script printed
   const last = re => [...text.matchAll(re)].at(-1);
   let m = last(/^=*\s*((?:\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|subtests passed),? ?)+)in [\d.]+s.*$/gm);
-  if (m) return { tests: +(m[1].match(/(\d+) passed/)?.[1] || 0), failed: /\d (failed|error)/.test(m[1]), text: m[1].replace(/,? *\d+ warnings?/, '').trim() };
+  if (m) return { tests: +(m[1].match(/(\d+) passed/)?.[1] || 0), failed: /\d (failed|error)/.test(m[1]), skipped: /[1-9]\d* (skipped|deselected)/.test(m[1]), text: m[1].replace(/,? *\d+ warnings?/, '').trim() };
   if (last(/^no tests ran/gm)) return { tests: 0, text: 'no tests ran' };
   if ((m = last(/^(?:#|ℹ) pass (\d+)$/gm))) {
     const n = k => +(last(new RegExp(`^(?:#|ℹ) ${k} (\\d+)$`, 'gm'))?.[1] || 0);
-    return { tests: +m[1], failed: n('fail') + n('cancelled') > 0, text: `${m[1]} passed` + ['fail', 'skipped', 'cancelled', 'todo'].filter(n).map(k => `, ${n(k)} ${k}`).join('') };
+    return { tests: +m[1], failed: n('fail') + n('cancelled') > 0, skipped: n('skipped') > 0, text: `${m[1]} passed` + ['fail', 'skipped', 'cancelled', 'todo'].filter(n).map(k => `, ${n(k)} ${k}`).join('') };
   }
-  if ((m = last(/^\s*Tests\s+(.*\d+ (?:passed|failed|skipped).*)$/gm))) return { tests: +(m[1].match(/(\d+) passed/)?.[1] || 0), failed: /\d failed/.test(m[1]), text: m[1].replace(/\s*\(\d+\)/, '').replace(/ \| /g, ', ') };
+  if ((m = last(/^\s*Tests\s+(.*\d+ (?:passed|failed|skipped).*)$/gm))) return { tests: +(m[1].match(/(\d+) passed/)?.[1] || 0), failed: /\d failed/.test(m[1]), skipped: /[1-9]\d* skipped/.test(m[1]), text: m[1].replace(/\s*\(\d+\)/, '').replace(/ \| /g, ', ') };
   return null;
 }
 function excerpt(text) {                     // at most 16 short lines: where it failed, and the end
@@ -113,7 +126,7 @@ async function run(id, c, log, files, s) {
   // a runner that collects nothing can still end with 0: that is not a pass
   const own = c.steps ? [...out.matchAll(new RegExp(c.steps, 'gm'))].map(m => +m[1]) : [], steps = own.reduce((a, b) => a + b, 0);
   const empty = (c.tests && !n?.tests) || (c.steps && !steps);
-  r.status = late || exit !== 0 || empty || n?.failed ? 'FAIL' : 'PASS';
+  r.status = late || exit !== 0 || empty || n?.failed ? 'FAIL' : n?.skipped ? 'PARTIAL' : 'PASS';   // a skipped test did not run: the verdict is INCOMPLETE
   r.detail = late ? `stopped after ${limit / 1000} s` : [c.steps ? steps && `${steps} steps passed${own.length > 1 ? ` in ${own.length} parts` : ''}` : n?.text, empty && exit === 0 && 'no test ran', exit !== 0 && `exit ${exit}`].filter(Boolean).join(', ') || 'exit 0';
   if (r.status === 'FAIL') r.excerpt = excerpt(text);
   return r;
@@ -125,8 +138,9 @@ function external(id, c, s) {
   const r = { id, command: null, seconds: 0, status: 'NOT_RUN', detail: c.external };
   if (!c.ci || s.dirty) return r;
   const slug = git('remote', 'get-url', 'origin')?.match(/([^/:]+\/[^/]+?)(?:\.git)?$/)?.[1];
-  const get = (what, key) => { const all = []; for (let page = 1; ; page++) { const x = JSON.parse(sh('gh', 'api', `repos/${slug}/${what}per_page=100&page=${page}`)); all.push(...x[key]); if (!x[key].length || all.length >= x.total_count) return all; } };
-  let jobs, flows; try { jobs = get(`commits/${s.sha}/check-runs?`, 'check_runs'); flows = new Map(get(`actions/runs?head_sha=${s.sha}&`, 'workflow_runs').map(f => [String(f.id), f])); } catch { return { ...r, detail: `${c.external}; GitHub could not be asked` }; }
+  const get = (what, key) => { const all = []; for (let page = 1; ; page++) { const x = JSON.parse(sh('gh', 'api', `repos/${slug}/${what}per_page=100&page=${page}`)); all.push(...x[key]); const got = new Set(all.map(y => y.id)).size;
+    if (got >= x.total_count) return all; if (!x[key].length || !Number.isInteger(x.total_count)) throw new Error('incomplete list'); } };   // a failure could be on the part that is missing
+  let jobs, flows; try { jobs = get(`commits/${s.sha}/check-runs?`, 'check_runs'); flows = new Map(get(`actions/runs?head_sha=${s.sha}&`, 'workflow_runs').map(f => [String(f.id), f])); } catch { return { ...r, detail: `${c.external}; GitHub could not be asked, or its answer was incomplete` }; }
   const behind = {}, exact = f => c.ciHead || !/^pull_request/.test(f.event) || (f.pull_requests?.length === 1 && (behind[f.pull_requests[0].base.ref] ??= sh('gh', 'api', `repos/${slug}/compare/${f.pull_requests[0].base.ref}...${s.sha}`, '-q', '.behind_by')) === '0');
   const mine = jobs.filter(x => x.head_sha === s.sha && x.app?.slug === 'github-actions').map(x => ({ ...x, flow: flows.get(x.details_url?.match(/\/actions\/runs\/(\d+)/)?.[1]) })).filter(x => x.flow?.head_sha === s.sha);
   // of several runs of one job the newest counts; a cancelled run says nothing, so it counts only when it is alone
@@ -154,6 +168,8 @@ const read = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { 
 async function verify(title, jobs, notes = []) {
   const before = state(), started = new Date().toISOString(), dir = path.join(store, before.id); mkdirSync(dir, { recursive: true });
   console.log(`VERIFY ${title} | ${cfg.name} | ${label(before)}`);
+  if (removed.length) console.log(`        not passed to the checks: ${removed.join(', ')} from this shell`);
+  if (before.missing.length) notes.push(`${before.missing.length} file(s) of this commit are not in this checkout (sparse checkout, or deleted and hidden from git status): ${before.missing.slice(0, 3).join(', ')}`);
   // the same command at the same state keeps one record, and that record lists the earlier results: a pass after a failure must show
   const args = process.argv.slice(2), asked = args.join(' '), short = asked.replace(/[^\w.-]+/g, '-').slice(0, 60);
   const name = short === asked ? short : `${short}-${createHash('sha256').update(JSON.stringify(args)).digest('hex').slice(0, 6)}`, file = path.join(dir, `${name}.json`), last = read(file);
@@ -201,7 +217,7 @@ function focus() {
   if (given) changed = given.split(',').map(f => posix(path.normalize(f)));
   else {
     const from = git('merge-base', base, 'HEAD'); if (!from) die(`no common commit with ${base}: git fetch origin ${base.replace(/^origin\//, '')}, or use --base/--files`);
-    changed = [...names('diff', '--name-only', '--no-renames', from), ...names('ls-files', '-o', '--exclude-standard')];
+    changed = [...names('diff', '--name-only', '--no-renames', from), ...names('ls-files', '-o', '--exclude-standard'), ...state().hidden];
   }
   const ignore = new RegExp(cfg.focus.ignore), relevant = changed.filter(f => !ignore.test(f));
   const files = names('ls-files', '-co', '--exclude-standard').filter(f => CODEFILE.test(f) && !ignore.test(f) && existsSync(f));
@@ -244,6 +260,7 @@ const records = s => { const d = path.join(store, s.id); return existsSync(d) ? 
 function handoff() {
   const done = opt('done'), next = opt('next'), open = opt('open'), s = state();
   if (!done || !next) die('handoff needs --done "..." and --next "..."');
+  if (s.missing.length) die(`this checkout is not complete (${s.missing[0]} is missing): a checkpoint names one exact commit`);
   if (s.dirty) die('commit first: a checkpoint names one exact commit');
   const branch = git('branch', '--show-current') || '(detached)', pushed = git('branch', '-r', '--contains', s.sha), one = t => t.replace(/<!--|-->/g, '').replace(/\s+/g, ' ').trim();
   const lines = records(s).map(r => `  - ${r.verdict} \`node tools/verify.mjs ${r.args.map(a => /^[\w./,:=-]+$/.test(a) ? a : JSON.stringify(a)).join(' ')}\`: ${r.results.filter(x => x.status !== 'NOT_RUN').map(x => `${x.id} ${x.status === 'FAIL' ? 'FAIL ' : ''}${x.detail}`).join('; ') || 'nothing ran'}${r.results.some(x => x.status === 'NOT_RUN') ? `; not run: ${r.results.filter(x => x.status === 'NOT_RUN').map(x => x.id).join(', ')}` : ''}${r.notes.length ? `; ${r.notes.join('; ')}` : ''}${r.earlier?.some(e => e.verdict === 'FAIL') ? `; the same command FAILED ${r.earlier.filter(e => e.verdict === 'FAIL').length} time(s) before at this commit` : ''}`);

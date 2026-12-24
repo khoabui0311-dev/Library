@@ -23,7 +23,7 @@ You get a verdict, the commit, what failed or did not run, and the next action.
 
 - **PASS**: every check in that set ran and passed on that commit. This is a self-check by the session that ran it, not an acceptance.
 - **FAIL**: at least one check failed.
-- **INCOMPLETE**: something could not run, for example the Windows installer on Linux. Never read this as a pass.
+- **INCOMPLETE**: something could not run, for example the Windows installer on Linux, a skipped test (shown as PARTIAL) or a file left out by a sparse checkout. Never read this as a pass.
 
 ## What needs you or an independent reviewer
 
@@ -41,8 +41,9 @@ The researcher, not the tool or the agent, chooses models, fit windows, free and
 ## Limits of the runner
 
 - **State:** it names the commit and marks every uncommitted or untracked file. It does not see files that `.gitignore` excludes (`node_modules`, `.env`, `dist`) or the installed package versions. Browser checks therefore rebuild `dist` first.
+- **Shell settings:** variables that can deselect tests or start another app (`NODE_OPTIONS`, `PYTEST_ADDOPTS`, `E2E_ONLY`, `APP_COMMAND` and similar) are not passed to the checks, and the runner names what it removed. Memory and certificate options in `NODE_OPTIONS` are kept. A check that needs one sets it under `env` in `verify.json`.
 - **CI results:** counted only from GitHub Actions, only for this exact commit, and only when every job named in `verify.json` is there. A pull request run normally tests a merge with the base branch; it counts only while the base has nothing new.
-- **Windows:** the runner's tests ran with the Windows builds of Node 22 and Git under Wine on Linux: 22 passed, and 3 need a POSIX shell and were skipped. It has not been used on a real Windows computer, and no CI job runs it there. Keep one command below about 8,000 characters.
+- **Windows:** the tests of an earlier version of the runner ran with the Windows builds of Node 22 and Git under Wine on Linux: 22 passed, and 3 need a POSIX shell and were skipped. It has not been used on a real Windows computer, and no CI job runs it there. Keep one command below about 8,000 characters.
 - **`focus`:** follows names, so it can miss tests. `full` is the gate.
 
 Could be automated later, in this order: the routines in [MAINTENANCE-ROUTINES.md](MAINTENANCE-ROUTINES.md); a fresh-session review of each draft PR; a check in CI that `AGENTS.md` still points at existing files. Do not automate merging, scientific acceptance or releases.
