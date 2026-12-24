@@ -6,18 +6,22 @@ Linux, Python 3.13.18, NumPy 2.5.5, SciPy 1.18.1.
 
 | Check | Result |
 |---|---|
-| LCE tests, `python -m pytest tests` in `experimental/lce` | 209 passed, 0 failed, 0 skipped |
-| The 98 tests of `tests/test_review.py` on the reviewed head `a06b047` | All 98 fail there; some only because the option or record field did not exist |
+| LCE tests, `python -m pytest tests` in `experimental/lce` | 310 passed, 0 failed, 0 skipped (also with Python 3.11) |
+| The 101 tests added for scale factors in headers, on `14a3d6f` | 38 fail there; the other 63 are controls that pass on both |
+| 27,720 headers with a factor (77 spellings, 40 positions, 8 quantities) | `14a3d6f` accepted 22,945 as the plain unit; now 340: glued to a word, a leading `E3`, or a lone `x`; see [SPECIFICATION](SPECIFICATION.md) |
+| The first 98 tests of `tests/test_review.py` on the reviewed head `a06b047` | All 98 fail there; some only because the option or record field did not exist |
 | The reviewer's script on the new code | Every reported case is now right, refused or reported; see [REVIEW-6487482187](REVIEW-6487482187.md) |
 | Deliberate errors in the new code: 24 single changes | All 24 made a test fail (two only after tests were added for them) |
 | Library toolbox generator, `build_toolbox.py --check` | Up to date |
 | Library tests for the toolbox and the reused tools (4 files) | 104 passed |
+| Full Library suite, `tools/run_tests.sh`, with the scale-factor change | 984 passed, 1 failed: a browser test that needs `/usr/bin/chromium`, which this machine lacks. It fails on `14a3d6f` too |
 | `reference/compare_host.py` against VitriFit `4338d906` | Same proposal (with the host's row rules), contraction, drift and constant-load work on 3 synthetic cycles |
 | Command line: demo, propose, confirm, analyze, check, show, compare, render, benchmark | Ran on synthetic data |
 
+The scale-factor change did not repeat the 24 deliberate errors, the VitriFit comparison or the benchmark.
 From the first version, not repeated: 15 deliberate errors, and the path integral against #64 `signed_work` on 200 random paths.
 
-**Not run:** Windows, the full Library suite, the VitriFit suite, any real instrument file. The Library CI does not run the LCE tests.
+**Not run:** Windows, the VitriFit suite, any real instrument file. The Library CI does not run the LCE tests.
 
 `reference/analytic_reference.py` derives the expected values by hand from closed forms, uses only the standard library, and is checked not to import the toolkit.
 The same agent wrote the toolkit and the reference, so this is a separate calculation but not an independent review.
@@ -29,7 +33,7 @@ The reviewer recalculated groups 1 to 13 of the first version. Groups 14 to 18 a
 |---|---|
 | Hot and cold denominator swapped | 25 % and 33.3 % are separate named values |
 | Wrong unit; header and config disagree, also for g, °F, psi | Refused |
-| Header without a clear unit | Needs a written statement |
+| Header without a clear unit, or with a possible scale factor | Needs a written statement; no factor is applied |
 | Pulses in a faster file; two clocks; one signal recorded too slowly | Integrated on the recorded times; the slow case is not counted |
 | Late specimen; row changed by hand | Largest change and dwell recovery reported; row marked `manual` |
 | Partial first or last cycle; missed threshold | Keeps its number, excluded with the reason |

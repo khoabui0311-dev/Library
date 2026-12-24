@@ -1,13 +1,15 @@
 """Regression tests for the independent review 6487482187 of a06b047, through config files as a user writes them.
 
-Expected values are in reference/expected.json, derived without the toolkit. Each test fails on a06b047.
+Expected values are in reference/expected.json, derived without the toolkit. Each test fails on a06b047,
+except those of the delta review of 14a3d6f, which are marked.
 """
 import csv
 import json
+import re
 
 import pytest
 
-from kpa_lce import pipeline, record
+from kpa_lce import headers, pipeline, record
 from kpa_lce.cli import main, run_compare
 from kpa_lce.quantities import LCEError
 from helpers import no, val
@@ -138,6 +140,117 @@ def test_generic_or_ambiguous_header_needs_a_statement(tmp_path, header, channel
         load(tmp_path, header, channel, unit)
     _, p = load(tmp_path, header, channel, unit, unit_basis='instrument export settings, screenshot in notebook')
     assert p['columns'][0]['unit_from'] == 'owner' and p['columns'][0]['unit_basis'].startswith('instrument')
+
+
+# ------------------------------------------------------------------ delta review of 14a3d6f, N1: scale factors in headers
+
+FACTORS = ['10^-3', '10**-3', '10e-3', '1e-3', '1E+03', 'E-3', '0.001', '0,001', '.001', '1000', '1,000', '1 000', '1/1000', '10-3', 'x10^-3', 'X 1000', 'x1000', '*1000',
+           '·1000', '⋅1000', '×1000', '✕1000', '/1000', '÷1000', '10⁻³', '10⁺³', '×10⁻³', '10−³', '10^−3', '10^–3', '10^‐3', '10^‑3', '１０^－３', '10⏨-3', '½', '1\u202f000',
+           '10\u200b00', '٠٫٠٠١', 'thousand', 'kilo', 'milli', '千']
+
+
+@pytest.mark.parametrize('form', ['Force ({} N)', 'Force [{} N]', 'Force （{} N）', 'Force (N {})', 'Force (N, {})', 'Force (N) {}', 'Force (N) ({})', 'Force ({}) [N]',
+                                  'Force {} (N)', 'Force {} N', 'Force_{}_N', 'Force / {} N', 'Force, {} N', 'Force {} / N', 'Channel 2 Force ({} N)'])
+def test_scale_factor_in_the_header_is_never_a_confirmed_unit(form):
+    for factor in FACTORS:
+        header = form.format(factor)
+        with pytest.raises(LCEError, match='"unit_basis"'):
+            headers.check(header, 'force', 'N', 'x')
+        assert headers.check(header, 'force', 'N', 'x', 'manual, page 4') == 'owner', header
+
+
+@pytest.mark.parametrize('header,quantity,unit', [
+    ('Time (10^3 s)', 'time', 's'), ('Temp (0.1 °C)', 'temperature', 'degC'), ('T ×10 deg C', 'temperature', 'degC'), ('Length (10⁻³ mm)', 'length', 'mm'),
+    ('Strain (10^-3 mm/mm)', 'strain', '1'), ('Strain x 100 (%)', 'strain', '%'), ('Strain (.1)', 'strain', '1'), ('Stress (10³ N/mm²)', 'stress', 'MPa'),
+    ('Stress x10^-3 N/mm^2', 'stress', 'MPa'), ('Voltage (1e-3 V)', 'voltage', 'V'), ('Current x10^-6 (A)', 'current', 'A'), ('Force/1000 (N)', 'force', 'N'),
+    ('Force (N)×10⁻³', 'force', 'N'), ('x1000 Force (N)', 'force', 'N'), ('Force (% of N)', 'force', 'N'), ('Force k N', 'force', 'N'), ('Force (N m)', 'force', 'N'),
+    # Ambiguous: the range of a load cell, or a factor.
+    ('Load Cell 500 N (N)', 'force', 'N'), ('Force 10 (N)', 'force', 'N')])
+def test_scale_factor_in_every_kind_of_column(header, quantity, unit):
+    with pytest.raises(LCEError, match='never applied'):
+        headers.check(header, quantity, unit, 'x')
+    assert headers.check(header, quantity, unit, 'x', 'manual, page 4') == 'owner'
+
+
+@pytest.mark.parametrize('header,quantity,unit', [(h, 'force', 'N') for h in (
+    'Force (N)', 'Force / N', 'Force/N', 'Force_N', 'Force_1 (N)', 'Force 1 (N)', 'Force 2 N', 'Channel 2 Force (N)', 'Force Channel 10 (N)', 'Ch2 Force (N)', 'Force (N, channel 2)', 'Force (sample 3, N)',
+    'Force (N) channel 2', 'Force (channel 2) (N)', 'Force #3 (N)', 'LCE-2 Force (N)', 'LCE_001 Force (N)', 'S100 Force (N)', '2024-11-05 Force (N)', '05.11.2024 Force (N)', 'Sample 1000 Force (N)',
+    'Force at 120 °C (N)', 'Force at 0.5 strain (N)', 'Force (N).1', 'Force (in N)', 'Force (raw, N)', 'Force （Ｎ）', 'Micro tester Force (N)', '2nd run Force (N)')] + [
+    (h, 'temperature', 'degC') for h in ('T (°C)', 'T/°C', 'T °C', 'Temp 1 (°C)', 'TC1 (°C)', 'TC 10 (°C)', 'T1 (° C)', 'T_1/°C', 'Temp_1_C', 'Pt100 (°C)', 'Temp (°C, oven)', 'Temp (T in °C)')] + [
+    (h, 'length', 'mm') for h in ('L0 (mm)', 'L0/mm', 'Sample 10 Length (mm)', 'x1 (mm)', 'Position x (mm)', 'L-L0 (mm)', 'Length (mm) LVDT 2')] + [
+    (h, 'strain', '%') for h in ('Strain (%)', 'Strain %', 'ΔL/L0 (%)', '(L-L0)/L0 (%)', 'ε₁ (%)', 'Strain (% of L0)')] + [
+    ('Strain 1 (1)', 'strain', '1'), ('Stress F/mm² (MPa)', 'stress', 'MPa'), ('Stress N/mm^2', 'stress', 'MPa'), ('F/A0 (MPa)', 'stress', 'MPa'), ('Force (mN)', 'force', 'mN'),
+    ('Time s', 'time', 's'), ('Voltage_2 (V)', 'voltage', 'V'), ('Dev1/ai0 (V)', 'voltage', 'V'), ('Sample A Current (A)', 'current', 'A')])
+def test_numbers_in_a_name_do_not_need_a_statement(header, quantity, unit):
+    assert headers.check(header, quantity, unit, 'x') == 'header'
+
+
+def test_owner_states_the_scaled_or_the_plain_unit_but_no_other():
+    ok = lambda header, unit: headers.check(header, 'force', unit, 'x', 'manual, page 4') == 'owner'
+    assert all(ok(h, 'mN') for h in ('Force (10^-3 N)', 'Force (N) ×10⁻³', 'Force (0,001 N)', 'Force (N x 1/1000)', 'Force (milli N)', 'Force x10^3 / N'))
+    assert ok('Force (x1000 N)', 'kN')
+    for header, unit in (('Force (10^-3 g)', 'N'), ('Force (10^-6 N)', 'mN'), ('Force (mN)', 'N'), ('Force 10^-3 (V)', 'N')):
+        with pytest.raises(LCEError, match='says'):
+            ok(header, unit)
+    with pytest.raises(LCEError, match='says'):         # the 10 of 10^-3 is not a factor of its own
+        headers.check('Length (10^-3 mm)', 'length', 'cm', 'x', 'manual, page 4')
+
+
+def scaled_force(folder, header, unit, name='B', time='Time (s)', **extra):
+    """Force 0 to 500 on 2 mm². Under a header that means 10⁻³ N, the blocking stress is 0.25 MPa."""
+    (folder/f'{name}.csv').write_text(f'{time};Temperature (degC);{header}\n' + ''.join(f'{t};{30 + 3 * t};{500 * t / 30!r}\n' for t in range(31)), encoding='utf-8')
+    src = {'file': f'{name}.csv', 'format': 'csv', 'encoding': 'utf-8', 'delimiter': ';', 'header_rows': 1, 'decimal': '.', 'columns': [
+        {'column': 1, 'channel': 'time', 'unit': 's', 'origin': 'measured'}, {'column': 2, 'channel': 'temperature', 'unit': 'degC', 'origin': 'measured'},
+        {'column': 3, 'channel': 'force', 'unit': unit, 'origin': 'measured', **extra}]}
+    return specimen(folder, name, [], analyses={'blocking': {**BLOCK, 'statistic': 'max'}}, kind='blocked', src=src, cycles=None,
+                    geometry={'width_mm': 5, 'thickness_mm': .4, 'configuration': 'hot'}, conditions={'peak_c': 120})
+
+
+def test_scaled_force_is_not_a_thousand_times_too_large(tmp_path):
+    for header in ('Force (10^-3 N)', 'Force (N) x10^-3', 'Force ×10⁻³ N'):
+        with pytest.raises(LCEError, match=re.escape(repr(header))):
+            scaled_force(tmp_path, header, 'N')
+    with pytest.raises(LCEError, match='B.csv, column 1.*never applied'):
+        scaled_force(tmp_path, 'Force (N)', 'N', time='Time (10^3 s)')
+    scaled_force(tmp_path, 'Force (10^-3 N)', 'mN', unit_basis='export settings: values in mN')
+    r = record.reopen(tmp_path/'B')
+    assert val(r['results']['blocking']['stress']) == pytest.approx(.25)
+    c = r['manifest']['sources'][0]['columns'][2]
+    assert {k: c[k] for k in ('header', 'unit', 'unit_from', 'unit_basis')} == {
+        'header': 'Force (10^-3 N)', 'unit': 'mN', 'unit_from': 'owner', 'unit_basis': 'export settings: values in mN'}
+    assert record.check(tmp_path/'B', tmp_path)['status'] == 'current'
+
+
+def test_factor_in_a_second_header_row_or_in_excel(tmp_path):
+    openpyxl = pytest.importorskip('openpyxl')
+    col = {'column': 1, 'channel': 'force', 'unit': 'N', 'origin': 'measured'}
+    (tmp_path/'u.csv').write_text('Force\n10^-3 N\n1\n', encoding='utf-8')
+    wb = openpyxl.Workbook()
+    for v in ('Force x10⁻³', 'N', 1.0):
+        wb.active.append([v])
+    wb.save(tmp_path/'u.xlsx')
+    for src in ({'file': 'u.csv', 'format': 'csv', 'encoding': 'utf-8', 'delimiter': ','}, {'file': 'u.xlsx', 'format': 'xlsx', 'sheet': 'Sheet', 'bounds': [1, 3, 1, 1]}):
+        with pytest.raises(LCEError, match='never applied'):
+            pipeline.load_track({**src, 'header_rows': 2, 'decimal': '.', 'columns': [col]}, tmp_path, 'x')
+
+
+def test_saved_result_with_a_header_that_is_no_longer_accepted(tmp_path, monkeypatch, capsys):
+    check = headers.check
+    monkeypatch.setattr(headers, 'check', lambda *a: 'header')            # as 14a3d6f saved it
+    scaled_force(tmp_path, 'Force (10^-3 N)', 'N')
+    scaled_force(tmp_path, 'Force (N)', 'N', 'G')
+    monkeypatch.setattr(headers, 'check', check)
+    before = {p: p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
+    got = record.check(tmp_path/'B', tmp_path)
+    assert got['status'] == 'stale' and len(got['reasons']) == 1 and 'no longer accepted' in got['reasons'][0] and "'Force (10^-3 N)'" in got['reasons'][0]
+    assert record.check(tmp_path/'G', tmp_path)['status'] == 'current'
+    for name, n in (('B', 1), ('G', 0)):
+        assert main(['show', str(tmp_path/name)]) == 0 and capsys.readouterr().out.count('no longer accepted') == n
+    c = comparison(tmp_path, ['B'], 'all_included', 'blocking_stress_mpa', (('peak_c', 120, 1),))
+    assert sum('no longer accepted' in w for w in c['warnings']) == 1
+    assert before == {p: p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
+    pytest.importorskip('matplotlib')
+    assert main(['render', str(tmp_path/'B')]) == 0 and 'no longer accepted' in capsys.readouterr().out
 
 
 def test_duplicate_headers(tmp_path):

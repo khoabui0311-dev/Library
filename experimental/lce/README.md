@@ -39,7 +39,8 @@ numbers are kept. Open `cycles.csv` in Excel. All demo numbers are invented.
 
 1. Copy the closest demo config, for example `cycles20.config.json`, next to your data and edit it in Notepad:
    file name, delimiter, decimal sign, exact column headers, units, specimen, geometry. Set `"synthetic": false`.
-   If a header names no unit, add `"unit_basis": "how you know the unit"` to that column.
+   If a header names no unit, add `"unit_basis": "how you know the unit"` to that column. Do the same if it holds a factor, such as `Force (10^-3 N)`:
+   set `unit` to what the numbers in the file are in (here `mN`, or `N` if the numbers already are in N). The factor is never applied for you.
 2. Look at the file: `.venv\Scripts\python -m kpa_lce inspect C:\LCE\run1\data.csv`
 3. Ask for a cycle proposal, with your thresholds in °C and the two row rules (see below):
 

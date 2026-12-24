@@ -95,7 +95,7 @@ def run_compare(cfg, base, out_dir=None):
     keys(cfg, 'compare config', ('schema', 'records', 'metric', 'reference_conditions', 'tolerances', 'cycles'), extra)
     if cfg['schema'] != 'kpa-lce-compare-1' or cfg['metric'] not in METRICS:
         raise LCEError(f'compare: schema kpa-lce-compare-1 and a metric from {", ".join(METRICS)} are required')
-    recs, old = [], []
+    recs, old, doubt = [], [], []
     for r in cfg['records']:
         bad = record.damaged_files(Path(base)/r)
         if bad:
@@ -103,11 +103,13 @@ def run_compare(cfg, base, out_dir=None):
         rec = record.reopen(Path(base)/r)
         if rec['manifest']['tool']['code_sha256'] != code_digest():
             old.append(r)
+        doubt += [f'{r}: {w}' for w in record.doubtful_headers(rec)]
         recs.append({**comparison_record(rec, cfg['metric']), 'record': r})
     unit = METRICS[cfg['metric']][1]
     out = cmp.compare(recs, {'metric': cfg['metric'], 'unit': unit, **{k: cfg[k] for k in ('reference_conditions', 'tolerances', 'cycles', *extra) if k in cfg}})
     if old:
         out['warnings'].append(f'Made with another version of the analysis code: {", ".join(old)}. Analyze them again')
+    out['warnings'] += doubt
     out['inputs'] = [{k: r[k] for k in ('record', 'specimen_id', 'sample_id', 'source_sha256', 'record_digest')} for r in recs]
     out['records_relative_to'] = os.path.relpath(base, out_dir or base).replace(os.sep, '/')
     out['tool_version'], out['code_sha256'] = VERSION, code_digest()
@@ -163,6 +165,8 @@ def render(folder, dpi=200):
             ax.legend(frameon=False, fontsize=7)
         fig.savefig(path, dpi=dpi)
         made.append(path)
+    for w in record.doubtful_headers(rec):
+        print('warning:', w)
     print(f'{len(made)} preview(s) of record {rec["record_sha256"][:12]} in {folder/"preview"}')
     return made
 
@@ -342,7 +346,10 @@ def run(argv=None):
         print(r['status'], *('- ' + x for x in r['reasons']), *('- not checked: ' + x for x in r['not_checked']), sep='\n')
         return 0 if r['status'] == 'current' else 1
     elif a.cmd == 'show':
-        print(record.context(record.reopen(a.result)))
+        rec = record.reopen(a.result)
+        print(record.context(rec))
+        for w in record.doubtful_headers(rec):
+            print('warning:', w)
     elif a.cmd == 'compare':
         out = run_compare(pipeline.load_json(a.config), Path(a.config).parent, Path(a.out).parent)
         for g, v in out['groups'].items():

@@ -6,9 +6,10 @@ import json
 from pathlib import Path
 
 from ._library import code_digest, identity, tool
+from .contract import CHANNELS
 from .pipeline import RESULT_SCHEMA, load_json
 from .quantities import LCEError, walk
-from . import VERSION
+from . import VERSION, headers
 
 BOM = b'\xef\xbb\xbf'     # lets Excel on Windows read °C and µ
 
@@ -107,6 +108,21 @@ def reopen(folder):
     return record
 
 
+def doubtful_headers(record):
+    """Columns whose header was taken as proof of the unit when the record was saved, but is not accepted now. The record is not changed."""
+    out = []
+    for s in record['manifest']['sources']:
+        for c in s['columns']:
+            if c['unit_from'] != 'header':
+                continue
+            where = f'{s["file"]}, column {c["number"]}'
+            try:
+                headers.check(c['header'], CHANNELS[c['channel']], c['unit'], where)
+            except LCEError as exc:
+                out.append(f'The saved unit {c["unit"]!r} was taken from a header that is no longer accepted. Analyze again. {exc}')
+    return out
+
+
 def damaged_files(folder):
     """Files that are missing, changed, or not listed. Tables that follow from the record are also written again and compared."""
     folder = Path(folder)
@@ -134,8 +150,10 @@ def check_comparison(path):
         return {'status': 'damaged', 'reasons': [f'{path.name} was changed after it was saved'], 'not_checked': []}
     for r in c['inputs']:
         try:
-            if reopen(Path(path.parent)/c['records_relative_to']/r['record'])['record_sha256'] != r['record_digest']:
+            rec = reopen(Path(path.parent)/c['records_relative_to']/r['record'])
+            if rec['record_sha256'] != r['record_digest']:
                 bad.append(f'{r["record"]} was analyzed again after this comparison')
+            bad += [f'{r["record"]}: {w}' for w in doubtful_headers(rec)]
         except (LCEError, OSError) as exc:
             bad.append(f'{r["record"]}: {exc}')
     if c['tool_version'] != VERSION or c['code_sha256'] != code_digest():
@@ -161,6 +179,7 @@ def check(folder, data_dir, config_path=None):
             stale.append(f'{s["file"]} has changed since the analysis')
     if m['tool']['version'] != VERSION or m['tool']['code_sha256'] != code_digest():
         stale.append('The analysis code has changed')
+    stale += doubtful_headers(record)
     if m['tool']['library'] != identity():
         stale.append('A Library tool has changed')
     if config_path:

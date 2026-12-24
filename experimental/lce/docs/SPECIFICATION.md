@@ -56,6 +56,14 @@ Track schema `kpa-lce-track-1`, config `kpa-lce-config-1`, result `kpa-lce-resul
   Different spellings of one unit are equal (`℃`, `deg C`, `N/mm²` = `MPa`). Nothing is converted because of a header.
 - A header without a clear unit (`Force`, `Temp (sample)`, `Stress (mpa)`) needs `unit_basis` in that column: how you know the unit. It is kept in the record.
   It cannot override a contradiction. The rules are in `kpa_lce/headers.py`.
+- A header with a possible scale factor needs `unit_basis` too: `Force (10^-3 N)`, `Force ×10⁻³ N`, `Force (N) x1000`, `Time (10^3 s)`, `Force k N`.
+  The factor is never applied. You state in `unit` what the numbers in the file are in: the plain unit or the scaled one (`N` or `mN` for `10^-3 N`; also `kN`,
+  because an axis label such as `Force x10^3 / N` can mean either direction). Any other unit is still a contradiction. The record keeps the header, your unit,
+  your statement and `unit_from: owner`.
+- Inside the bracket of the unit only known describing words (`corrected`, `raw`, `oven` …) and a channel or sample number may stand. Any other word or number asks.
+- Outside, a number may be part of the name: `Channel 2`, `Force_1`, `Sample 1000`, `L0`, `S100`, `Pt100`, `2024-11-05`, `at 120 °C`. It asks beside a sign (× * / ^ x), as a decimal,
+  as 100, 1000 …, and next to the unit from 10 up. So `Force 10 (N)`, `Temp 10 (°C)` and `Load Cell 500 N (N)` ask; `Channel 10 (N)` does not.
+- Not recognised as a factor: one written into a word without a space (`Forcee-3`, `Forcekilo`), `Force10 (N)`, `Force_10 (N)` and `E3` at the start of a header. They are read as names.
 - An empty cell is a missing value and acts as a gap. Text, NaN and infinity stop the import and name the row.
 - Every column declares its origin: `measured`, `instrument_derived` or `extrapolated`. A result that uses an extrapolated column is
   marked `extrapolated`, and it is not used for efficiency or comparison.
