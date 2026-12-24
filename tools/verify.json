@@ -20,10 +20,12 @@
       "tests": true, "lane": "numeric", "about": "analytic references, and parity with the source modules (parity is not independent)" },
     "browser-py": {
       "run": "{python} -m pytest -q -p no:cacheprovider tests/test_analysis_checkpoint_ui.py tests/test_analysis_ui_browser.py tests/test_browser_overlay.py tests/test_browser_transactions.py tests/test_checkpoint_app.py tests/test_dual_axis_import.py tests/test_figure_studio.py tests/test_instrument_io_xlsx.py tests/test_lib_c01_browser.py tests/test_overlay_native_drag.py tests/test_peak_ui_browser.py tests/test_shared_graph.py tests/test_studio_canonical.py tests/test_workspace_app_browser.py tests/test_workspace_views.py",
-      "tests": true, "needs": ["py:pytest", "py:playwright"], "about": "Chromium; CHROMIUM_PATH is found automatically when it can be" },
+      "tests": true, "needs": ["py:pytest", "py:playwright", "chromium", "/usr/bin/chromium"], "about": "Chromium; CHROMIUM_PATH is found automatically, but tests/test_shared_graph.py starts /usr/bin/chromium" },
     "pytest": {
       "run": "{python} -m pytest -q -p no:cacheprovider {files}",
-      "glob": "tests/test_*.py", "shards": 4, "env": { "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1" }, "lane": "full", "timeout": 1500, "tests": true, "needs": ["py:pytest", "py:playwright", "py:scipy"], "about": "with node-tests: the same tests as tools/run_tests.sh, the CI gate" },
+      "glob": "tests/test_*.py", "shards": 4, "env": { "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1" }, "lane": "full", "timeout": 1500, "tests": true,
+      "needsFor": [{ "match": "^tests/test_shared_graph\\.py$", "needs": ["/usr/bin/chromium"] }, { "match": "^tests/(test_analysis_checkpoint_ui|test_analysis_ui_browser|test_browser_overlay|test_browser_transactions|test_checkpoint_app|test_dual_axis_import|test_figure_studio|test_instrument_io_xlsx|test_lib_c01_browser|test_overlay_native_drag|test_peak_ui_browser|test_studio_canonical|test_workspace_app_browser|test_workspace_views)\\.py$", "needs": ["chromium"] }], 
+      "needs": ["py:pytest", "py:playwright", "py:scipy"], "about": "with node-tests: the same tests as tools/run_tests.sh, the CI gate" },
     "node-tests": { "run": "node --test {files}", "glob": "tests/*.?js", "timeout": 1500, "tests": true, "about": "every Node test script" }
   },
   "focus": {

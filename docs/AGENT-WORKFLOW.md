@@ -29,20 +29,23 @@ You get a verdict, the commit, what failed or did not run, and the next action.
 
 | Can run without supervision | Needs the owner | Needs an independent scientific review |
 |---|---|---|
-| All checks, repeats and checkpoints | Merge, release, licence, new dependency | Numerical correctness: method, formula, threshold, tolerance, expected value |
+| All checks, repeats and checkpoints | Merge, release, licence, new dependency | Numerical results: method, formula, default, threshold, tolerance, expected value |
 | A draft PR that corrects documents | Tests with real laboratory files | Units, and the provenance shown with a result |
-| Fixes that a failing test proves, as a draft PR | Starting a schedule or a paid service | Pooling, aggregation and uncertainty rules |
-| Lists of flaky or slow tests | Changes to CI or permissions | Integrity of saved records, and scientific defaults |
+| Fixes that a failing test proves, as a draft PR | Starting a schedule or a paid service | Comparisons: pooling, aggregation and uncertainty rules |
+| Lists of flaky or slow tests | Changes to CI or permissions | Integrity of saved data |
 
 The reviewer must be a person, or a fresh session that did not write the change and gets only the diff, the claim and the sources. A `numeric` PASS is material for that review, not its result. The session that wrote a change cannot approve it. To start a review, open a fresh session and say: "Review PR 65 independently at commit <sha>."
 
-The researcher, not the tool or the agent, chooses models, fit windows, free and fixed parameters and physical assignments. A Library tool that was accepted does not need a second review in each app, but each app still tests how it uses the tool.
+The owner chooses scientific models, parameters and methods; in an app, the researcher who uses it does. A Library tool without an independent review may be used experimentally if its status is shown; it is not scientifically qualified. Each app tests how it uses the tool. (Confirmed by the owner on 24 December 2026.)
 
 ## Limits of the runner
 
-- **State:** it names the commit and marks every uncommitted or untracked file. It does not see files that `.gitignore` excludes (`node_modules`, `.env`, `dist`) or the installed package versions. Browser checks therefore rebuild `dist` first.
-- **CI results:** counted only from GitHub Actions, only for this exact commit, and only when every job named in `verify.json` is there. A pull request run normally tests a merge with the base branch; it counts only while the base has nothing new.
-- **Windows:** the runner's tests ran with the Windows builds of Node 22 and Git under Wine on Linux: 22 passed, and 3 need a POSIX shell and were skipped. It has not been used on a real Windows computer, and no CI job runs it there. Keep one command below about 8,000 characters.
+- **State:** it compares every file with the commit, also files that Git was told to skip. A file of the commit that is missing gives INCOMPLETE. It does not see what the repository's own `.gitignore` excludes (`node_modules`, `dist`) or the installed package versions, except files that steer tests (`conftest.py`, `.env`, test settings). Browser checks rebuild `dist` first.
+- **Environment:** checks get a short list of shell variables. If a check needs another one, name it under `pass` in `verify.json`, and only if it cannot select tests or another app.
+- **Skips:** a skipped, deselected, "todo" or expected-to-fail test gives INCOMPLETE unless `expect` in `verify.json` names it. For pytest and Vitest each requested file must give a result. Node does not report results by file; there the runner only checks that the files exist. For browser scripts it reads the number of steps that the script prints.
+- **CI results:** counted only from GitHub Actions, only for this exact commit, only when GitHub gave all results that it announced, and only when every job named in `verify.json` passed. All attempts are read; a pass after a failed attempt is marked. A pull request run counts only while its base has nothing new and was not changed.
+- **Protection against accidents, not against sabotage:** someone who changes `verify.json`, the runner or the installed tools can still get a PASS. A review looks at those files.
+- **Windows:** the runner's tests ran with the Windows builds of Node 22 and Git under Wine on Linux (see the PR for the last result). It has not been used on a real Windows computer, and no CI job runs it there. Keep one command below about 8,000 characters.
 - **`focus`:** follows names, so it can miss tests. `full` is the gate.
 
 Could be automated later, in this order: the routines in [MAINTENANCE-ROUTINES.md](MAINTENANCE-ROUTINES.md); a fresh-session review of each draft PR; a check in CI that `AGENTS.md` still points at existing files. Do not automate merging, scientific acceptance or releases.
