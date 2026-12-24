@@ -1,0 +1,121 @@
+{
+ "triangle": {
+  "cold_pct": 25.0,
+  "hot_pct": 33.333333333333336,
+  "fixed16_pct": 31.25,
+  "t50_heating": 80.0,
+  "t50_cooling": 70.0,
+  "t10_heating": 40.0,
+  "t10_cooling": 38.0,
+  "strain70_heating": 10.0,
+  "strain70_cooling": 12.5,
+  "area": -250.0
+ },
+ "drift": {
+  "recovery": 108.0,
+  "drift": 2.0
+ },
+ "sd": {
+  "mean": 5.0,
+  "sd": 2.138089935299395
+ },
+ "holds": {
+  "x": [
+   0.0,
+   2.0,
+   10.0
+  ],
+  "retention": [
+   100.0,
+   95.0,
+   70.0
+  ],
+  "rates": [
+   -2.5,
+   -3.125
+  ],
+  "at6": 82.5,
+  "slope": -3.0357142857142856
+ },
+ "constant_load": {
+  "heating_mj": 1.0,
+  "cooling_mj": -1.0,
+  "density": 25.0
+ },
+ "ramp_load": {
+  "out_mj": 1.5,
+  "back_mj": -2.5,
+  "loop_on_specimen_mj": 1.0
+ },
+ "stress_strain": {
+  "load": 10.0,
+  "unload_exact": 6.666666666666667,
+  "unload_trapezoid": 6.7
+ },
+ "power_ramp": {
+  "energy": 333.3333333333333,
+  "with_gap": 282.6666666666667,
+  "coverage": 80.0
+ },
+ "power_step": {
+  "energy": 60.0
+ },
+ "joule": {
+  "t90": 9.0,
+  "efficiency_pct": 0.01
+ },
+ "blocking": {
+  "force": 0.5,
+  "stress": 0.25,
+  "increment": 0.225,
+  "one_pct": -0.9900990099009901,
+  "u": 0.007180703308172536
+ },
+ "estimate": {
+  "half": 31.25,
+  "rectangle": 62.5
+ },
+ "programming": {
+  "strain": 100.0,
+  "fixity": 80.0,
+  "recovery": 90.0
+ },
+ "pulses": {
+  "a_held": 100.0,
+  "a_linear": 99.16666666666667,
+  "b_held": 25.0,
+  "b_linear": 24.166666666666668,
+  "constant": 250.0
+ },
+ "held_log": {
+  "energy": 6.0
+ },
+ "short_record": {
+  "energy": 60.0,
+  "coverage": 60.0
+ },
+ "two_clocks": {
+  "energy": 333.3333333333333,
+  "shifted": 283.5
+ },
+ "lag": {
+  "at_peak": 22.22222222222222,
+  "largest": 25.0,
+  "recovery_peak_first": 87.5,
+  "recovery_shortest_first": 88.88888888888889,
+  "drift_first": -2.7777777777777777,
+  "recovery_dwell": 100.0,
+  "rate_c_per_min": 120.0
+ },
+ "peaks": {
+  "140": 30.555555555555557,
+  "120": 25.0,
+  "100": 19.444444444444443
+ },
+ "nested": {
+  "mean": 27.0,
+  "sd": 3.605551275463989,
+  "sample_mean": 28.0,
+  "sample_sd": 4.242640687119285
+ }
+}
