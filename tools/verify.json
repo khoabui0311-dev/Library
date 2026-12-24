@@ -1,0 +1,37 @@
+{
+  "name": "Library",
+  "base": "origin/main",
+  "setup": "python -m venv .venv && .venv/bin/pip install -r requirements-test.txt (see docs/TESTING.md); tests/test_shared_graph.py also needs a browser at exactly /usr/bin/chromium",
+  "tiers": {
+    "quick": ["toolbox-current", "toolbox-alone"],
+    "numeric": ["numeric-py", "numeric-js"],
+    "browser": ["browser-py"],
+    "full": ["pytest", "node-tests"]
+  },
+  "checks": {
+    "toolbox-current": { "run": "{python} tools/build_toolbox.py --check", "about": "toolbox/ matches components/" },
+    "toolbox-alone": { "run": "{python} -m pytest -q -p no:cacheprovider tests/test_toolbox.py tests/test_build_toolbox_clash.py", "tests": true, "needs": ["py:pytest", "py:numpy", "cmd:node"], "about": "each copied file runs alone" },
+    "numeric-py": {
+      "run": "PYTHONPATH=\"$(find components examples -type d -not -name __pycache__ | paste -sd:)\" {python} -m pytest -q -p no:cacheprovider tests/test_lib_s01_scientific_validation.py tests/test_phase2_numeric_r1.py tests/test_electrochemistry_core.py tests/test_relaxation.py tests/test_thermal.py tests/test_ftir.py tests/test_rheology.py tests/test_peak_area.py",
+      "tests": true, "lane": "numeric", "needs": ["py:pytest", "py:scipy"], "about": "synthetic data with closed-form or separately derived answers" },
+    "numeric-js": {
+      "run": "node --test tests/eis.test.mjs tests/cv.test.mjs tests/gcd.test.mjs tests/membrane.test.mjs tests/echem-basic.test.mjs tests/piezo.test.mjs tests/piezo-eis.test.mjs tests/pzsim.test.mjs",
+      "tests": true, "lane": "numeric", "about": "analytic references, and parity with the source modules (parity is not independent)" },
+    "browser-py": {
+      "run": "PYTHONPATH=\"$(find components examples -type d -not -name __pycache__ | paste -sd:)\" {python} -m pytest -q -p no:cacheprovider {files}",
+      "glob": "tests/*browser*.py", "tests": true, "needs": ["py:pytest", "py:playwright"], "about": "Chromium; CHROMIUM_PATH is found automatically when it can be" },
+    "pytest": {
+      "run": "PYTHONPATH=\"$(find components examples -type d -not -name __pycache__ | paste -sd:)\" {python} -m pytest -q -p no:cacheprovider {files}",
+      "glob": "tests/test_*.py", "shards": 4, "lane": "full", "timeout": 1500, "tests": true, "needs": ["py:pytest", "py:playwright", "py:scipy"], "about": "with node-tests: the same tests as tools/run_tests.sh, the CI gate" },
+    "node-tests": { "run": "node --test {files}", "glob": "tests/*.?js", "timeout": 1500, "tests": true, "about": "every Node test script" }
+  },
+  "focus": {
+    "ignore": "\\.(md|txt|svg|png|csv|ya?ml)$|^(sources|toolbox|research|docs|licenses|recipes)/|^tools/verify\\.json$",
+    "suites": [
+      { "check": "pytest", "match": "^tests/test_.*\\.py$", "run": "PYTHONPATH=\"$(find components examples -type d -not -name __pycache__ | paste -sd:)\" {python} -m pytest -q -p no:cacheprovider {files}" },
+      { "check": "node-tests", "match": "^tests/.*\\.[mc]js$", "run": "node --test {files}" }
+    ],
+    "rules": [{ "match": "^(components/|TOOLS\\.json|tools/build_toolbox\\.py)", "checks": ["toolbox-current"] }]
+  },
+  "stale": { "ignore": "^sources/" }
+}
