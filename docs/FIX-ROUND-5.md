@@ -2,8 +2,9 @@
 
 Base: `main` with the reviewed heads of #67 (`0772bac`), #62 (`6b7188a`) and #68 (`287bad3`) merged unchanged. The runner
 #66 (`7ab4bea`) merges without conflict but is not included. LCE (#65) stays separate. All data are synthetic; nothing
-here is a validation on measured data. **Independent review of this round is pending.** The independent delta acceptance of #68 is
-also still pending.
+here is a validation on measured data. **Independent review of this round is pending.** #68 was accepted
+independently at `287bad3` ([review](https://github.com/khoabui0311-dev/Library/pull/68#issuecomment-8063622587)), except for j0 from a curve
+with a current plateau; section C is about that exception.
 
 You keep every choice: method, model, free or fixed parameters, window, unit and interpretation. Where a number cannot be
 defended, the tool returns none and gives the reason.
@@ -40,6 +41,7 @@ interface at 10 Ω got j0 more than 99 % too low, without a warning.
   model or reference value was added.
 - Otherwise j0 is NaN. `j0Fit` and the other values stay, listed in `unconstrained`, as exploratory numbers.
 - 270 null draws, equal and unequal limits, both cell types: 0 kept a j0.
+- Another 63 curves with R from 1 to 1000 Ω: 32 got a j0 before, 0 now, and R is within 0.6 %.
 - 56 kinetic controls kept theirs, most within 25 %. Close to the plateau single values were off by up to 3.0 times (three electrodes) and
   2.4 times (symmetric cell).
 - NOT RESOLVED · A reported j0 means only that the data differ from an instantaneous interface *under this limiting-current law*. Whether
