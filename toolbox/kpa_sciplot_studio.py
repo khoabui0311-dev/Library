@@ -18,7 +18,7 @@ Requires: matplotlib, numpy, pandas, adjustText (optional, imported inside a fun
 
 Limits: Upstream code except the import line (sciplot -> sciplot_plots, embedded whole in the toolbox file as its own module) and 9 recorded review patches (# KPA PATCH markers keep the original lines; tools/kpa_patch.py unpatch_py restores upstream). Importing it switches Matplotlib to the Agg backend and applies the SciPlot theme for the whole process, so it suits an app that shows the returned PNG, not plt.show(). Workbooks are kept in the module-level BOOKS dict (one per process). Formulas are not run by eval: an AST whitelist allows numbers, the workbook functions and constants, i, col("name"), arithmetic, & | ~ and comparisons; any other construct is refused with ValueError before anything runs (review #37 H1). A column counts as numeric when at least 80 % of its filled cells parse; the others become text; set_book returns per column what the typing changed (coerced: cells turned into NaN, decimal commas, d,ddd read as a decimal comma, mixed separators), it does not refuse them. Series fits are computed on centred and scaled x (accurate with absolute time stamps); a rank-deficient fit, a single x value or linear0 with x = 0 draws no curve and gives a fit_error row. unstack keeps rows with an empty group cell as a (blank) group. Formulas are evaluated with numpy warnings off, so division by zero, log(0) or sqrt(<0) give empty cells (review #39 PROJ-04); render_graph reports y2scale for the right axis (review #40 WIN-01). Pixel boxes are those of the PNG of render_graph (bbox_inches tight, padded 0.06 in), with two upstream defects found by the tests: the xlabel and ylabel boxes are off across their axis by the margin of the crop box (about 9 px left and 7 px up at 100 dpi, more with a second axis), because the labels are measured after savefig without a new draw; and w, h are rounded from the box while the PNG is truncated, so they can exceed the image size by 1 px (use the PNG size). The plot, axes, title, legend, legend-entry and text boxes are exact. The JSON graph format is the one of the web Studio (docs/app.js); it is not separately specified here.
 
-Validation: tests/test_sciplot_studio.py (54 tests): the component equals docs/studio.py except the one import line; the toolbox file embeds sciplot_plots.py unchanged as a separate module; workbook typing (decimal comma, 80 % rule); formulas against numpy, refusal of forbidden keywords, of the NFKC look-alike sandbox escape (3 characters, no side effect) and of 19 non-whitelisted constructs; unstack; scatter fits (linear, through the origin, quadratic): coefficients, standard errors, R2 and n against numpy least squares; columns grouped, stacked and 100 % stacked with the legend order and series index; second Y axis, log axis and limits, reference lines, texts; XPS roles and reversed axis; LSV eta10 and Tafel slope through the engine equal to SCIPLOT-PLOTS-01; Tauc gap and BET area; 13 further kinds render; hit boxes of the plot, title and legend entries equal the Matplotlib extents to 0.2 px and the axis-label offset is pinned to the crop margin; export_graph and export_panel to PNG, PDF, SVG and TIFF; empty graph and unknown kind; language switch; review #37: fits at x offsets 0, 1e6, 1e8 and 1.7e9 (linear, poly2, poly3) against exact rational least squares (coefficients 1e-8, SE 1e-6, R2 1e-9) and the drawn curve; rank-deficient and x = 0 fits reported; coercion report; blank unstack groups; the recorded patch list. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
+Validation: tests/test_sciplot_studio.py (54 tests): the component equals docs/studio.py except the one import line; the toolbox file embeds sciplot_plots.py unchanged as a separate module; workbook typing (decimal comma, 80 % rule); formulas against numpy, refusal of forbidden keywords, of the NFKC look-alike sandbox escape (3 characters, no side effect) and of 19 non-whitelisted constructs; unstack; scatter fits (linear, through the origin, quadratic): coefficients, standard errors, R2 and n against numpy least squares; columns grouped, stacked and 100 % stacked with the legend order and series index; second Y axis, log axis and limits, reference lines, texts; XPS roles and reversed axis; LSV eta10 and Tafel slope through the engine equal to SCIPLOT-PLOTS-01; Tauc gap and BET area; 13 further kinds render; hit boxes of the plot, title and legend entries equal the Matplotlib extents to 0.2 px and the axis-label offset is pinned to the crop margin; export_graph and export_panel to PNG, PDF, SVG and TIFF; empty graph and unknown kind; language switch; review #37: fits at x offsets 0, 1e6, 1e8 and 1.7e9 (linear, poly2, poly3) against exact rational least squares (coefficients 1e-8, SE 1e-6, R2 1e-9) and the drawn curve; rank-deficient and x = 0 fits reported; coercion report; blank unstack groups; the recorded patch list. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): the embedded sciplot_plots.py carries its two recorded fit patches (PL-F1, PL-F2); tests/test_fit_band_numerics.py runs on the embedded copy.
 
 Example:
     import json, base64
@@ -40,7 +40,7 @@ Example:
 License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/studio.py and sciplot/sciplot.py, commit cde89d0); the license text is reproduced in the toolbox file.
 
 Sources:
-    components/plotting/sciplot_plots.py @ git blob 04b864caee5f7515d1060f2ddc87a50bab8e5351 (embedded)
+    components/plotting/sciplot_plots.py @ git blob 234583b341ef6dc8e2532dadd0c54490133ac426 (embedded)
     components/plotting/sciplot_studio.py @ git blob e1b5e2ea53f55639d30e87e5e4f5bd9106af2bc8
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
@@ -475,9 +475,13 @@ def line(df, x, y, color=None, agg=None, error="sd", ax=None, palette="okabe", c
 def _fit_line(ax, xv, yv, kind, c, ci=True):
     m = np.isfinite(xv) & np.isfinite(yv)
     xv, yv = xv[m], yv[m]
+    # KPA PATCH PL-F2 {
+    import warnings
     if len(xv) < 3:
+        warnings.warn(f"no {kind} fit drawn: {len(xv)} complete point(s), at least 3 are needed", stacklevel=3)
         return
     xs = np.linspace(xv.min(), xv.max(), 200)
+    # } KPA PATCH PL-F2 was: ["    if len(xv) < 3:", "        return", "    xs = np.linspace(xv.min(), xv.max(), 200)"]
     if kind == "lowess":
         try:
             from statsmodels.nonparametric.smoothers_lowess import lowess
@@ -486,24 +490,40 @@ def _fit_line(ax, xv, yv, kind, c, ci=True):
             return
         except ImportError:
             kind = "poly2"
+    # KPA PATCH PL-F1 {
+    # Fitted on centred and scaled x by QR, as sciplot_core.fit_line (F-PM-1): raw powers of x in kelvin, years or
+    # seconds gave a band 27 % too narrow and, from an offset of about 1e4, a wrong curve.
     deg = 2 if kind == "poly2" else 1
-    X = np.vander(xv, deg + 1)
-    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)
-    Xs = np.vander(xs, deg + 1)
-    ys = Xs @ beta
+    xm = float(xv.mean())
+    xsc = float(np.abs(xv - xm).max())
+    nx = len(np.unique(xv))
+    if not (np.isfinite(xsc) and xsc > 0) or nx < deg + 1:
+        warnings.warn(f"no {kind} fit drawn: rank-deficient, {nx} distinct x value(s) for {deg + 1} parameters", stacklevel=3)
+        return
+    Z = np.vander((xv - xm) / xsc, deg + 1)
+    if np.linalg.matrix_rank(Z) < deg + 1:
+        warnings.warn(f"no {kind} fit drawn: rank-deficient, numerically dependent polynomial columns", stacklevel=3)
+        return
+    q, rr = np.linalg.qr(Z)
+    bz = np.linalg.solve(rr, q.T @ yv)
+    Zs = np.vander((xs - xm) / xsc, deg + 1)
+    ys = Zs @ bz
+    resid = yv - Z @ bz
     ax.plot(xs, ys, color=c, lw=1.5, zorder=4)
-    if ci:  # dải tin cậy 95 % của đường hồi quy (như geom_smooth(method='lm'))
+    n, p = Z.shape
+    if ci and n - p < 1:
+        warnings.warn(f"no confidence band: no residual degree of freedom ({n} points, {p} parameters)", stacklevel=3)
+    elif ci:  # 95 % confidence band of the fitted mean (geom_smooth(method='lm')), not a prediction interval
         from scipy import stats
-        n, p = X.shape
-        resid = yv - X @ beta
-        s2 = resid @ resid / max(n - p, 1)
-        cov = s2 * np.linalg.pinv(X.T @ X)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Xs, cov, Xs))
-        t = stats.t.ppf(0.975, max(n - p, 1))
+        se = np.sqrt(resid @ resid / (n - p)) * np.linalg.norm(Zs @ np.linalg.inv(rr), axis=1)
+        t = stats.t.ppf(0.975, n - p)
         ax.fill_between(xs, ys - t * se, ys + t * se, color=c, alpha=0.15, lw=0, zorder=1)
     if kind == "linear":
-        r2 = 1 - ((yv - X @ beta) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()
+        beta = np.array([bz[0] / xsc, bz[1] - bz[0] * xm / xsc])  # slope and intercept in powers of x
+        sst = ((yv - yv.mean()) ** 2).sum()
+        r2 = 1 - (resid @ resid) / sst if sst > 0 else np.nan
         ax._sciplot_fits = getattr(ax, "_sciplot_fits", []) + [(beta, r2)]
+    # } KPA PATCH PL-F1 was: ["    deg = 2 if kind == \"poly2\" else 1", "    X = np.vander(xv, deg + 1)", "    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)", "    Xs = np.vander(xs, deg + 1)", "    ys = Xs @ beta", "    ax.plot(xs, ys, color=c, lw=1.5, zorder=4)", "    if ci:  # dải tin cậy 95 % của đường hồi quy (như geom_smooth(method='lm'))", "        from scipy import stats", "        n, p = X.shape", "        resid = yv - X @ beta", "        s2 = resid @ resid / max(n - p, 1)", "        cov = s2 * np.linalg.pinv(X.T @ X)", "        se = np.sqrt(np.einsum(\"ij,jk,ik->i\", Xs, cov, Xs))", "        t = stats.t.ppf(0.975, max(n - p, 1))", "        ax.fill_between(xs, ys - t * se, ys + t * se, color=c, alpha=0.15, lw=0, zorder=1)", "    if kind == \"linear\":", "        r2 = 1 - ((yv - X @ beta) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()", "        ax._sciplot_fits = getattr(ax, \"_sciplot_fits\", []) + [(beta, r2)]"]
 
 
 def _label_points(ax, xs, ys, labels, fontsize=None):

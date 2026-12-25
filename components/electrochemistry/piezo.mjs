@@ -1849,7 +1849,8 @@ function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto
      It allows any alpha, nonnegative R and finite or infinite limiting current.
    - 'alpha-bound': alpha at a bound of its range (0.02, or 0.98 for three electrodes); se.alpha is dropped.
    - 'linear-regime': the largest kinetic overpotential is below RT/nF: alpha and the Tafel slopes are not determined
-     (se.alpha is dropped).
+     (se.alpha is dropped). When R is fitted too, only R plus the kinetic resistance is determined: j0 is NaN
+     ('j0-undetermined'), R is that sum, and j0Fit/Rfit keep the unconstrained result.
    - 'no-se': the covariance is singular (often a symmetric cell with alpha at 0.5, the edge of its range): se is null.
    - 'decimated': fewer points were used than given. */
 // the Δχ² (on the fit's own residual scale) by which the fit must beat the ohmic line of a fast interface. Calibrated in
@@ -1900,9 +1901,17 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
   }
   out.dChi2Inf = (inf.ss - ss0) / s2;
   out.dChi2Nominal = inf.ss - ss0;
+  // the largest kinetic overpotential (the ohmic drop removed), per electrode for a symmetric cell
+  let etaMax = 0;
+  for (let k = 0; k < Uu.length; k++) etaMax = Math.max(etaMax, Math.abs((Uu[k] - (r.sym ? 0 : p0.Eeq) - Iu[k] * (fin(p0.R) ? p0.R : 0)) / (r.sym ? 2 : 1)));
+  out.etaMax = etaMax;
+  // Below RT/nF Butler-Volmer is linear to first order: with alpha and R both fitted, only the sum of R and the kinetic
+  // resistance is known, whatever the fit statistic says (F-PM-2). With R or alpha given, the fit statistic decides alone.
+  const linear = r.fitA && etaMax * p0.nf < 1, sumOnly = r.fitR && linear;
+  const resolved = out.dChi2Inf > J0_DCHI2 && out.dChi2Nominal > 4;
   // Do not turn a small residual variance into confidence in curvature
   // below the current noise scale already used by the fitter.
-  if (!(out.dChi2Inf > J0_DCHI2 && out.dChi2Nominal > 4)) {
+  if (!resolved || sumOnly) {
     // At any admissible alpha, |i| <= Ae*j0*expm1(nF*|U-Eeq|/RT).
     // Passive series and transport losses can only tighten this envelope.
     // Each standardized residual is bounded by the total residual norm.
@@ -1916,7 +1925,8 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
       Rfit: r.R, R: r.fitR ? inf.R : r.R });
     // The local covariance belongs to the unconstrained fit, not the limit.
     out.se = {};
-    warn('j0-undetermined', 'Kinetics are unresolved against a fast interface. R is the limiting estimate. ' +
+    warn('j0-undetermined', (resolved ? 'The kinetic overpotential stays below RT/nF: only the sum of R and the kinetic resistance is determined, not j0. R is that sum. '
+      : 'Kinetics are unresolved against a fast interface. R is the limiting estimate. ') +
       (lower ? 'j0Lower is a conservative current-envelope bound in A cm-2.' : 'No positive bound is resolved.'));
   }
   // alpha at a bound of its range
@@ -1924,11 +1934,7 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
     const hi = r.sym ? 0.5 : 0.98;
     if (p0.alpha - 0.02 < 1e-3 || (!r.sym && hi - p0.alpha < 1e-3)) { delete out.se.alpha; warn('alpha-bound', `alpha sits at a bound of its range (${p0.alpha.toFixed(3)}): it is not determined`); }
   }
-  // the largest kinetic overpotential (the ohmic drop removed), per electrode for a symmetric cell
-  let etaMax = 0;
-  for (let k = 0; k < Uu.length; k++) etaMax = Math.max(etaMax, Math.abs((Uu[k] - (r.sym ? 0 : p0.Eeq) - Iu[k] * (fin(p0.R) ? p0.R : 0)) / (r.sym ? 2 : 1)));
-  out.etaMax = etaMax;
-  if (r.fitA && etaMax * p0.nf < 1) {
+  if (linear) {
     delete out.se.alpha;
     warn('linear-regime', `the kinetic overpotential stays below RT/nF (${(etaMax * 1000).toPrecision(2)} mV): alpha and the Tafel slopes are not determined`);
   }

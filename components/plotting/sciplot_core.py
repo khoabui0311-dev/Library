@@ -167,6 +167,7 @@ def group_summary(groups: dict, error="sd") -> dict:
 
 def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     """Least-squares 'linear' or 'poly2' fit with the 95 % confidence band of the mean (geom_smooth(method='lm')).
+    The band is the confidence interval of the fitted mean at each x (pointwise), not a prediction interval for new points.
     'lowess' uses statsmodels (frac 0.66) when installed and falls back to 'poly2' otherwise, as SciPlotStudio does.
     -> {kind, beta (highest power first), r2 (linear only), xs, ys, lo, hi, warnings} or None with fewer than 3 points.
     The fit is computed on centred and scaled x (exact also with absolute time stamps; review #34 SP-H1) and beta is
@@ -212,8 +213,9 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
         warnings.append(f"no residual degree of freedom ({nn} points, {p} parameters): no confidence band")
     elif ci:
         s2 = resid @ resid / (nn - p)
-        ri = np.linalg.inv(rr)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Zs, s2 * ri @ ri.T, Zs))
+        # Propagate the inverse factor and take row norms. Forming the covariance ri @ ri.T first squares the
+        # condition number: with clustered x its terms cancel to a zero, negative (NaN) or inflated variance (F-ORA-1).
+        se = np.sqrt(s2) * np.linalg.norm(Zs @ np.linalg.inv(rr), axis=1)
         t = stats.t.ppf(0.975, nn - p)
         lo, hi = ys - t * se, ys + t * se
     sst = ((yv - yv.mean()) ** 2).sum()

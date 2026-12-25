@@ -23,9 +23,9 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Linear response assumed (superposition of event responses). An unticked event ends the windows but its response is not removed from the next one. Events from the voltage need the load change typed (dx). The transient and band-pass checks use the module's own generator, so they confirm self-consistency, not the physics; not compared with recordings from a real piezoionic test. Kinetics: polarisation and CV checked against the module's Butler-Volmer and digital-CV simulators only. Interface and transport classification (interfaceOf, ionPair) are exported but not wrapped or tested here. Review #33 (fix round 2), all in the wrapper, the VERBATIM blocks unchanged: readRecording refuses a written unit it does not support (the Piezo block read mPa as MPa and kept µs and µε as s and a fraction) and names a load or voltage column left out for its unit; a time that goes back or repeats is refused with the rows (order: 'sort' keeps the block's sorting and returns the row map); periodicResponse gives no S or phase unless the load harmonic is at least minSnr standard errors and 4 samples per cycle; alignLoadLog returns status 'undetermined' and shift NaN when no onset matches and corr < minCorr. Event timing (PZ-M2, documented, not fixed): an abrupt step is placed to about one sample, so a rise time shorter than about 20 samples reads high (tau_r +7 % at tau_r = 10 samples on ideal steps); detectEvents warns when a load change takes 3 samples or less; type the event times or sample faster. polarizationFit: j0 is NaN with a lower bound when the fit cannot tell it from an infinitely fast interface (ohmic drop dominant), alpha at a bound or in the linear regime is flagged and its SE dropped, missing SEs are se: null, and the thinning to every floor(N/250)-th point is reported (250 to 499 points are kept). cvRateSeries: Ru corrects the peak potentials only (flag 'ru-currents' above 0.1 RT/nF; D about -9 % and k0 -13 % at 1.15 RT/F against an independent oracle); k0 from Klingler-Kochi (alpha not 0.5) reads 8 to 11 % high (flag 'kk-bias'). Known limits for the user to check in the app (review #44 R44-4): a force in mN or MN is left out with a warning instead of converted, and a load header with an unknown unit such as 'P (xyz)' is left out without one. Let the user pick the load column and its unit.
+ * Limits: Linear response assumed (superposition of event responses). An unticked event ends the windows but its response is not removed from the next one. Events from the voltage need the load change typed (dx). The transient and band-pass checks use the module's own generator, so they confirm self-consistency, not the physics; not compared with recordings from a real piezoionic test. Kinetics: polarisation and CV checked against the module's Butler-Volmer and digital-CV simulators only. Interface and transport classification (interfaceOf, ionPair) are exported but not wrapped or tested here. Review #33 (fix round 2), all in the wrapper, the VERBATIM blocks unchanged: readRecording refuses a written unit it does not support (the Piezo block read mPa as MPa and kept µs and µε as s and a fraction) and names a load or voltage column left out for its unit; a time that goes back or repeats is refused with the rows (order: 'sort' keeps the block's sorting and returns the row map); periodicResponse gives no S or phase unless the load harmonic is at least minSnr standard errors and 4 samples per cycle; alignLoadLog returns status 'undetermined' and shift NaN when no onset matches and corr < minCorr. Event timing (PZ-M2, documented, not fixed): an abrupt step is placed to about one sample, so a rise time shorter than about 20 samples reads high (tau_r +7 % at tau_r = 10 samples on ideal steps); detectEvents warns when a load change takes 3 samples or less; type the event times or sample faster. polarizationFit: j0 is NaN with a lower bound when the fit cannot tell it from an infinitely fast interface (ohmic drop dominant), alpha at a bound or in the linear regime is flagged and its SE dropped, missing SEs are se: null, and the thinning to every floor(N/250)-th point is reported (250 to 499 points are kept). cvRateSeries: Ru corrects the peak potentials only (flag 'ru-currents' above 0.1 RT/nF; D about -9 % and k0 -13 % at 1.15 RT/F against an independent oracle); k0 from Klingler-Kochi (alpha not 0.5) reads 8 to 11 % high (flag 'kk-bias'). Known limits for the user to check in the app (review #44 R44-4): a force in mN or MN is left out with a warning instead of converted, and a load header with an unknown unit such as 'P (xyz)' is left out without one. Let the user pick the load column and its unit. polarizationFit, fix round 4 (F-PM-2): with alpha and R both fitted and the kinetic overpotential below RT/nF, only R plus the kinetic resistance is determined, so j0 is NaN ('j0-undetermined'), R is that sum, and j0Fit/Rfit keep the unconstrained numbers; give R (from impedance) or alpha to get j0 there. This also withholds j0 from noise-free data in that range.
  *
- * Validation: tests/piezo.test.mjs (Node, 101 checks): verbatim Piezo and PzGlobal blocks identical to the extracted modules; load conversions (N to kPa, um to %, analog calibration); headers and mV in a labelled table; four events with start, ramp and load change; rise-decay chosen by AICc with tau_r, tau_d within 1 % and amplitude within 0.5 %; sensitivity equal to the peak of the ramp response; voltage-only and manual events; whole-recording fit (also with the load written negative); lock-in |H| within 0.5 % and phase within 0.05 deg of the analytic band-pass at five frequencies, band-pass fit recovering tau_r, tau_d, a; a load log 5 s off realigned within 0.01 s; Butler-Volmer j0, alpha, R, limiting current to 0.1 %; D within 2 % and k0 within 5 % from simulated CVs at four scan rates. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. stepProgram: step times and levels. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
+ * Validation: tests/piezo.test.mjs (Node, 101 checks): verbatim Piezo and PzGlobal blocks identical to the extracted modules; load conversions (N to kPa, um to %, analog calibration); headers and mV in a labelled table; four events with start, ramp and load change; rise-decay chosen by AICc with tau_r, tau_d within 1 % and amplitude within 0.5 %; sensitivity equal to the peak of the ramp response; voltage-only and manual events; whole-recording fit (also with the load written negative); lock-in |H| within 0.5 % and phase within 0.05 deg of the analytic band-pass at five frequencies, band-pass fit recovering tau_r, tau_d, a; a load log 5 s off realigned within 0.01 s; Butler-Volmer j0, alpha, R, limiting current to 0.1 %; D within 2 % and k0 within 5 % from simulated CVs at four scan rates. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. stepProgram: step times and levels. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): tests/round4.test.mjs: the five pure resistors that got a finite j0 (R up to 44 % off) are pinned in tests/piezo-bv-fpm2.json; 0 of 900 null draws and 0 of 300 fresh ones keep a j0; Butler-Volmer controls above RT/nF, with R given and with alpha given keep theirs.
  *
  * Example:
  *     import {Piezo, detectEvents, analyzeEvents, sensitivitySummary, medianTaus, periodicResponse} from './kpa_piezo.mjs';
@@ -45,7 +45,7 @@
  * License: Ported from Thuan PHAM, piezoionic-analysis-simulation V3 (modules Piezo and PzGlobal; analysis UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/piezo.mjs @ git blob 83be6f654da1ba2ffc9d7e0c874afe3d2a902e25
+ *     components/electrochemistry/piezo.mjs @ git blob 2c3f523f689c56579d2f778a8da32fff402c7f61
  */
 // KPA-PIEZO-01: piezoionic (mechano-electrical) recordings - voltage transients under step, pulse or periodic loading.
 // Load channel to stress/strain, loading events from the load or from the voltage, baseline with superposition of the
@@ -1898,7 +1898,8 @@ function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto
      It allows any alpha, nonnegative R and finite or infinite limiting current.
    - 'alpha-bound': alpha at a bound of its range (0.02, or 0.98 for three electrodes); se.alpha is dropped.
    - 'linear-regime': the largest kinetic overpotential is below RT/nF: alpha and the Tafel slopes are not determined
-     (se.alpha is dropped).
+     (se.alpha is dropped). When R is fitted too, only R plus the kinetic resistance is determined: j0 is NaN
+     ('j0-undetermined'), R is that sum, and j0Fit/Rfit keep the unconstrained result.
    - 'no-se': the covariance is singular (often a symmetric cell with alpha at 0.5, the edge of its range): se is null.
    - 'decimated': fewer points were used than given. */
 // the Δχ² (on the fit's own residual scale) by which the fit must beat the ohmic line of a fast interface. Calibrated in
@@ -1949,9 +1950,17 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
   }
   out.dChi2Inf = (inf.ss - ss0) / s2;
   out.dChi2Nominal = inf.ss - ss0;
+  // the largest kinetic overpotential (the ohmic drop removed), per electrode for a symmetric cell
+  let etaMax = 0;
+  for (let k = 0; k < Uu.length; k++) etaMax = Math.max(etaMax, Math.abs((Uu[k] - (r.sym ? 0 : p0.Eeq) - Iu[k] * (fin(p0.R) ? p0.R : 0)) / (r.sym ? 2 : 1)));
+  out.etaMax = etaMax;
+  // Below RT/nF Butler-Volmer is linear to first order: with alpha and R both fitted, only the sum of R and the kinetic
+  // resistance is known, whatever the fit statistic says (F-PM-2). With R or alpha given, the fit statistic decides alone.
+  const linear = r.fitA && etaMax * p0.nf < 1, sumOnly = r.fitR && linear;
+  const resolved = out.dChi2Inf > J0_DCHI2 && out.dChi2Nominal > 4;
   // Do not turn a small residual variance into confidence in curvature
   // below the current noise scale already used by the fitter.
-  if (!(out.dChi2Inf > J0_DCHI2 && out.dChi2Nominal > 4)) {
+  if (!resolved || sumOnly) {
     // At any admissible alpha, |i| <= Ae*j0*expm1(nF*|U-Eeq|/RT).
     // Passive series and transport losses can only tighten this envelope.
     // Each standardized residual is bounded by the total residual norm.
@@ -1965,7 +1974,8 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
       Rfit: r.R, R: r.fitR ? inf.R : r.R });
     // The local covariance belongs to the unconstrained fit, not the limit.
     out.se = {};
-    warn('j0-undetermined', 'Kinetics are unresolved against a fast interface. R is the limiting estimate. ' +
+    warn('j0-undetermined', (resolved ? 'The kinetic overpotential stays below RT/nF: only the sum of R and the kinetic resistance is determined, not j0. R is that sum. '
+      : 'Kinetics are unresolved against a fast interface. R is the limiting estimate. ') +
       (lower ? 'j0Lower is a conservative current-envelope bound in A cm-2.' : 'No positive bound is resolved.'));
   }
   // alpha at a bound of its range
@@ -1973,11 +1983,7 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
     const hi = r.sym ? 0.5 : 0.98;
     if (p0.alpha - 0.02 < 1e-3 || (!r.sym && hi - p0.alpha < 1e-3)) { delete out.se.alpha; warn('alpha-bound', `alpha sits at a bound of its range (${p0.alpha.toFixed(3)}): it is not determined`); }
   }
-  // the largest kinetic overpotential (the ohmic drop removed), per electrode for a symmetric cell
-  let etaMax = 0;
-  for (let k = 0; k < Uu.length; k++) etaMax = Math.max(etaMax, Math.abs((Uu[k] - (r.sym ? 0 : p0.Eeq) - Iu[k] * (fin(p0.R) ? p0.R : 0)) / (r.sym ? 2 : 1)));
-  out.etaMax = etaMax;
-  if (r.fitA && etaMax * p0.nf < 1) {
+  if (linear) {
     delete out.se.alpha;
     warn('linear-regime', `the kinetic overpotential stays below RT/nF (${(etaMax * 1000).toPrecision(2)} mV): alpha and the Tafel slopes are not determined`);
   }
