@@ -466,6 +466,7 @@ def _fit_series(ax, target, x, y, s, st, label, k):
         res[label] = {_t("Kiểu fit"): kname, "n": int(n), "fit_error": why}
         ax._sciplot_results = res
 
+    fit_warning = None
     if kind == "linear0":  # y = a·x (qua gốc toạ độ)
         sxx = float(xf @ xf)
         if not sxx > 0:
@@ -488,6 +489,10 @@ def _fit_series(ax, target, x, y, s, st, label, k):
         sv = np.linalg.svd(Z, compute_uv=False)
         if sv[-1] <= sv[0] * max(Z.shape) * np.finfo(float).eps:
             return refuse(f"rank-deficient: too few distinct x values for order {deg}")
+        # as in sciplot_core and sciplot_plots: from cond = 1/sqrt(eps) no digit of the residual or the SE is assured
+        if sv[0] / sv[-1] >= 1 / np.sqrt(np.finfo(float).eps):
+            fit_warning = (f"nearly rank-deficient: some x values almost coincide (condition number {sv[0] / sv[-1]:.1e}): "
+                           f"the {kind} fit, its standard errors and R² are not reliable")
         q, rr = np.linalg.qr(Z)
         cz = np.linalg.solve(rr, q.T @ yf)
         yhat = Z @ cz
@@ -541,6 +546,10 @@ def _fit_series(ax, target, x, y, s, st, label, k):
         row[f"SE({nm})"] = float(e_) if np.isfinite(e_) else None
     row.update({"R²": float(r2) if np.isfinite(r2) else None, _t("R² hiệu chỉnh"): float(r2adj) if np.isfinite(r2adj) else None,
                 "n": int(n)})
+    # KPA PATCH ST-H2c {
+    if fit_warning:
+        row["fit_warning"] = fit_warning
+    # } KPA PATCH ST-H2c was: []
     res[label] = row
     ax._sciplot_results = res
 

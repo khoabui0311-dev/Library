@@ -1,0 +1,337 @@
+{
+  "note": "Pin the Library commit that contains this file (after the pull request is merged: the merge commit). Blobs identify the files. No app branch was changed.",
+  "apps": [
+    {
+      "repository": "khoabui0311-dev/K-Vitrimer-Analysis",
+      "tested_head": "0fedb5de54cc1b31cc32cac5e011e62834e918bb",
+      "needed_in_app": [
+        "update protocol_pins.json, mechanics_pins.json and the table in vitrifit_dma/vendor/README.md (kpa_sciplot.py)",
+        "raise PROTOCOL_VERSION and MECHANICS_VERSION (results can change)",
+        "call unique_ids in the batch report and preview",
+        "pass the per-frequency windows and definitions as choices and show differing_choices",
+        "show covered_s when covers_interval is false; show also_crossed"
+      ],
+      "scratch_test": "New files and pins in a scratch copy, tests matching dma, tensile, relaxation, integration_21, mechanical, figure, owner_preview or protocol: 748 passed, 2 failed, 1 xfailed; the same with the old files, with the same 2 failures (test_publication_presets_legends_and_no_figure_leak, test_w09_w10_customised_figure_and_data_exports). The other 2809 tests were not run.",
+      "files": [
+        {
+          "tool": "REL-CROSS-01",
+          "toolbox_file": "toolbox/kpa_rel_crossings.py",
+          "app_file": "can_relax/vendor/kpa_rel_crossings.py",
+          "old_blob": "aeba5c91da64497efe88d6090835ab8ffaad8f89",
+          "new_blob": "aeba5c91da64497efe88d6090835ab8ffaad8f89",
+          "change": false
+        },
+        {
+          "tool": "REL-FIT-01",
+          "toolbox_file": "toolbox/kpa_rel_fit.py",
+          "app_file": "can_relax/vendor/kpa_rel_fit.py",
+          "old_blob": "4744e9f63c284a0836e975a24b146d8fe56fedc9",
+          "new_blob": "4744e9f63c284a0836e975a24b146d8fe56fedc9",
+          "change": false
+        },
+        {
+          "tool": "REL-KIN-01",
+          "toolbox_file": "toolbox/kpa_rel_kinetics.py",
+          "app_file": "can_relax/vendor/kpa_rel_kinetics.py",
+          "old_blob": "f239dcf25f4899d7fc1ca5d1e28ab058a5a5329e",
+          "new_blob": "f239dcf25f4899d7fc1ca5d1e28ab058a5a5329e",
+          "change": false
+        },
+        {
+          "tool": "REL-SPECTRUM-01",
+          "toolbox_file": "toolbox/kpa_rel_spectrum.py",
+          "app_file": "can_relax/vendor/kpa_rel_spectrum.py",
+          "old_blob": "765fd516265b1564cd7f29f45b269f1a0e4dac90",
+          "new_blob": "765fd516265b1564cd7f29f45b269f1a0e4dac90",
+          "change": false
+        },
+        {
+          "tool": "REL-TTS-01",
+          "toolbox_file": "toolbox/kpa_rel_tts.py",
+          "app_file": "can_relax/vendor/kpa_rel_tts.py",
+          "old_blob": "5bca849801212b089be00e2757e7d9e39e3d6a25",
+          "new_blob": "5bca849801212b089be00e2757e7d9e39e3d6a25",
+          "change": false
+        },
+        {
+          "tool": "KPA-NUMERIC-01",
+          "toolbox_file": "toolbox/kpa_numeric.py",
+          "app_file": "vitrifit2/rheology_vendor/kpa_numeric.py",
+          "old_blob": "a9e25341f23ecbb1991756f5b647cee25f59ee2c",
+          "new_blob": "a9e25341f23ecbb1991756f5b647cee25f59ee2c",
+          "change": false
+        },
+        {
+          "tool": "RHEO-01",
+          "toolbox_file": "toolbox/kpa_rheology.py",
+          "app_file": "vitrifit2/rheology_vendor/kpa_rheology.py",
+          "old_blob": "933edd5f440c6d2a0b611cb8f54f5271b176196b",
+          "new_blob": "933edd5f440c6d2a0b611cb8f54f5271b176196b",
+          "change": false
+        },
+        {
+          "tool": "DSC-CORE-01",
+          "toolbox_file": "toolbox/kpa_dsc.py",
+          "app_file": "vitrifit2/vendor/kpa_dsc.py",
+          "old_blob": "90964fb30ed54458400928bcde23b0cf6c8d176b",
+          "new_blob": "90964fb30ed54458400928bcde23b0cf6c8d176b",
+          "change": false
+        },
+        {
+          "tool": "FTIR-CORE-01",
+          "toolbox_file": "toolbox/kpa_ftir.py",
+          "app_file": "vitrifit2/vendor/kpa_ftir.py",
+          "old_blob": "4ba5e48735a72466c4292160690e2e4f9983919a",
+          "new_blob": "4ba5e48735a72466c4292160690e2e4f9983919a",
+          "change": false
+        },
+        {
+          "tool": "TGA-CORE-01",
+          "toolbox_file": "toolbox/kpa_tga.py",
+          "app_file": "vitrifit2/vendor/kpa_tga.py",
+          "old_blob": "40bc6bd5ca276c038b2fae94434608fdc7e2efe4",
+          "new_blob": "40bc6bd5ca276c038b2fae94434608fdc7e2efe4",
+          "change": false
+        },
+        {
+          "tool": "GI-PICK-01",
+          "toolbox_file": "toolbox/kpa_curve_picking.mjs",
+          "app_file": "vitrifit_dma/static/vendor/kpa_curve_picking.mjs",
+          "old_blob": "2babbfdeb0d1dc873f4c4c232f2b4220b284e1f5",
+          "new_blob": "2babbfdeb0d1dc873f4c4c232f2b4220b284e1f5",
+          "change": false
+        },
+        {
+          "tool": "GI-GEOMETRY-01",
+          "toolbox_file": "toolbox/kpa_plot_geometry.mjs",
+          "app_file": "vitrifit_dma/static/vendor/kpa_plot_geometry.mjs",
+          "old_blob": "a3b53276fc1daf7841f2872746ef43b15a8311cb",
+          "new_blob": "a3b53276fc1daf7841f2872746ef43b15a8311cb",
+          "change": false
+        },
+        {
+          "tool": "DMA-PROTO-01",
+          "toolbox_file": "toolbox/kpa_dma_protocols.py",
+          "app_file": "vitrifit_dma/vendor/kpa_dma_protocols.py",
+          "old_blob": "fb487cc9a8480faa8658112d1ea429d41f445b1b",
+          "new_blob": "5ae752ecae65f54104cd29b963c9db78e3af2665",
+          "change": true,
+          "new_sha256": "d72d79a4d725d831f97227e16e7a8bec4e75337a26b04eddce7142bcb6fd1f8e",
+          "api": [
+            "added unique_ids(values, what)",
+            "added frequency_arrhenius(choices=), result keys choices and differing_choices",
+            "slope adds covered_s, covers_interval, rows_without_value",
+            "exact_row adds also_crossed; linear_consecutive withholds more often",
+            "VERSION dma-protocols-2"
+          ]
+        },
+        {
+          "tool": "PUB-PREFLIGHT-01",
+          "toolbox_file": "toolbox/kpa_journal_preflight.py",
+          "app_file": "vitrifit_dma/vendor/kpa_journal_preflight.py",
+          "old_blob": "1abc93652cb7e770dfd8c497f6dcb9503a5671be",
+          "new_blob": "1abc93652cb7e770dfd8c497f6dcb9503a5671be",
+          "change": false
+        },
+        {
+          "tool": "ANA-OLS-01",
+          "toolbox_file": "toolbox/kpa_ols.py",
+          "app_file": "vitrifit_dma/vendor/kpa_ols.py",
+          "old_blob": "e04e9b09832ea5d0fd8df89ded0d658e9d91c0dd",
+          "new_blob": "e04e9b09832ea5d0fd8df89ded0d658e9d91c0dd",
+          "change": false
+        },
+        {
+          "tool": "ANA-PEAK-AREA-01",
+          "toolbox_file": "toolbox/kpa_peak_area.py",
+          "app_file": "vitrifit_dma/vendor/kpa_peak_area.py",
+          "old_blob": "0c170b83322bc4c800c6df4563c51a7c1c44ddfa",
+          "new_blob": "0c170b83322bc4c800c6df4563c51a7c1c44ddfa",
+          "change": false
+        },
+        {
+          "tool": "PUB-FIGURE-01",
+          "toolbox_file": "toolbox/kpa_pub_figure.py",
+          "app_file": "vitrifit_dma/vendor/kpa_pub_figure.py",
+          "old_blob": "9dacea98a835335154c527a348798394b4a5f4e5",
+          "new_blob": "9dacea98a835335154c527a348798394b4a5f4e5",
+          "change": false
+        },
+        {
+          "tool": "SCIPLOT-01",
+          "toolbox_file": "toolbox/kpa_sciplot.py",
+          "app_file": "vitrifit_dma/vendor/kpa_sciplot.py",
+          "old_blob": "cb508b4038a672b8c3f9ca01c4541ef148fc1c29",
+          "new_blob": "32f108a7de97ef9e4059bd0cd06b7bf37b95c27f",
+          "change": true,
+          "new_sha256": "8527ade258b5d61768eb0ca5392420e4eb8bf431972113dfb2a484b1ad6be53b",
+          "api": [
+            "fit_line result adds warnings; band computed by QR (fix round 4)",
+            "fewer cases return a curve: see error"
+          ]
+        },
+        {
+          "tool": "WB-IMPORT-01",
+          "toolbox_file": "toolbox/kpa_table_import.py",
+          "app_file": "vitrifit_dma/vendor/kpa_table_import.py",
+          "old_blob": "bd1133df35617879735e4b2f613acd77a45a6334",
+          "new_blob": "bd1133df35617879735e4b2f613acd77a45a6334",
+          "change": false
+        },
+        {
+          "tool": "MECH-TENSILE-01",
+          "toolbox_file": "toolbox/kpa_tensile_mech.py",
+          "app_file": "vitrifit_dma/vendor/kpa_tensile_mech.py",
+          "old_blob": "9b206b67b328094931911e46282c394e7498e1fc",
+          "new_blob": "4b5e83c963164f8ca44406c4e70a629001230ba9",
+          "change": true,
+          "new_sha256": "ba5f66efa3332e335842b3509e99ebedc9ac4e928031489e85bfa03117f462eb",
+          "api": [
+            "no signature change",
+            "window ends and declared limits are compared as decimals: tangent modulus can change",
+            "ENGINE kpa-tensile-mech-2"
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "khoabui0311-dev/kpa-electrochemistry",
+      "tested_head": "0a6c3f51f8d9f4ef39289dbc6b90c14ace24f7d2",
+      "needed_in_app": [
+        "update library.lock.json",
+        "add reversibleVoltage to the feature table in FEATURES.md (app/tests/suite_mixed.test.mjs fails until then)",
+        "show NaN ESR with ESRmax, and the notes of GCD and piezo events",
+        "show transportLimit, unconstrained, qualified and fitResidual; let the user choose peakDefinition, baseFrac and maxResidual",
+        "remove the app copy of the lower-bound text for D, which now appears twice"
+      ],
+      "scratch_test": "New files and lock in a scratch copy, 33 test files: 32 pass, suite_mixed.test.mjs fails because FEATURES.md does not name reversibleVoltage; with that word added it passes. With the old files: 33 pass.",
+      "files": [
+        {
+          "tool": "GI-PICK-01",
+          "toolbox_file": "toolbox/kpa_curve_picking.mjs",
+          "app_file": "app/lib/kpa_curve_picking.mjs",
+          "old_blob": "2babbfdeb0d1dc873f4c4c232f2b4220b284e1f5",
+          "new_blob": "2babbfdeb0d1dc873f4c4c232f2b4220b284e1f5",
+          "change": false
+        },
+        {
+          "tool": "CV-01",
+          "toolbox_file": "toolbox/kpa_cv.mjs",
+          "app_file": "app/lib/kpa_cv.mjs",
+          "old_blob": "0d1a13d41710b5bb97e33624417951701cb90090",
+          "new_blob": "8f997c2e00201c6d0c0a73fb2626dca4872d8bda",
+          "change": true,
+          "new_sha256": "c77d8bf7d5250462ef86df9aa7553fa00ec9ce0d316c75d16c890463c4f718fb",
+          "api": [
+            "kinetics options peakDefinition, baseFrac; result adds peakDefinition, baseFrac, qualified",
+            "dunn with a selection below r2thr is not confirmed (fix round 4)",
+            "warning texts changed"
+          ]
+        },
+        {
+          "tool": "ECHEM-BASIC-01",
+          "toolbox_file": "toolbox/kpa_echem_basic.mjs",
+          "app_file": "app/lib/kpa_echem_basic.mjs",
+          "old_blob": "8aadea04b02cd880d318d45da619a51005f131ea",
+          "new_blob": "41995d99093919bc8e210213ef0da02e1ba829c0",
+          "change": true,
+          "new_sha256": "69da671a4c0680eeabf13e267954f0624ecaea72498bacadffc6e84a2a954b6d",
+          "api": [
+            "added reversibleVoltage(E25, Etn, T_C)",
+            "cell returns an error for currents of both signs",
+            "E_rev can be null outside 0 to 100 C or without E_tn"
+          ]
+        },
+        {
+          "tool": "EIS-01",
+          "toolbox_file": "toolbox/kpa_eis.mjs",
+          "app_file": "app/lib/kpa_eis.mjs",
+          "old_blob": "2264ff7c8f174cb1ced2447d51896c1b0e017f46",
+          "new_blob": "2264ff7c8f174cb1ced2447d51896c1b0e017f46",
+          "change": false
+        },
+        {
+          "tool": "GCD-01",
+          "toolbox_file": "toolbox/kpa_gcd.mjs",
+          "app_file": "app/lib/kpa_gcd.mjs",
+          "old_blob": "3552da81720fff0e02ef91e50de8cb0cf69e6403",
+          "new_blob": "737ad3f30a9478f8655d08d77b8e91278827d9b8",
+          "change": true,
+          "new_sha256": "ba3b566baea67e8e6d2d120c266a65e3845b1f857cdb0a83a7a36da035688a44",
+          "api": [
+            "rows and cyc add Qlo, Qhi, dVirMax, ESRmax; result adds notes",
+            "ESR, dVir and r2 can be NaN",
+            "selfDischargeSet flux NaN without n (fix round 4)"
+          ]
+        },
+        {
+          "tool": "INSTRUMENT-IO-01",
+          "toolbox_file": "toolbox/kpa_instrument_io.mjs",
+          "app_file": "app/lib/kpa_instrument_io.mjs",
+          "old_blob": "8089944944bdb8c71157b2ffed038a7b587a45ae",
+          "new_blob": "8089944944bdb8c71157b2ffed038a7b587a45ae",
+          "change": false
+        },
+        {
+          "tool": "MEMBRANE-01",
+          "toolbox_file": "toolbox/kpa_membrane.mjs",
+          "app_file": "app/lib/kpa_membrane.mjs",
+          "old_blob": "16f43713e93cb221f740370648b5492a75c4be4c",
+          "new_blob": "0c45e7fac1c9750f4c881aff567b3facca80dc90",
+          "change": true,
+          "new_sha256": "c4b6dd802fc594d0b69c4a2aca3a14e9de54bcf42ab7a9b277596a1e5c5fec7f",
+          "api": [
+            "membraneResistance option maxResidual; result adds fitResidual",
+            "area- or length-scaled resistance headers throw",
+            "replaced methods are flagged (fix round 4)"
+          ]
+        },
+        {
+          "tool": "PIEZO-01",
+          "toolbox_file": "toolbox/kpa_piezo.mjs",
+          "app_file": "app/lib/kpa_piezo.mjs",
+          "old_blob": "236be4e9216a67350bb673d65a49872b7f470d0a",
+          "new_blob": "2f85f1c9472cb2717e4a8acf480a8d7c1245e21c",
+          "change": true,
+          "new_sha256": "2314bcffa98c591f675e96523ac11901f03689d37aef4cc4db4f5902e029dd69",
+          "api": [
+            "polarizationFit can return j0 NaN (j0-undetermined) with unconstrained, j0Fit, Rfit, transportLimit",
+            "detectEvents adds notes; event shape adds nAvg, vTop; F.peak adds basis"
+          ]
+        },
+        {
+          "tool": "PIEZO-EIS-01",
+          "toolbox_file": "toolbox/kpa_piezo_eis.mjs",
+          "app_file": "app/lib/kpa_piezo_eis.mjs",
+          "old_blob": "7a512e1cc92244698bcd1b4aacf699e3c7d090e4",
+          "new_blob": "7a512e1cc92244698bcd1b4aacf699e3c7d090e4",
+          "change": false
+        },
+        {
+          "tool": "GI-GEOMETRY-01",
+          "toolbox_file": "toolbox/kpa_plot_geometry.mjs",
+          "app_file": "app/lib/kpa_plot_geometry.mjs",
+          "old_blob": "a3b53276fc1daf7841f2872746ef43b15a8311cb",
+          "new_blob": "a3b53276fc1daf7841f2872746ef43b15a8311cb",
+          "change": false
+        },
+        {
+          "tool": "PZSIM-01",
+          "toolbox_file": "toolbox/kpa_pzsim.mjs",
+          "app_file": "app/lib/kpa_pzsim.mjs",
+          "old_blob": "0c8985bfeadc2b81bfc2a2c90030abd0e9e3634f",
+          "new_blob": "0c8985bfeadc2b81bfc2a2c90030abd0e9e3634f",
+          "change": false
+        },
+        {
+          "tool": "PZSIM-02",
+          "toolbox_file": "toolbox/kpa_pzsim_analysis.mjs",
+          "app_file": "app/lib/kpa_pzsim_analysis.mjs",
+          "old_blob": "033c25aee13c9ffafc8574414a1815b07f4e943f",
+          "new_blob": "033c25aee13c9ffafc8574414a1815b07f4e943f",
+          "change": false
+        }
+      ]
+    }
+  ]
+}

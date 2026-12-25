@@ -53,7 +53,7 @@ def render(G, dpi=100):
     return r
 
 
-STUDIO_PATCHES = ["ST-M1", "ST-M1b", "ST-M1c", "ST-H1", "ST-H1b", "ST-L2", "ST-H2", "ST-H2b", "ST-W1"]
+STUDIO_PATCHES = ["ST-M1", "ST-M1b", "ST-M1c", "ST-H1", "ST-H1b", "ST-L2", "ST-H2", "ST-H2b", "ST-H2c", "ST-W1"]
 
 
 def _kpa_patch():
@@ -420,6 +420,51 @@ def test_r44_7_clustered_covariance():
         assert row["SE(a0)"] == pytest.approx(se[-1], rel=1e-4)
     finally:
         plt.close(fig)
+
+
+def _studio_row(x, y, fit, mod=st):
+    fig, ax = plt.subplots()
+    try:
+        mod._fit_series(ax, ax, np.asarray(x, float), np.asarray(y, float), {"fit": fit}, {"color": "k"}, "r", 0)
+        return ax._sciplot_results["r"]
+    finally:
+        plt.close(fig)
+
+
+# three x within 4e-15 of each other (review of #68, B2): the same case as in tests/test_fit_band_numerics.py
+B2 = ([3.5620390524317267e-16, 3.626415905035009e-15, 3.363969006925443e-15, 0.10899865128470469],
+      [0.8917507366056231, 0.9692099121173088, 0.9629864806201717, 1.9941719398263251])
+
+
+def test_nearly_coinciding_x_warn_like_the_other_plotting_copies():
+    """The studio's own series fits had no conditioning warning; the limit is that of sciplot_core and sciplot_plots."""
+    row = _studio_row(*B2, "poly2")
+    assert "nearly rank-deficient" in row["fit_warning"] and "not reliable" in row["fit_warning"]
+    _, se, _ = _exact_ols(np.array(B2[0]), np.array(B2[1]), 2)
+    assert not row["SE(a2)"] == pytest.approx(se[0], rel=1)           # why: these digits are not there
+    x, y = np.array([0, 0, 1, 2, 1e9, 1e9]), np.array([i*i + i**3/5 + (-1)**i/10 for i in range(6)])
+    for unit in (1e-6, 1, 60, 1e6):                                    # the unit of x must not decide
+        assert "fit_warning" in _studio_row(x * unit, y, "poly2")
+        assert "fit_warning" not in _studio_row(x * unit, y, "linear")
+        assert "fit_warning" not in _studio_row(np.arange(6) * unit, y, "poly2")
+        assert "fit_warning" not in _studio_row(1.7e9 + np.arange(6) * unit, y, "poly3") or unit < 1e-3
+
+
+def test_without_the_warning_the_standard_errors_are_exact():
+    rng, warned = np.random.default_rng(68), 0
+    for k in range(90):
+        n, w = 5 + k % 5, 10 ** rng.uniform(-14, -1)
+        m = n - 1 if k % 2 else n // 2 + 1
+        x = np.r_[rng.random(m) * w, 1 + rng.random(n - m) * w] * 10 ** rng.uniform(-2, 2)
+        y = (np.arange(n) >= m) + 0.05 * rng.standard_normal(n)
+        row = _studio_row(x, y, "poly2")
+        warned += "fit_warning" in row
+        if "fit_warning" not in row and "fit_error" not in row:
+            c, se, _ = _exact_ols(x, y, 2)
+            for nm, cv, sv in zip(("a2", "a1", "a0"), c, se):
+                assert row[f"SE({nm})"] == pytest.approx(sv, rel=1e-5), (n, w)
+                assert abs(row[nm] - cv) < 1e-5 * sv, (n, w)
+    assert 15 < warned < 75
 
 
 def test_round_keeps_integer_decimals():

@@ -1,5 +1,6 @@
 // KPA-CV-01 tests: fidelity to Thuan PHAM's Dunn and Kin modules, and recovery of known quantities from
 // synthetic CV series (Dunn k1/k2 and contributions, Trasatti q_outer, surface-confined Laviron peaks).
+import { unpatch, patchIds } from './kpa-patch.mjs';
 import { readFileSync } from 'node:fs';
 import * as C from '../components/electrochemistry/cv.mjs';
 import { Dunn } from '../sources/thuan-electrochemistry/modules/Dunn.mjs';
@@ -20,9 +21,10 @@ const rejects = (fn, m) => { let t = false; try { fn(); } catch { t = true; } ok
   const blk = name => tool.slice(tool.indexOf('\n', tool.indexOf(`/* ---------- VERBATIM ${name}`)) + 1, tool.indexOf(`/* ---------- end VERBATIM ${name}`));
   for (const name of ['Dunn', 'Kin']) {
     const src = read(`sources/thuan-electrochemistry/modules/${name}.mjs`).split('\n').filter(l => !l.startsWith('export ')).join('\n');
-    same(blk(name), src.endsWith('\n') ? src : src + '\n', `verbatim ${name}`);
+    same(unpatch(blk(name)), src.endsWith('\n') ? src : src + '\n', `verbatim ${name}`);
   }
 }
+same(patchIds(read('components/electrochemistry/cv.mjs')), ['CV-P1', 'CV-P2', 'CV-P3', 'CV-P4'], 'patch list');
 // Synthetic CV series: two cycles 0-0.8 V, i = ±(Cc v + g(E) v^1/2), v in mV/s.
 const g = e => 0.5 * Math.exp(-(((e - 0.4) / 0.08) ** 2)), Cc = 0.02, RATES = [2, 5, 10, 20, 50, 100];
 const cvSeries = (sign = 1) => RATES.map(v => {

@@ -16,9 +16,9 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Geometry must be given (thickness in µm, area in cm²; in-plane gap and width in cm). Plateaus are runs within tolT of their mean temperature; transients are rejected only if they fail the scatter and drift limits. A free VTF fit needs at least 4 temperatures and is often ill-conditioned (check boundary and corrBT0); fix T0 from Tg when available. Not compared with instrument software. SI prefixes are read for ohm (M mega vs m milli), S/m and S/cm (m, micro) and Hz (k, M, m). A mostly negative -Z'' (inductive data) is kept as read and reported, not flipped. hh:mm:ss times are not scaled by the header unit. Arrhenius and VTF AICc use the same weighted residuals; T <= 0 K and sigma <= 0 are refused. membraneResistance checks the spectrum and flags (flagged, warning) an arc/fit value beyond Z' at the -Z'' minimum, an intercept extrapolated along a falling arc tail and an intercept that disagrees with the low-frequency line; with method auto and take total it then uses the low-frequency line and keeps the rejected estimate. conductivity and temperatureSeries count and list rejected values; R and sigma are put on one scale (needs the geometry) before the plateau test. The Instr namespace exported here is the reader copy Memb uses (num, hms); read instrument files with INSTRUMENT-IO-01. Graphical estimators keep their method bias (review L4): with 0.5 % noise the Kasa arc on a partial high-frequency arc gave R_b -11 %; spike on R + CPE + L can be far off (18.1 vs 12.5 ohm); hf can clamp R_s to 0 when the fitted circle crosses the axis.
+ * Limits: Geometry must be given (thickness in µm, area in cm²; in-plane gap and width in cm). Plateaus are runs within tolT of their mean temperature; transients are rejected only if they fail the scatter and drift limits. A free VTF fit needs at least 4 temperatures and is often ill-conditioned (check boundary and corrBT0); fix T0 from Tg when available. Not compared with instrument software. SI prefixes are read for ohm (M mega vs m milli), S/m and S/cm (m, micro) and Hz (k, M, m). A mostly negative -Z'' (inductive data) is kept as read and reported, not flipped. hh:mm:ss times are not scaled by the header unit. Arrhenius and VTF AICc use the same weighted residuals; T <= 0 K and sigma <= 0 are refused. membraneResistance checks the spectrum and flags (flagged, warning) an arc/fit value beyond Z' at the -Z'' minimum, an intercept extrapolated along a falling arc tail and an intercept that disagrees with the low-frequency line; with method auto and take total it then uses the low-frequency line and keeps the rejected estimate. conductivity and temperatureSeries count and list rejected values; R and sigma are put on one scale (needs the geometry) before the plateau test. The Instr namespace exported here is the reader copy Memb uses (num, hms); read instrument files with INSTRUMENT-IO-01. Graphical estimators keep their method bias (review L4): with 0.5 % noise the Kasa arc on a partial high-frequency arc gave R_b -11 %; spike on R + CPE + L can be far off (18.1 vs 12.5 ohm); hf can clamp R_s to 0 when the fitted circle crosses the axis. Fix round 4: a method arc, spike or fit that had to be replaced by the high-frequency intercept is flagged (that value is R_s, not R_s + R_b); a unit after an underscore is read (Zreal_kohm); resistance times area or length (ohm cm2, ohm cm) is refused instead of read as ohm. Fix round 5: area- or length-scaled resistance headers are refused in either order and with any product sign. A circuit fit returns fitResidual {relative, limit, judged}; it is flagged only above the maxResidual you give. No default limit exists: without one, judge the residual yourself.
  *
- * Validation: tests/membrane.test.mjs (Node, 28 checks at wave 5): verbatim Instr and Memb blocks identical to the extracted modules; through-plane and in-plane sigma, combined uncertainty; R_s + R_b, arc diameter and HF intercept from a synthetic spectrum; plateau detection with transients rejected, heating/cooling branches, drifting step rejected; exact Arrhenius Ea and sigma0, exact VTF A, B, T0 (free and Tg-fixed), AICc preferring VTF. Conductivity agrees with KPA-NUMERIC-01 conductivity(). tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Oven program: setpoints up and back, delay and ramp times, log before/after/inside, typed setpoints with repeated holds, missing step or cooling rate, natural cooling read from the resistance (with 0.8% scatter inside the 1% limit, refused at 0.5%). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/membrane.test.mjs now 91 checks: unit prefixes (MOhm, Mohm, mS/m, uS/m, kHz, MHz, mHz), inductive spectrum kept, clock times, invalid replicates, absolute zero, mixed R and sigma, the reviewers' weighted AICc case (oracle values; Arrhenius preferred), Arrays for exclude/manual; resistance cases from an independent spectrum generator (R_s 1.31/R_b 106: auto within 2 %, arc and fit flagged; falling-tail case), a seeded sweep of 400 spectra with no unflagged result more than 5 % off, spectrum integrity. Each recorded patch and new check was confirmed by removing it. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
+ * Validation: tests/membrane.test.mjs (Node, 28 checks at wave 5): verbatim Instr and Memb blocks identical to the extracted modules; through-plane and in-plane sigma, combined uncertainty; R_s + R_b, arc diameter and HF intercept from a synthetic spectrum; plateau detection with transients rejected, heating/cooling branches, drifting step rejected; exact Arrhenius Ea and sigma0, exact VTF A, B, T0 (free and Tg-fixed), AICc preferring VTF. Conductivity agrees with KPA-NUMERIC-01 conductivity(). tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Oven program: setpoints up and back, delay and ramp times, log before/after/inside, typed setpoints with repeated holds, missing step or cooling rate, natural cooling read from the resistance (with 0.8% scatter inside the 1% limit, refused at 0.5%). Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/membrane.test.mjs now 91 checks: unit prefixes (MOhm, Mohm, mS/m, uS/m, kHz, MHz, mHz), inductive spectrum kept, clock times, invalid replicates, absolute zero, mixed R and sigma, the reviewers' weighted AICc case (oracle values; Arrhenius preferred), Arrays for exclude/manual; resistance cases from an independent spectrum generator (R_s 1.31/R_b 106: auto within 2 %, arc and fit flagged; falling-tail case), a seeded sweep of 400 spectra with no unflagged result more than 5 % off, spectrum integrity. Each recorded patch and new check was confirmed by removing it. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): tests/round4.test.mjs: replaced method on a full arc and a blocking spectrum, unit headers read and refused, with mutants. Fix round 5 (docs/FIX-ROUND-5.md; independent review pending): tests/round5.test.mjs: unit headers and the residual limit, with mutants.
  *
  * Example:
  *     import {temperatureSeries, conductivity, Memb} from './kpa_membrane.mjs';
@@ -35,7 +35,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Memb and Instr; membrane UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/membrane.mjs @ git blob 05191b9bd935016047b71a808226b512315f4f30
+ *     components/electrochemistry/membrane.mjs @ git blob 1d21eafda87032525eb27604f763cc80278f1e7b
  */
 // KPA-MEMBRANE-01: membrane ionic conductivity - resistance from impedance spectra (HF intercept, arc, spike, circuit
 // fit), sigma from through-plane or in-plane geometry with its uncertainty, stable plateaus of a temperature program,
@@ -1174,7 +1174,14 @@ const Memb = (() => {
     if (!Object.hasOwn(prefixes, m[1])) throw new RangeError('unknown SI prefix in ' + h);
     return prefixes[m[1]];
   }
-  const zFactor = h => scaleOf(h, /(?:^|[\s([/])([A-Za-zµμ]*)(?:Ω|ω|ohms?)(?![A-Za-z])/i);
+  // "_" separates a unit too (Zreal_kohm). Ω·cm² or Ω·cm is not a resistance in Ω: refused, as an unknown prefix is.
+  const zFactor = h => {
+    const by = '[\\s.·⋅∙•*×_)\\]/-]*', area = '[cdmkµμ]?m\\s*(?:\\^?\\s*-?\\s*[2²]|⁻²)', ohm = '(?:Ω|ω|ohms?)';
+    if (new RegExp(`${ohm}${by}(?:${area}|[cdmkµμ]?m)(?![A-Za-z0-9])|(?:${area}|cm)${by}[GMkmµμunp]?${ohm}(?![A-Za-z])`, 'i').test(h)) throw new RangeError('resistance times area or length, not ohm, in ' + h);
+    const apart = /[([/]\s*([GMkmµμunp])\s+(?:Ω|ω|[Oo]hms?|OHMS?)(?![A-Za-z])/.exec(h);        // "(m Ω)"
+    if (apart) return prefixes[apart[1]];
+    return scaleOf(h, /(?:^|[\s([/_])([A-Za-zµμ]*)(?:Ω|ω|ohms?)(?![A-Za-z])/i);
+  };
   const fFactor = h => scaleOf(h, /(?:^|[\s([/])([A-Za-zµμ]*)hz\b/i);
   /* } KPA PATCH MB-H1 was: ["  const zFactor = h => (/m\\s*(ω|ohm)/i.test(h) ? 1e-3 : /k\\s*(ω|ohm)/i.test(h) ? 1e3 : /\\bM\\s*(Ω|ohm)/.test(h) ? 1e6 : 1);"] */
   const tFactor = h => (/(\/|\(|\[)\s*(min|minutes?)\b/i.test(h) ? 60 : /(\/|\(|\[)\s*(h|hr|hours?)\s*[)\]]?/i.test(h) ? 3600 : /(\/|\(|\[)\s*ms\b/i.test(h) ? 1e-3 : 1);
@@ -1347,7 +1354,11 @@ function checkSpectrum(sp) {
    beyond Z′ at that −Z″ minimum. An arc or fit value past it (the arc apex above the highest frequency), or a
    high-frequency intercept extrapolated along a falling arc tail, is flagged (flagged: true, warning). With
    method 'auto' and take 'total' the low-frequency line (spike) is used instead, and the rejected estimate is kept
-   in `rejected`. R ≤ 0 after the blank is flagged too. */
+   in `rejected`. R ≤ 0 after the blank is flagged too. A method 'arc', 'spike' or 'fit' that had to be replaced by the
+   high-frequency intercept keeps that R with its note, and is flagged.
+   A circuit fit also returns fitResidual {relative, limit, judged}: the residual as a fraction of |Z|. Which residual is
+   too large is yours to say: maxResidual (a fraction, e.g. 0.05) flags a fit above it; without it judged is false and
+   nothing here says that the circuit describes the data. */
 const TOL_CUSP = 0.05;
 function membraneResistance(spectrum, opts = {}) {
   const chk = checkSpectrum(spectrum);
@@ -1389,6 +1400,19 @@ function membraneResistance(spectrum, opts = {}) {
       } else warn.push(`${flag}; no low-frequency line to use instead`);
     } else warn.push(flag);
   }
+  // a method asked for by name and replaced by another one answers another question (R_s instead of R_s + R_b)
+  if (['arc', 'spike', 'fit'].includes(o.method) && out.used !== o.method) {
+    flag = flag || out.note;
+    warn.push(`method '${o.method}' was not possible (${out.note}): R is not the value asked for`);
+  }
+  let fitResidual;
+  if (out.used === 'fit' && out.fit && fin(out.fit.chi)) {
+    const limit = o.maxResidual ?? null;
+    if (limit !== null && !(typeof limit === 'number' && limit > 0)) throw new RangeError('maxResidual must be a fraction above 0');
+    fitResidual = { relative: out.fit.chi, limit, judged: limit !== null };
+    if (limit !== null && out.fit.chi > limit) { flag = flag || 'residual'; warn.push(`the circuit does not describe the spectrum within your limit: residual ${(100 * out.fit.chi).toPrecision(3)} % of |Z|, limit ${+(100 * limit).toPrecision(3)} %`); }
+  }
+  if (fitResidual) out = { ...out, fitResidual };
   if (fin(out.R) && !(out.R > 0)) warn.push(blank ? `R ≤ 0 after subtracting the blank (${blank} Ω)` : 'R ≤ 0');
   return warn.length ? { ...out, flagged: !!flag || !(out.R > 0), warning: warn.join('; ') } : { ...out, flagged: false };
 }

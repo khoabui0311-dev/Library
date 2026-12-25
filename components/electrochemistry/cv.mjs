@@ -664,7 +664,13 @@ const Kin = (() => {
     }
     return { E: Ep, h, h0, base: [bm, bc], area: q, fwhm };
   }
-  function findPeak(fn, lo, hi, dir, sgn, baseMode, frac) {
+  /* KPA PATCH CV-P1 { */
+  /* def: which point is the peak. 'auto' (the page): the top of the measured curve near the highest point above the
+     baseline, or that highest point itself where the curve has no top there; 'curve': only the first (no peak where there
+     is no top); 'baseline': only the second. The result says in `def` which one it is: the two lie at different potentials
+     on a sloping background, so a separation must not be taken between one of each. */
+  function findPeak(fn, lo, hi, dir, sgn, baseMode, frac, def = 'auto') {
+  /* } KPA PATCH CV-P1 was: ["  function findPeak(fn, lo, hi, dir, sgn, baseMode, frac) {"] */
     const sw = sweep(fn, lo, hi, dir, baseMode, frac), { E, I, bm, bc } = sw;
     if (E.length < 20) return { valid: false, why: 'no data in the peak search range' };
     const s = dir * sgn;
@@ -679,8 +685,16 @@ const Kin = (() => {
     const w0 = Math.max(1, best - span), w1 = Math.min(E.length - 2, best + span);
     for (let k = w0; k <= w1; k++) if (s * I[k] > s * I[kraw]) kraw = k;
     // no maximum of the measured current inside the window (peak on a sloping background): keep the baseline-corrected one
+    /* KPA PATCH CV-P2 { */
+    const top = !(kraw <= 0 || kraw >= E.length - 1 || (kraw !== best && (kraw === w0 || kraw === w1))) && s * I[kraw] >= s * I[kraw - 1] && s * I[kraw] >= s * I[kraw + 1];
+    if (def === 'curve' && !top) return { valid: false, why: 'the measured curve has no maximum near the highest point above the baseline' };
+    if (def === 'baseline') {
+      const y = k => s * (I[k] - (bm * E[k] + bc)), den = y(best - 1) - 2 * y(best) + y(best + 1), d = den < 0 ? 0.5 * (y(best - 1) - y(best + 1)) / den : 0;
+      return { valid: true, def: 'baseline', ...describe(fn, sw, best, s, false, E[best] + (Math.abs(d) <= 1 ? d * sw.step : 0)) };
+    }
     if (kraw <= 0 || kraw >= E.length - 1 || (kraw !== best && (kraw === w0 || kraw === w1))) kraw = best;
-    return { valid: true, ...describe(fn, sw, kraw, s, true) };
+    return { valid: true, def: top ? 'curve' : 'baseline', ...describe(fn, sw, kraw, s, true) };
+    /* } KPA PATCH CV-P2 was: ["    if (kraw <= 0 || kraw >= E.length - 1 || (kraw !== best && (kraw === w0 || kraw === w1))) kraw = best;", "    return { valid: true, ...describe(fn, sw, kraw, s, true) };"] */
   }
   /*
     Peak chosen by the user at potential Ec on the same sweep. snap (V) > 0: move to the maximum of the
@@ -962,7 +976,10 @@ const Kin = (() => {
       if (out61) W.push(['info', `${out61} scan rate${out61 > 1 ? 's have' : ' has'} n·ΔEp ≤ 61 mV: outside the Nicholson range and left out of the ψ fit.`]);
       if (out212) W.push(['info', `${out212} scan rate${out212 > 1 ? 's have' : ' has'} n·ΔEp > 212 mV: k⁰ from Klingler–Kochi for ${out212 > 1 ? 'those points' : 'that point'}, not used in the ψ fit.`]);
       const inNic = pts.filter(p => p.X > 61 && p.X <= 212).length;
+      /* KPA PATCH CV-P3 { */
       if (inNic < inp.minPts) W.push(['warn', `Only ${inNic} scan rates fall in the Nicholson range (61 < n·ΔEp ≤ 212 mV); at least ${inp.minPts} are recommended.`]);
+      if (r.rs.lowerBound && !(inp.Duser > 0) && Number.isFinite(r.D)) W.push(['warn', `D is a lower bound, and k⁰ ∝ √D carries its error: the reversible equation was applied to ${r.rs.subset}. Fewer than 3 scan rates have n·ΔEp up to 90 mV: record slower scans, or give a known D.`]);
+      /* } KPA PATCH CV-P3 was: ["      if (inNic < inp.minPts) W.push(['warn', `Only ${inNic} scan rates fall in the Nicholson range (61 < n·ΔEp ≤ 212 mV); at least ${inp.minPts} are recommended.`]);"] */
     }
     if (m === 'irrev' && Xmin <= 212) W.push(['warn', `Irreversible model: n·ΔEp is only ${Xmin.toFixed(0)} mV at the lowest scan rate; the Klingler–Kochi and irreversible Randles–Ševčík equations need ΔEp > 212/n mV.`]);
     if (m === 'surf') {
@@ -1019,7 +1036,9 @@ const Kin = (() => {
           const first = ok[0][1], last = ok[ok.length - 1][1];
           const pct = Math.round(100 * Math.abs(last - first) / first);
           if (tr.m < 0) {
-            W.push(['crit', `${per.label} falls by ${pct}% from the lowest to the highest scan rate, more than the accuracy of the method. Most likely cause: uncompensated resistance${Number.isFinite(out.RuMax) && !Ru ? ` (if the whole ΔEp increase were ohmic, R_u would be about ${out.RuMax.toPrecision(2)} Ω; measure it and enter it)` : ''}. Other causes: charge transport through a film, a capacitive baseline at fast scans, or potentiostat bandwidth.`]);
+            /* KPA PATCH CV-P4 { */
+            W.push(['crit', `${per.label} falls by ${pct} % from the lowest to the highest scan rate, more than the accuracy of the method. These data do not show the cause. Possible causes, in no order: ${m === 'quasi' ? 'the interpolation of this method, which gives k⁰ up to about 30 % too low as n·ΔEp comes near 212 mV, without any resistance; ' : ''}uncompensated resistance (${Ru ? `R_u of ${Ru} Ω was entered and corrected` : `no R_u was entered${Number.isFinite(out.RuMax) ? `; if the whole increase of ΔEp were ohmic it would be about ${out.RuMax.toPrecision(2)} Ω, an upper limit and not a measurement` : ''}`}); charge transport through a film; a capacitive baseline at fast scans; the bandwidth of the potentiostat.`]);
+            /* } KPA PATCH CV-P4 was: ["            W.push(['crit', `${per.label} falls by ${pct}% from the lowest to the highest scan rate, more than the accuracy of the method. Most likely cause: uncompensated resistance${Number.isFinite(out.RuMax) && !Ru ? ` (if the whole ΔEp increase were ohmic, R_u would be about ${out.RuMax.toPrecision(2)} Ω; measure it and enter it)` : ''}. Other causes: charge transport through a film, a capacitive baseline at fast scans, or potentiostat bandwidth.`]);"] */
           } else {
             W.push(['crit', `${per.label} rises by ${pct}% from the lowest to the highest scan rate. At low scan rates ΔEp is narrowed by thin-layer or radial diffusion, convection or adsorption; rely on the higher scan rates, or on a reference couple measured in the same cell.`]);
           }
@@ -1067,6 +1086,8 @@ function prepareCurves(curves, opts = {}) {
 }
 
 /* Dunn analysis (runAuto + computeResults). opts: {r2thr=0.98, minPts=5, selection (item indices; default automatic)}
+   confirmed: at least minPts different rates, median R² (score) at or above r2thr, shares within 0-100 %; the same for a
+   given selection as for the automatic one.
    -> {auto, sel, confirmed, fit: {pos, neg: {k1, k2, r2, b}}, contrib: [{v, aExp, aSurf, aDiff, surf %, diff %, diffFit %}], score} */
 function dunn(prep, opts = {}) {
   if (prep.error) return { error: prep.error };
@@ -1088,8 +1109,10 @@ function dunn(prep, opts = {}) {
   if (rates < sel.length) warnings.push(`${sel.length - rates} curve(s) repeat a scan rate already in the selection`);
   const out = contrib.filter(c => c.outside);
   if (out.length) warnings.push(`k₁v and k₂v^½ have opposite signs at ${out.map(c => `${c.v} mV/s`).join(', ')}: the surface share ${out.map(c => `${c.surf.toFixed(1)} %`).join(', ')} is a signed decomposition, not a fraction between 0 and 100 %`);
-  const confirmed = (opts.selection ? rates >= minPts : auto.status === 'ok') && !out.length;
-  return { auto, sel, rates, confirmed, fit, contrib, score: Dunn.linearityScore(items, sel, n), warnings };
+  const score = Dunn.linearityScore(items, sel, n);
+  if (opts.selection && !(score >= r2thr)) warnings.push(`the median R² of the selection is ${score.toFixed(3)}, below r2thr = ${r2thr}: the split is not confirmed`);
+  const confirmed = (opts.selection ? rates >= minPts && score >= r2thr : auto.status === 'ok') && !out.length;
+  return { auto, sel, rates, confirmed, fit, contrib, score, warnings };
 }
 
 /* Trasatti analysis (trRebuild + trCompute). opts: {mode='avg'|'pos'|'neg', thr=0.99, minPts=5, outer, total (item indices)}
@@ -1130,9 +1153,17 @@ function detectSign(prep) {
 }
 /* Peaks and kinetics of a CV series (knCompute with automatic peaks). opts: {ampFactor=1 (current unit -> A), lo, hi (V),
    base='linear'|'none', n=1, A (cm²), C (mM), T=25 (°C), Ru=0 (ohm), alpha, D (cm² s⁻¹), E0 (V), minPts=5,
-   model, system='solution'|'insertion'|'film', mat, dPeak, exclude (item indices)} -> Kin.analyze result + {peaks, sign} */
+   model, system='solution'|'insertion'|'film', mat, dPeak, exclude (item indices),
+   peakDefinition='auto'|'curve'|'baseline' (Kin.findPeak: the top of the measured curve, or the highest point above the
+   baseline; your choice), baseFrac=0.1 (part of the searched range, at the start of each sweep, for the baseline)}
+   -> Kin.analyze result + {peaks, sign, peakDefinition: {requested, used, mixed}, qualified}.
+   qualified is false when 'auto' read some peaks one way and some the other, or when a peak lies inside its own baseline
+   range: ΔEp, E½, D and k⁰ are then exploratory (reasons in warnings). The tool does not choose for you. */
 function kinetics(prep, opts = {}) {
   if (prep.error) return { error: prep.error };
+  const def = opts.peakDefinition ?? 'auto', frac = opts.baseFrac ?? 0.1;
+  if (!['auto', 'curve', 'baseline'].includes(def)) throw new RangeError(`peakDefinition must be 'auto', 'curve' or 'baseline', not ${def}`);
+  if (!(typeof frac === 'number' && frac > 0 && frac < 1)) throw new RangeError('baseFrac must lie between 0 and 1');
   const af = opts.ampFactor ?? 1, { items, grid } = prep;
   let base = opts.base ?? 'linear';
   const glo = grid.E[0], ghi = grid.E[grid.E.length - 1];
@@ -1141,8 +1172,8 @@ function kinetics(prep, opts = {}) {
   const peaksWith = bm => items.map(it => {
     const b = it.pb, l = Math.max(lo, b.pos.lo, b.neg.lo), h = Math.min(hi, b.pos.hi, b.neg.hi);
     const fp = e => Dunn.interpBranch(b.pos, e), fn = e => Dunn.interpBranch(b.neg, e);
-    const pa = h > l ? Kin.findPeak(fp, l, h, 1, sg, bm, 0.1) : { valid: false, why: 'empty search range' };
-    const pc = h > l ? Kin.findPeak(fn, l, h, -1, sg, bm, 0.1) : { valid: false, why: 'empty search range' };
+    const pa = h > l ? Kin.findPeak(fp, l, h, 1, sg, bm, frac, def) : { valid: false, why: 'empty search range' };
+    const pc = h > l ? Kin.findPeak(fn, l, h, -1, sg, bm, frac, def) : { valid: false, why: 'empty search range' };
     const fwd = forwardDir(it), isp = fwd > 0 ? sg * fp(b.pos.hi) : -sg * fn(b.neg.lo);
     return { it, pa, pc, fwd, isp: isp * af, ok: pa.valid && pc.valid, l, h };
   });
@@ -1182,7 +1213,15 @@ function kinetics(prep, opts = {}) {
     Duser: opts.D ?? null, E0: opts.E0 ?? null, minPts: opts.minPts ?? 5, model: opts.model, baseMode: base, dPeak: opts.dPeak,
     system: opts.system ?? 'solution', mat: opts.mat ?? {},
   });
-  return { ...out, ...(baseNote ? { warnings: [baseNote, ...(out.warnings || [])] } : {}), peaks, lo, hi, sign: sg, det, base };
+  const used = peaks.filter((p, k) => p.ok && !excl.has(k)), defs = [...new Set(used.flatMap(p => [p.pa.def, p.pc.def]))], mixed = defs.length > 1, extra = baseNote ? [baseNote] : [];
+  if (mixed) {
+    const curve = used.filter(p => p.pa.def !== p.pc.def).map(p => `${p.it.v} mV/s`);
+    extra.push(['crit', `Peak potentials are read in two ways: at the top of the measured curve for some peaks, at the highest point above the baseline for others${curve.length ? ` (within one pair at ${curve.join(', ')})` : ''}. ΔEp, E½, D and k⁰ mix them and are exploratory. Choose one definition for all peaks: peakDefinition 'curve' or 'baseline'.`]);
+  }
+  // a line through the peak itself is no baseline
+  const inside = base === 'linear' ? used.filter(p => p.pa.E <= p.l + frac * (p.h - p.l) || p.pc.E >= p.h - frac * (p.h - p.l)) : [];
+  if (inside.length) extra.push(['crit', `A peak lies inside the range its own baseline is fitted to (the first ${+(100 * frac).toPrecision(3)} % of the sweep) at ${inside.map(p => `${p.it.v} mV/s`).join(', ')}: its height and position are exploratory. Widen the searched range, lower baseFrac or use base: 'none'.`]);
+  return { ...out, ...(extra.length ? { warnings: [...extra, ...(out.warnings || [])] } : {}), peakDefinition: { requested: def, used: defs, mixed }, baseFrac: frac, qualified: !mixed && !inside.length, peaks, lo, hi, sign: sg, det, base };
 }
 
 

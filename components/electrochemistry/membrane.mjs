@@ -1135,7 +1135,14 @@ const Memb = (() => {
     if (!Object.hasOwn(prefixes, m[1])) throw new RangeError('unknown SI prefix in ' + h);
     return prefixes[m[1]];
   }
-  const zFactor = h => scaleOf(h, /(?:^|[\s([/])([A-Za-zµμ]*)(?:Ω|ω|ohms?)(?![A-Za-z])/i);
+  // "_" separates a unit too (Zreal_kohm). Ω·cm² or Ω·cm is not a resistance in Ω: refused, as an unknown prefix is.
+  const zFactor = h => {
+    const by = '[\\s.·⋅∙•*×_)\\]/-]*', area = '[cdmkµμ]?m\\s*(?:\\^?\\s*-?\\s*[2²]|⁻²)', ohm = '(?:Ω|ω|ohms?)';
+    if (new RegExp(`${ohm}${by}(?:${area}|[cdmkµμ]?m)(?![A-Za-z0-9])|(?:${area}|cm)${by}[GMkmµμunp]?${ohm}(?![A-Za-z])`, 'i').test(h)) throw new RangeError('resistance times area or length, not ohm, in ' + h);
+    const apart = /[([/]\s*([GMkmµμunp])\s+(?:Ω|ω|[Oo]hms?|OHMS?)(?![A-Za-z])/.exec(h);        // "(m Ω)"
+    if (apart) return prefixes[apart[1]];
+    return scaleOf(h, /(?:^|[\s([/_])([A-Za-zµμ]*)(?:Ω|ω|ohms?)(?![A-Za-z])/i);
+  };
   const fFactor = h => scaleOf(h, /(?:^|[\s([/])([A-Za-zµμ]*)hz\b/i);
   /* } KPA PATCH MB-H1 was: ["  const zFactor = h => (/m\\s*(ω|ohm)/i.test(h) ? 1e-3 : /k\\s*(ω|ohm)/i.test(h) ? 1e3 : /\\bM\\s*(Ω|ohm)/.test(h) ? 1e6 : 1);"] */
   const tFactor = h => (/(\/|\(|\[)\s*(min|minutes?)\b/i.test(h) ? 60 : /(\/|\(|\[)\s*(h|hr|hours?)\s*[)\]]?/i.test(h) ? 3600 : /(\/|\(|\[)\s*ms\b/i.test(h) ? 1e-3 : 1);
@@ -1308,7 +1315,11 @@ function checkSpectrum(sp) {
    beyond Z′ at that −Z″ minimum. An arc or fit value past it (the arc apex above the highest frequency), or a
    high-frequency intercept extrapolated along a falling arc tail, is flagged (flagged: true, warning). With
    method 'auto' and take 'total' the low-frequency line (spike) is used instead, and the rejected estimate is kept
-   in `rejected`. R ≤ 0 after the blank is flagged too. */
+   in `rejected`. R ≤ 0 after the blank is flagged too. A method 'arc', 'spike' or 'fit' that had to be replaced by the
+   high-frequency intercept keeps that R with its note, and is flagged.
+   A circuit fit also returns fitResidual {relative, limit, judged}: the residual as a fraction of |Z|. Which residual is
+   too large is yours to say: maxResidual (a fraction, e.g. 0.05) flags a fit above it; without it judged is false and
+   nothing here says that the circuit describes the data. */
 const TOL_CUSP = 0.05;
 function membraneResistance(spectrum, opts = {}) {
   const chk = checkSpectrum(spectrum);
@@ -1350,6 +1361,19 @@ function membraneResistance(spectrum, opts = {}) {
       } else warn.push(`${flag}; no low-frequency line to use instead`);
     } else warn.push(flag);
   }
+  // a method asked for by name and replaced by another one answers another question (R_s instead of R_s + R_b)
+  if (['arc', 'spike', 'fit'].includes(o.method) && out.used !== o.method) {
+    flag = flag || out.note;
+    warn.push(`method '${o.method}' was not possible (${out.note}): R is not the value asked for`);
+  }
+  let fitResidual;
+  if (out.used === 'fit' && out.fit && fin(out.fit.chi)) {
+    const limit = o.maxResidual ?? null;
+    if (limit !== null && !(typeof limit === 'number' && limit > 0)) throw new RangeError('maxResidual must be a fraction above 0');
+    fitResidual = { relative: out.fit.chi, limit, judged: limit !== null };
+    if (limit !== null && out.fit.chi > limit) { flag = flag || 'residual'; warn.push(`the circuit does not describe the spectrum within your limit: residual ${(100 * out.fit.chi).toPrecision(3)} % of |Z|, limit ${+(100 * limit).toPrecision(3)} %`); }
+  }
+  if (fitResidual) out = { ...out, fitResidual };
   if (fin(out.R) && !(out.R > 0)) warn.push(blank ? `R ≤ 0 after subtracting the blank (${blank} Ω)` : 'R ≤ 0');
   return warn.length ? { ...out, flagged: !!flag || !(out.R > 0), warning: warn.join('; ') } : { ...out, flagged: false };
 }

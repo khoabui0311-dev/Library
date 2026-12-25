@@ -165,5 +165,5 @@ const cap = (C, R, I, cycles = 3) => {
   rel(G.gcdSeries([two(0.02, 0.01), two(0.04, 0.03)], { rest: false }).esrFit, 0.5, 1e-9, 'esrFit with unequal currents');
 }
 // the recorded patches (checked last)
-same(patchIds(read('components/electrochemistry/gcd.mjs')), ['GCD-M3', 'GCD-M3b', 'GCD-M4', 'GCD-H1'], 'patch list');
+same(patchIds(read('components/electrochemistry/gcd.mjs')), ['GCD-M3', 'GCD-M3b', 'GCD-M4', 'GCD-R1', 'GCD-R2', 'GCD-H1', 'GCD-R3'], 'patch list');
 console.log(`ok gcd: ${count} checks`);

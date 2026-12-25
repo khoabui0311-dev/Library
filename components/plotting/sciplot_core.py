@@ -167,11 +167,13 @@ def group_summary(groups: dict, error="sd") -> dict:
 
 def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     """Least-squares 'linear' or 'poly2' fit with the 95 % confidence band of the mean (geom_smooth(method='lm')).
+    The band is the confidence interval of the fitted mean at each x (pointwise), not a prediction interval for new points.
     'lowess' uses statsmodels (frac 0.66) when installed and falls back to 'poly2' otherwise, as SciPlotStudio does.
     -> {kind, beta (highest power first), r2 (linear only), xs, ys, lo, hi, warnings} or None with fewer than 3 points.
     The fit is computed on centred and scaled x (exact also with absolute time stamps; review #34 SP-H1) and beta is
     mapped back to powers of x. Fewer distinct x values than parameters -> {kind, error, beta None, ...} and no curve;
-    no residual degree of freedom (3 points, poly2) -> no band (lo = hi = None) and a warning (SP-M1)."""
+    no residual degree of freedom (3 points, poly2) -> no band (lo = hi = None) and a warning (SP-M1). Nearly coinciding x
+    values (condition number of the centred, scaled design >= 1/sqrt(eps), 6.7e7) -> the result with a warning."""
     from scipy import stats
     xv, yv = np.asarray(x, float), np.asarray(y, float)
     m = np.isfinite(xv) & np.isfinite(yv)
@@ -197,6 +199,7 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
         return dict(none, error="rank-deficient: numerically dependent polynomial columns")
     q, rr = np.linalg.qr(Z)
     bz = np.linalg.solve(rr, q.T @ yv)
+    cond = np.linalg.cond(rr)
     Zs = np.vander((xs - xm) / xsc, deg + 1)
     ys = Zs @ bz
     T = np.zeros((deg + 1, deg + 1))
@@ -207,13 +210,18 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     resid = yv - Z @ bz
     nn, p = Z.shape
     warnings = []
+    # least-squares error grows with cond**2 * eps: from cond = 1/sqrt(eps) no digit of the residual or band is assured
+    if cond >= 1 / np.sqrt(np.finfo(float).eps):
+        warnings.append(f"nearly rank-deficient: some x values almost coincide (condition number {cond:.1e}): "
+                        f"the {kind} fit and its confidence band are not reliable")
     lo = hi = None
     if ci and nn - p < 1:
         warnings.append(f"no residual degree of freedom ({nn} points, {p} parameters): no confidence band")
     elif ci:
         s2 = resid @ resid / (nn - p)
-        ri = np.linalg.inv(rr)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Zs, s2 * ri @ ri.T, Zs))
+        # Propagate the inverse factor and take row norms. Forming the covariance ri @ ri.T first squares the
+        # condition number: with clustered x its terms cancel to a zero, negative (NaN) or inflated variance (F-ORA-1).
+        se = np.sqrt(s2) * np.linalg.norm(Zs @ np.linalg.inv(rr), axis=1)
         t = stats.t.ppf(0.975, nn - p)
         lo, hi = ys - t * se, ys + t * se
     sst = ((yv - yv.mean()) ** 2).sum()

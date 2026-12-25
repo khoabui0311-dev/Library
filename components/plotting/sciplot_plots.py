@@ -375,9 +375,13 @@ def line(df, x, y, color=None, agg=None, error="sd", ax=None, palette="okabe", c
 def _fit_line(ax, xv, yv, kind, c, ci=True):
     m = np.isfinite(xv) & np.isfinite(yv)
     xv, yv = xv[m], yv[m]
+    # KPA PATCH PL-F2 {
+    import warnings
     if len(xv) < 3:
+        warnings.warn(f"no {kind} fit drawn: {len(xv)} complete point(s), at least 3 are needed", stacklevel=3)
         return
     xs = np.linspace(xv.min(), xv.max(), 200)
+    # } KPA PATCH PL-F2 was: ["    if len(xv) < 3:", "        return", "    xs = np.linspace(xv.min(), xv.max(), 200)"]
     if kind == "lowess":
         try:
             from statsmodels.nonparametric.smoothers_lowess import lowess
@@ -386,24 +390,45 @@ def _fit_line(ax, xv, yv, kind, c, ci=True):
             return
         except ImportError:
             kind = "poly2"
+    # KPA PATCH PL-F1 {
+    # Fitted on centred and scaled x by QR, as sciplot_core.fit_line (F-PM-1): raw powers of x in kelvin, years or
+    # seconds gave a band 27 % too narrow and, from an offset of about 1e4, a wrong curve.
     deg = 2 if kind == "poly2" else 1
-    X = np.vander(xv, deg + 1)
-    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)
-    Xs = np.vander(xs, deg + 1)
-    ys = Xs @ beta
+    xm = float(xv.mean())
+    xsc = float(np.abs(xv - xm).max())
+    nx = len(np.unique(xv))
+    if not (np.isfinite(xsc) and xsc > 0) or nx < deg + 1:
+        warnings.warn(f"no {kind} fit drawn: rank-deficient, {nx} distinct x value(s) for {deg + 1} parameters", stacklevel=3)
+        return
+    Z = np.vander((xv - xm) / xsc, deg + 1)
+    if np.linalg.matrix_rank(Z) < deg + 1:
+        warnings.warn(f"no {kind} fit drawn: rank-deficient, numerically dependent polynomial columns", stacklevel=3)
+        return
+    q, rr = np.linalg.qr(Z)
+    bz = np.linalg.solve(rr, q.T @ yv)
+    cond = np.linalg.cond(rr)
+    # least-squares error grows with cond**2 * eps: from cond = 1/sqrt(eps) no digit of the residual or band is assured
+    if cond >= 1 / np.sqrt(np.finfo(float).eps):
+        warnings.warn(f"nearly rank-deficient: some x values almost coincide (condition number {cond:.1e}): "
+                      f"the {kind} fit and its confidence band are not reliable", stacklevel=3)
+    Zs = np.vander((xs - xm) / xsc, deg + 1)
+    ys = Zs @ bz
+    resid = yv - Z @ bz
     ax.plot(xs, ys, color=c, lw=1.5, zorder=4)
-    if ci:  # dải tin cậy 95 % của đường hồi quy (như geom_smooth(method='lm'))
+    n, p = Z.shape
+    if ci and n - p < 1:
+        warnings.warn(f"no confidence band: no residual degree of freedom ({n} points, {p} parameters)", stacklevel=3)
+    elif ci:  # 95 % confidence band of the fitted mean (geom_smooth(method='lm')), not a prediction interval
         from scipy import stats
-        n, p = X.shape
-        resid = yv - X @ beta
-        s2 = resid @ resid / max(n - p, 1)
-        cov = s2 * np.linalg.pinv(X.T @ X)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Xs, cov, Xs))
-        t = stats.t.ppf(0.975, max(n - p, 1))
+        se = np.sqrt(resid @ resid / (n - p)) * np.linalg.norm(Zs @ np.linalg.inv(rr), axis=1)
+        t = stats.t.ppf(0.975, n - p)
         ax.fill_between(xs, ys - t * se, ys + t * se, color=c, alpha=0.15, lw=0, zorder=1)
     if kind == "linear":
-        r2 = 1 - ((yv - X @ beta) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()
+        beta = np.array([bz[0] / xsc, bz[1] - bz[0] * xm / xsc])  # slope and intercept in powers of x
+        sst = ((yv - yv.mean()) ** 2).sum()
+        r2 = 1 - (resid @ resid) / sst if sst > 0 else np.nan
         ax._sciplot_fits = getattr(ax, "_sciplot_fits", []) + [(beta, r2)]
+    # } KPA PATCH PL-F1 was: ["    deg = 2 if kind == \"poly2\" else 1", "    X = np.vander(xv, deg + 1)", "    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)", "    Xs = np.vander(xs, deg + 1)", "    ys = Xs @ beta", "    ax.plot(xs, ys, color=c, lw=1.5, zorder=4)", "    if ci:  # dải tin cậy 95 % của đường hồi quy (như geom_smooth(method='lm'))", "        from scipy import stats", "        n, p = X.shape", "        resid = yv - X @ beta", "        s2 = resid @ resid / max(n - p, 1)", "        cov = s2 * np.linalg.pinv(X.T @ X)", "        se = np.sqrt(np.einsum(\"ij,jk,ik->i\", Xs, cov, Xs))", "        t = stats.t.ppf(0.975, max(n - p, 1))", "        ax.fill_between(xs, ys - t * se, ys + t * se, color=c, alpha=0.15, lw=0, zorder=1)", "    if kind == \"linear\":", "        r2 = 1 - ((yv - X @ beta) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()", "        ax._sciplot_fits = getattr(ax, \"_sciplot_fits\", []) + [(beta, r2)]"]
 
 
 def _label_points(ax, xs, ys, labels, fontsize=None):

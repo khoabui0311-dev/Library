@@ -1,0 +1,8 @@
+{
+  "component": "MECH-TENSILE-01",
+  "origin": "New KPA code written for this Library (owner task: VitriFit Tensile Studio extension, 2026-12-23).",
+  "third_party_code": "none",
+  "reuses": ["components/workbook/ols.py (ANA-OLS-01) for the tangent modulus"],
+  "license": "KPA original code (no third-party code copied). No public license asserted yet.",
+  "data": "Synthetic only (tests/test_tensile_mech.py)."
+}

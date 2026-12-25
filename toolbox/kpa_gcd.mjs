@@ -18,9 +18,9 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Needs complete charge-then-discharge cycles; set chargeDir = -1 when the potential falls on charge. Applied current is a constant magnitude unless the measured current Iarr is given (CC-CV, unequal currents). A sample repeated at the vertex adds one sampling interval to the step. Capacitance from the discharge only; 'battery' disables capacitance and uses the first-step IR drop. RFB polarization fit region is automatic unless lo/hi are given. Not compared with instrument software. With Iarr, ESR is dVir divided by the measured current step at the switch (unequal currents, CC-CV, rest). Pairs are checked (lengths, numbers, time never going back, sd = +-1); rows with a missing value are left out and listed in warnings. rfbCycling uses one Qth (given, or n F C V; both given must agree within 1 %). The CC-CV tail is integrated to the last charging sample. ocvFit takes T (K).
+ * Limits: Needs complete charge-then-discharge cycles; set chargeDir = -1 when the potential falls on charge. Applied current is a constant magnitude unless the measured current Iarr is given (CC-CV, unequal currents). A sample repeated at the vertex adds one sampling interval to the step. Capacitance from the discharge only; 'battery' disables capacitance and uses the first-step IR drop. RFB polarization fit region is automatic unless lo/hi are given. Not compared with instrument software. With Iarr, ESR is dVir divided by the measured current step at the switch (unequal currents, CC-CV, rest). Pairs are checked (lengths, numbers, time never going back, sd = +-1); rows with a missing value are left out and listed in warnings. rfbCycling uses one Qth (given, or n F C V; both given must agree within 1 %). The CC-CV tail is integrated to the last charging sample. ocvFit takes T (K). Fix round 4: selfDischargeSet gives the crossover flux only when n is given (n = 1 used to be assumed); otherwise NaN and a warning. Fix round 5: an IR drop below half a voltage step is not resolved: ESR and dVir are NaN with a warning and ESRmax and dVirMax give the upper limit. When a switch falls between two samples, Qlo and Qhi bound the charge. r2 of the slope fit is NaN when the current pauses inside the discharge.
  *
- * Validation: tests/gcd.test.mjs (Node, 51 checks): verbatim Dunn, GCD and RFB blocks identical to the extracted modules; C = 1 F and ESR = 0.5 ohm recovered at three currents, Q = I t, E, 1/2 C dV2, retention 92 % after a 2 %/cycle fade; flow-cell Qth = nFCV, CE 100 % without crossover, EE = CE x VE, fade 5 %/day recovered, ASR and peak power of a linear curve, Nernst E0 and n = 1, crossover current within 1 %, pseudo-OCV E0 within 0.2 %. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/gcd.test.mjs now 77 checks: ESR 0.5 ohm with 20/10 mA currents and in two files of unequal currents, CC-CV ESR near R and Qch including the whole hold, a first charge kept complete with 2IR/window = 0.3, Qth precedence and refusal, input checks, Nernst n = 1 at 333.15 K, pseudo-OCV on the measured charge axis. Each recorded patch and new check was confirmed by removing it.
+ * Validation: tests/gcd.test.mjs (Node, 51 checks): verbatim Dunn, GCD and RFB blocks identical to the extracted modules; C = 1 F and ESR = 0.5 ohm recovered at three currents, Q = I t, E, 1/2 C dV2, retention 92 % after a 2 %/cycle fade; flow-cell Qth = nFCV, CE 100 % without crossover, EE = CE x VE, fade 5 %/day recovered, ASR and peak power of a linear curve, Nernst E0 and n = 1, crossover current within 1 %, pseudo-OCV E0 within 0.2 %. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/gcd.test.mjs now 77 checks: ESR 0.5 ohm with 20/10 mA currents and in two files of unequal currents, CC-CV ESR near R and Qch including the whole hold, a first charge kept complete with 2IR/window = 0.3, Qth precedence and refusal, input checks, Nernst n = 1 at 333.15 K, pseudo-OCV on the measured charge axis. Each recorded patch and new check was confirmed by removing it. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): tests/round4.test.mjs: flux for n = 1 and 2 and the refusal without n, with a mutant. Fix round 5 (docs/FIX-ROUND-5.md; independent review pending): tests/round5.test.mjs: charge bounds, resolved and unresolved IR drops, paused discharge, with mutants.
  *
  * Example:
  *     import {gcdSeries, rfbCycling, RFB} from './kpa_gcd.mjs';
@@ -41,7 +41,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules GCD, RFB and Dunn; GCD/RFB UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/gcd.mjs @ git blob 8ecf6b4273bb61586fd1eda14764d6ce3df4f868
+ *     components/electrochemistry/gcd.mjs @ git blob 4381870ef9e34e2be5a80f0cdc5e56c383a82b31
  */
 // KPA-GCD-01: galvanostatic charge-discharge (supercapacitors, batteries) and redox-flow-battery cycling - charge and
 // discharge steps with rest and IR-drop detection, per-cycle capacity, capacitance, energy, CE/EE/VE, ESR, retention,
@@ -715,7 +715,9 @@ const GCD = (() => {
     const a0 = c.a0 ?? ch.st ?? (ch.a > 0 ? ch.a - 1 : 0), turn = c.turn ?? dis.a - 1, top = c.top ?? dis.st ?? turn, end = c.end ?? dis.en ?? dis.b;
     const tch = t[turn] - t[a0], tdis = t[end] - t[top];
     // IR drop: the excess of the first discharge steps over the steady slope (median |dV/dt| of the middle half)
-    let kIR = top, drop = 0;
+    /* KPA PATCH GCD-R1 { */
+    let kIR = top, drop = 0, floor = 0;    // floor: the largest drop that this sampling would not have shown
+    /* } KPA PATCH GCD-R1 was: ["    let kIR = top, drop = 0;"] */
     if (opts.ir && opts.irFirst && end - top > 1) {
       // battery plateaus: the voltage step to the first point after the switch (includes the polarization built in that interval)
       drop = Math.abs(V[top + 1] - V[top]); kIR = top + 1;
@@ -728,7 +730,10 @@ const GCD = (() => {
       for (let k = top + 1; k <= lim; k++) {
         const dt = t[k] - t[k - 1], dv = Math.abs(V[k] - V[k - 1]);
         const excess = dv - med * Math.max(dt, 0);
+        /* KPA PATCH GCD-R2 { */
         const fast = dt > 0 ? dv / dt > 3 * med : dv > 0;
+        if (k === top + 1 && !(excess > 0.5 * med * dt)) floor = 0.5 * med * dt;
+        /* } KPA PATCH GCD-R2 was: ["        const fast = dt > 0 ? dv / dt > 3 * med : dv > 0;"] */
         if (k === top + 1 ? excess > 0.5 * med * dt : fast) { drop += Math.max(0, excess); kIR = k; } else break;
       }
     }
@@ -780,7 +785,9 @@ const GCD = (() => {
       dIsw: opts.Iarr ? Math.abs(opts.Iarr[top + 1] - opts.Iarr[top]) : (dis.rest > 0 ? 1 : 2) * I,
       ESR: opts.ir && (opts.Iarr ? Math.abs(opts.Iarr[top + 1] - opts.Iarr[top]) > 0 : I > 0) ? dVir / (opts.Iarr ? Math.abs(opts.Iarr[top + 1] - opts.Iarr[top]) : (dis.rest > 0 ? 1 : 2) * I) : NaN,     // not measured when the IR detection is off
       /* } KPA PATCH GCD-H1 was: ["      ESR: opts.ir && I > 0 ? dVir / ((dis.rest > 0 ? 1 : 2) * I) : NaN,     // not measured when the IR detection is off"] */
-      i0: top, i1: end, ic0: a0, ic1: turn,
+      /* KPA PATCH GCD-R3 { */
+      i0: top, i1: end, ic0: a0, ic1: turn, irFloor: floor,
+      /* } KPA PATCH GCD-R3 was: ["      i0: top, i1: end, ic0: a0, ic1: turn,"] */
     };
   }
   function pick(info, choice) {
@@ -1046,6 +1053,11 @@ function checkPair(d, k, warnings) {
    opts: {chargeDir=+1 (potential rises on charge), rest=true, ir=true, battery=false, twoElectrode=true,
           capacitance='slope'|'int', energy='int'|'half', retentionRef='first'|'max', Qth (C, theoretical capacity),
           cyclingPair (index; default the file with most cycles), cycle='last'}
+   Rows and cycles also carry Qlo and Qhi: with a measured current, the least and the largest discharge charge that the
+   samples allow, because the current switched somewhere between two of them (equal when there is a sample on both sides of
+   each switch); NaN without a measured current, where the switch times are not known. `notes` says so per file.
+   An IR drop below half a voltage step cannot be seen: dVir and ESR are then NaN, dVirMax and ESRmax the upper limits.
+   r2 is NaN when the current pauses inside the discharge it describes.
    -> {rows (one per file, sorted by current), cyc (per cycle of the cycling pair, with retention %), esrFit (ohm),
        r2 (linearity of the lowest-current discharge), noCyc, pairs, main} or {error} */
 function gcdSeries(pairs, opts = {}) {
@@ -1062,11 +1074,32 @@ function gcdSeries(pairs, opts = {}) {
     return { d: { ...d, label, gInfo: info, index: k }, I: d.I, all, pk, m: avgMetrics(pk.idx.map(i => all[i])) };
   }).filter(Boolean).sort((a, b) => a.I - b.I);
   if (!ps.length) return { error: 'No complete charge–discharge cycle was found. Check the charge direction (chargeDir).', noCyc };
-  const capOf = m => (o.capacitance === 'int' ? m.Cint : m.Cslope);
+  const capOf = m => (o.capacitance === 'int' ? m.Cint : m.Cslope), notes = [];
+  // charge limits from the measured current: the switches lie somewhere in the first and in the last interval
+  for (const p of ps) {
+    const { t, Iarr: A, label } = p.d, sd = p.d.sd ?? -1, last = t.length - 1;
+    for (const m of p.all) {
+      m.Qlo = m.Qhi = NaN;
+      if (!A) continue;
+      let q = 0;
+      for (let k = m.i0 + 2; k <= m.i1; k++) q += Math.max(0, sd * (A[k] + A[k - 1]) / 2) * (t[k] - t[k - 1]);
+      const at = k => Math.max(0, sd * A[k]);
+      m.Qlo = q; m.Qhi = q + at(Math.min(m.i0 + 1, last)) * (t[Math.min(m.i0 + 1, last)] - t[m.i0]) + (m.i1 < last ? at(m.i1) * (t[m.i1 + 1] - t[m.i1]) : 0);
+    }
+    if (!A) notes.push(`${label}: no measured current, so the switch times are not known. The start of each step is read from the voltage alone; a rest can be missed and then counts as discharge. Q, E and the efficiencies depend on it.`);
+    else if (p.all.some(m => m.Qhi > m.Qlo)) { const w = p.all.reduce((a, m) => (m.Qhi - m.Qlo > a.Qhi - a.Qlo ? m : a)); notes.push(`${label}: the current switches between two samples, so the discharge charge is known only as ${w.Qlo.toPrecision(4)} to ${w.Qhi.toPrecision(4)} C (widest cycle). Record a sample on both sides of each switch.`); }
+    const blind = p.pk.idx.filter(i => p.all[i].irFloor > 0);
+    if (o.ir && blind.length) {
+      const f = Math.max(...blind.map(i => p.all[i].irFloor)), s = Math.min(...blind.map(i => p.all[i].dIsw));
+      Object.assign(p.m, { dVir: NaN, ESR: NaN, dVirMax: f, ESRmax: f / s });
+      warnings.push(`${label}: no IR drop can be told from the first voltage step of the discharge; it is below ${f.toPrecision(3)} V (ESR below ${(f / s).toPrecision(3)} Ω), not zero`);
+    }
+  }
   const derive = (m, I) => {
     const r = {
       I, C: bat ? NaN : capOf(m), Q: m.Qdis, Qch: m.Qch, CE: m.CE, EE: two ? m.EE : NaN, ESR: m.ESR, dVir: m.dVir, dV: m.dV, tIR: m.tIR,
       dIsw: m.dIsw, tch: m.tch, tdis: m.tdis, Vtop: m.Vtop, Vend: m.Vend, VavgCh: m.VavgCh, VavgDis: m.VavgDis, hyst: m.hyst, restCh: m.restCh, restDis: m.restDis,
+      Qlo: m.Qlo, Qhi: m.Qhi, dVirMax: m.dVirMax ?? NaN, ESRmax: m.ESRmax ?? NaN,
     };
     r.Qth = o.Qth > 0 ? o.Qth : NaN;
     r.FE = r.Qth > 0 ? 100 * m.Qdis / r.Qth : NaN;
@@ -1085,15 +1118,20 @@ function gcdSeries(pairs, opts = {}) {
     esrFit = rows.length >= 2 && sxx > 0 ? sxy / sxx : rows[0].ESR;
   }
   const cp = Number.isInteger(o.cyclingPair) && ps.some(p => p.d.index === o.cyclingPair) ? ps.find(p => p.d.index === o.cyclingPair) : ps.reduce((a, p) => (p.all.length > a.all.length ? p : a), ps[0]);
-  const cyc = cp.all.map((m, k) => ({ n: k + 1, ...derive(m, cp.I) }));
+  const cyc = cp.all.map((m, k) => ({ n: k + 1, ...derive(o.ir && m.irFloor > 0 ? { ...m, dVir: NaN, ESR: NaN, dVirMax: m.irFloor, ESRmax: m.irFloor / m.dIsw } : m, cp.I) }));
   const main = bat ? 'Q' : 'C';
   const okv = cyc.map(c => c[main]).filter(Number.isFinite);
   const Cref = o.retentionRef === 'max' ? amax(okv) : okv[0];
   cyc.forEach(c => { c.ret = 100 * c[main] / Cref; });
   const p0 = ps[0], m0 = p0.all[p0.pk.idx[p0.pk.idx.length - 1]];
-  const r2 = linR2(p0.d.t, p0.d.V, Math.min(m0.i0 + 1, m0.i1), m0.i1);
+  let r2 = linR2(p0.d.t, p0.d.V, Math.min(m0.i0 + 1, m0.i1), m0.i1);
+  if (p0.d.Iarr) {
+    // the 2 % of refineByCurrent: below it the current is off
+    const A = p0.d.Iarr, big = A.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
+    if (A.slice(m0.i0 + 1, m0.i1 + 1).some(x => Math.abs(x) <= 0.02 * big)) { r2 = NaN; warnings.push(`${p0.d.label}: the current pauses inside the discharge, so the straightness of V(t) (r2) says nothing about the cell`); }
+  }
   const nRest = ps.reduce((a, p) => a + (p.d.gInfo.nRest || 0), 0);
-  return { rows, pairs: ps, cyc, cp, two, bat, esrFit, noCyc, r2, nRest, main, warnings };
+  return { rows, pairs: ps, cyc, cp, two, bat, esrFit, noCyc, r2, nRest, main, warnings, notes };
 }
 
 /* theoretical capacity of a flow cell: n F C V (C), with C in mol/L and V in mL (rfbQth of the V3 app) */
@@ -1170,7 +1208,8 @@ function ocvFit(soc, V, opts = {}) {
   return RFB.nernst(soc, V, { lo: opts.lo ?? 0.1, hi: opts.hi ?? 0.9, offset: !!opts.offset, ...(opts.T > 0 ? { T: opts.T } : {}) });
 }
 /* self-discharge tests (sdCompute): tests [{t (s), V (V), label?}], opts {soc0 (% at the start), Qth (C), area (cm²), n}.
-   With Qth: crossover current Ix (A), jx (A cm⁻²), flux (mol cm⁻² s⁻¹) and capacity loss per day (%). */
+   With Qth: crossover current Ix (A), jx (A cm⁻²), flux (mol cm⁻² s⁻¹) and capacity loss per day (%). The flux needs
+   area and n; without n it is NaN with a warning (n = 1 used to be assumed). */
 function selfDischargeSet(tests, opts = {}) {
   const res = tests.map((d, k) => {
     const r = RFB.selfDischarge(d.t, d.V);
@@ -1178,7 +1217,8 @@ function selfDischargeSet(tests, opts = {}) {
       const A = opts.area > 0 ? opts.area : null;
       r.Ix = ((opts.soc0 ?? 100) / 100) * opts.Qth / r.knee;
       r.jx = A ? r.Ix / A : NaN;
-      r.flux = A ? r.Ix / ((opts.n || 1) * RFB.F * A) : NaN;
+      r.flux = A && opts.n > 0 ? r.Ix / (opts.n * RFB.F * A) : NaN;
+      if (A && !(opts.n > 0)) r.warnings = ['n (electrons per ion) not given: no crossover flux in mol'];
       r.dayLoss = 100 * r.Ix * 86400 / opts.Qth;
     }
     return { d: { label: d.label ?? `test ${k + 1}` }, r };

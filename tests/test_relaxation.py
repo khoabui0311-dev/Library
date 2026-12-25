@@ -411,3 +411,40 @@ def test_crossing_numeric_types_give_one_result(convert):
     result = cross.observed_crossing(range(3), convert([0, 1, 2]), convert([4, 3, 1]), .5)
     assert result['status'] == 'observed_interpolation' and result['crossing_time_s'] == 1.5
     assert cross.observed_crossing([0, 1, 3], convert([0, 1, 2]), convert([4, 3, 1]), .5)['status'] == 'masked_bracket'
+
+
+def _maxwell_records(modulus=5.0):
+    t = np.geomspace(.1, 1000, 200)
+    return t, [dict(Temp=temp, Curve_ID=str(temp), Valid=True, Best_Model='Maxwell',
+                    Fits={'Maxwell': dict(success=True, popt=[tau])},
+                    Raw=dict(t=t, g=np.exp(-(t-t[0])/tau), G0=modulus*np.exp(-t[0]/tau)))
+               for temp, tau in [(60, 300.), (80, 30.), (100, 3.)]]
+
+
+def test_tts_maxwell_curves_fall_on_the_closed_form_mastercurve():
+    t, records = _maxwell_records()
+    for normalization, scale in (('model_initial', 1.), ('absolute', 5.)):
+        master = tts.TTSEngine().generate_mastercurve(records, ref_temp=80, normalization=normalization)
+        assert master['Shifts'] == pytest.approx({'60': 10., '80': 1., '100': .1})
+        assert master['Master_g'] == pytest.approx(scale*np.exp(-master['Master_t']/30.), rel=1e-12)
+    # 'observed' divides by the first reading, so the curves need not coincide: the reference is each curve's own
+    master = tts.TTSEngine().generate_mastercurve(records, ref_temp=80)
+    assert np.max(np.abs(master['Master_g']-np.exp(-master['Master_t']/30.))) > .01
+    rows = np.arange(len(t))
+    curve = lambda a: (t/a, 5*np.exp(-t/a/30.), rows)
+    same = tts.overlap(curve(10.), curve(1.))
+    assert same['overlap_decades'] == pytest.approx(3.) and same['supported_fraction'] == 1
+    assert same['relative_rmse'] < 1e-4
+    assert tts.overlap(curve(10.), (t, 5*np.exp(-t/60.), rows))['relative_rmse'] > .05, 'a wrong shift is visible'
+
+
+def test_spectrum_two_modes_and_plateau_known_answers_in_any_unit():
+    t = np.geomspace(.1, 1000, 200)
+    for modulus, second in ((1., 1.), (1e6, 1.), (1., 60.)):
+        result = spectrum.solve_spectrum(t*second, (2*np.exp(-t/2)+np.exp(-t/100))*modulus, 80, 1e-4, False)
+        tau, w = result['tau_s']/second, result['weights']/modulus
+        for part, amplitude, truth in ((tau < 14, 2., 2.), (tau > 14, 1., 100.)):
+            assert w[part].sum() == pytest.approx(amplitude, rel=.005)
+            assert np.exp((w*np.log(tau))[part].sum()/w[part].sum()) == pytest.approx(truth, rel=.005)
+    held = spectrum.solve_spectrum(t, 1.5*np.exp(-t/20)+.5, 80, 1e-4, True)
+    assert held['estimated_plateau'] == pytest.approx(.5) and sum(held['weights']) == pytest.approx(1.5, rel=.002)
