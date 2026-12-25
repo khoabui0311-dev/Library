@@ -28,8 +28,16 @@ with the tools. The band drawn by Matplotlib is read back from the figure.
   With no residual degree of freedom the curve is drawn without a band (upstream drew one of zero width).
 - Copies: `kpa_sciplot.py`; `kpa_sciplot_plots.py` and the copies embedded in `kpa_sciplot_quick.py` and
   `kpa_sciplot_studio.py`. All agree to 1e-12. The studio's own series fits were already correct.
-- Limit: for groups closer than about 1e-13 of the x range, just above the unchanged numerical rank refusal, the band
-  can still be a few % off.
+- FIXED · B2 of the [#68 review](https://github.com/khoabui0311-dev/Library/pull/68#issuecomment-8060612717). When x
+  values almost coincide, a quadratic fit now carries the warning "nearly rank-deficient" in every copy. An earlier text
+  here put the error at a few %; with 1 or 2 residual degrees of freedom it can be far larger (55 times in the review,
+  about 250 times in its pinned example). The curve and band are still returned; do not use them.
+  - Criterion: condition number of the centred and scaled design at or above 1/√ε = 6.7e7, reached when a group is
+    narrower than roughly 1e-8 to 1e-7 of the range. The error of a least-squares solution contains a term in κ²ε, which reaches
+    1 there. R's `lm`, whose band this is, drops columns as collinear at a similar tolerance (1e-7).
+  - Check: 5168 random clusters with 1, 2 or 5 residual degrees of freedom against the exact reference. Without the
+    warning the worst band error was 1e-7; every larger error carried it. The warning is cautious: many warned results
+    between 1e-13 and 1e-8 are still accurate. A linear fit never reaches the limit.
 
 ## B · Butler-Volmer fit of a pure resistor (F-PM-2)
 
@@ -40,7 +48,19 @@ up to 44 % wrong. All five already carried the flag `linear-regime`.
   resistance is determined. `polarizationFit` now withholds j0 in exactly that state through the existing
   `j0-undetermined` path: j0 NaN, R the sum, `j0Fit` and `Rfit` the unconstrained values. No threshold was added and no
   other model is selected.
-- After: 0 of 900 finite j0, R within 0.5 %; 0 of 300 on fresh draws (seed 20261225).
+- FIXED · B1 of the #68 review. Four further pure resistors still got a finite j0 with `status: ok`. The equilibrium
+  potential is interpolated between the two noisy points around zero current, and the ohmic reference inherited its
+  error, so the kinetic model could win by absorbing it. The reference is now also fitted as a straight line with its
+  own weighted intercept (same weights; slope 1/R when R is given). j0 is reported only when the kinetic fit beats that
+  line too, by the two existing margins (Δχ² above 25 on the residual scale and 4 on the nominal scale). When it does not, R is the line's.
+  The rejected numbers are named in the new field `unconstrained`.
+  - The four cases give j0 NaN and R within 0.1 %.
+  - New null draws, noise 0.4 % of i plus 0.1 % of the largest i: 0 of 5630 finite j0, R within 0.4 %. They cover n = 21 to
+    249, both cell types, R or alpha given, and `lim: true` (414 draws, of them 26 at n ≥ 200). Largest Δχ² 21.9.
+  - Kinetic controls, same data before and after: every fit with Rct/R 0.6 to 3 at ±0.06 to ±0.3 V, with R given, or with
+    a limiting current is kept with an unchanged value. Withheld in addition: 1 of 16 at Rct/R 0.3 (its j0 was 15 % off)
+    and 2 of 16 with alpha given at ±0.05 V.
+- After (first set): 0 of 900 finite j0, R within 0.5 %; 0 of 300 on fresh draws (seed 20261225).
 - Kept: cells whose overpotential exceeds RT/nF (Rct/R 1 and 3 over ±0.1 V, 16 of 16 each, same values), and fits with
   R given (16 of 16) or alpha given (0 of 450 pure resistors got a j0 there before the change).
 - Cost: noise-free data in that range used to give the exact j0 and are now withheld; `j0Fit` still has it.
@@ -79,6 +99,12 @@ Not changed here, because each needs a decision on the method and not a correcti
 - PIEZO: averaging in `shape`, the `modelPeak` label, the shortest event of `detectEvents`.
 - MEMBRANE: from which residual a `fit` should be flagged (58 % is only noted today).
 - VitriFit: identifiability of the dual KWW fit.
+
+- PIEZO, found while checking B1 and not changed: with `lim: true`, a fast interface that really reaches a limiting current
+  can still get a finite, far too low j0 without a warning (three-electrode, R 10 Ω, Rct/R 0.001, ±0.3 V: all 39 draws,
+  more than 99 % low; also without noise). The data are not ohmic, so no straight line catches it. The fast reference keeps the
+  limiting current of the kinetic fit instead of refitting it. The decision needed is which transport-limited reference
+  to compare with. Until then, do not read j0 from a curve with a visible current plateau.
 
 ## Next scientific package
 

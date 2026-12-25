@@ -1,4 +1,4 @@
-// Fix round 4 (docs/FIX-ROUND-4.md): F-PM-2 and the app guards of the Electrochemistry suite that the Library lacked.
+// Fix round 4 (docs/FIX-ROUND-4.md): F-PM-2, B1 of the #68 review and the app guards of the Electrochemistry suite that the Library lacked.
 // All fixtures synthetic. The mutation test at the end restores each old behaviour and expects the matching check to fail.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,6 +34,36 @@ const fpm2 = P => {
     assert.ok(r.j0Fit > 0 && r.etaMax * nf < 1);
   }
 };
+// Review of #68, B1: pure resistors (0.4 % of i plus 0.1 % of the largest i) that still got a finite j0 without any
+// warning, because the ohmic reference inherited the interpolated Eeq. Same draws as in the review.
+const resistors = (seed, n) => {
+  let a = seed; const u = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const g = () => Math.sqrt(-2 * Math.log(u() + 1e-300)) * Math.cos(2 * Math.PI * u());
+  return () => { const R = 10 ** (3 * u()), s = 10 ** (-2 + 1.7 * u()), U = [], I = [];
+    for (let k = 0; k < n; k++) { const v = s * (2 * k / (n - 1) - 1); U.push(v); I.push(v / R * (1 + 0.004 * g()) + 0.001 * s / R * g()); } return { R, U, I }; };
+};
+// weighted chi2 of a line with its own intercept, from the normal equations
+const lineFit = (U, I) => {
+  const m = Math.max(...I.map(Math.abs)), w = I.map(i => (0.005 * Math.abs(i) + 0.001 * m) ** -2), S = f => U.reduce((s, u, k) => s + w[k] * f(u, I[k]), 0);
+  const a = S(() => 1), b = S(u => u), d = S(u => u * u), e = S((u, i) => i), h = S((u, i) => u * i), G = (a * h - b * e) / (a * d - b * b), c = (e - G * b) / a;
+  return { R: 1 / G, chi2: S((u, i) => (G * u + c - i) ** 2), of: f => S((u, i) => (f(u) - i) ** 2) };
+};
+const b1Cases = P => {
+  for (const [n, seed, draw, opt] of [[101, 31, 74, { lim: false }], [249, 32, 18, { lim: false }], [249, 32, 29, { lim: false }], [201, 93, 7, {}]]) {
+    const next = resistors(seed, n); let c; for (let d = 0; d <= draw; d++) c = next();
+    const r = P.polarizationFit(c.U, c.I, { cfg: 'three', ...opt }), L = lineFit(c.U, c.I), m = `n ${n} seed ${seed} draw ${draw}`;
+    assert.ok(L.chi2 < L.of(r.I), m + ': the line fits better than the kinetic model');
+    assert.ok(Number.isNaN(r.j0) && r.status !== 'ok' && r.se === null, `${m}: j0 ${r.j0}`);
+    near(r.R, L.R, 1e-9, m + ' R is that of the line'); near(r.R, c.R, 0.005, m);
+    assert.ok(r.warnings.includes('j0-undetermined')); assert.match(r.notes['j0-undetermined'], /straight line.*unconstrained fit, not results/);
+    assert.ok(r.j0Fit > 0 && ['j0Fit', 'Rfit', 'alpha', 'p', 'I'].every(k => r.unconstrained.includes(k) && k in r));
+  }
+};
+const nullDraws = P => {
+  for (const [n, N, opt] of [[21, 10, {}], [101, 2, {}], [201, 4, { lim: false }], [249, 3, { lim: false }]]) for (let d = 0, next = resistors(1000 + n, n); d < N; d++) {
+    const c = next(), r = P.polarizationFit(c.U, c.I, { cfg: 'three', ...opt }); assert.ok(Number.isNaN(r.j0), `n ${n} draw ${d}: ${r.j0}`); near(r.R, c.R, 0.01, `n ${n} draw ${d}`);
+  }
+};
 const bvControls = P => {
   for (const ratio of [1, 3]) for (const seed of [1, 2, 3]) {       // overpotential well above RT/nF: kept
     const c = bv(0.1, ratio, 0.005, seed), r = P.polarizationFit(c.U, c.I, { cfg: 'three', lim: false });
@@ -42,6 +72,10 @@ const bvControls = P => {
   for (const [o, span, noise] of [[{ R: 10 }, 0.03, 0.005], [{ alpha: 0.5 }, 0.05, 0.0002]]) {                   // R or alpha given: the fit statistic alone decides
     const c = bv(span, 1, noise, 7), r = P.polarizationFit(c.U, c.I, { cfg: 'three', lim: false, ...o });
     assert.ok(r.etaMax * nf < 1, 'the control is in the linear regime'); near(r.j0, c.j0, 0.1, 'given ' + JSON.stringify(o));
+  }
+  for (const opt of [{ lim: false }, {}]) {                           // dense data, also with the default limiting current
+    const c = bv(0.1, 3, 0.005, 5), r = P.polarizationFit(c.U, c.I, { cfg: 'three', ...opt });
+    near(r.j0, c.j0, 0.1, 'Rct/R 3 ' + JSON.stringify(opt)); assert.equal(r.unconstrained, undefined); assert.ok(r.dChi2Inf > 500);
   }
   // the documented cost: noise-free data below RT/nF with alpha and R both fitted; the exact value stays in j0Fit
   const c = bv(0.04, 1, 0, 1), r = P.polarizationFit(c.U, c.I, { cfg: 'three', lim: false });
@@ -89,16 +123,18 @@ const fluxN = G => {
   assert.equal(r({}).warnings, undefined, 'no area: no flux was asked for');
 };
 
-const CHECKS = { 'piezo.mjs': { fpm2, bvControls }, 'membrane.mjs': { replaced, units }, 'cv.mjs': { dunnConfirmed }, 'gcd.mjs': { fluxN } };
+const CHECKS = { 'piezo.mjs': { fpm2, b1Cases, nullDraws, bvControls }, 'membrane.mjs': { replaced, units }, 'cv.mjs': { dunnConfirmed }, 'gcd.mjs': { fluxN } };
 const BOXFILE = { 'piezo.mjs': 'kpa_piezo.mjs', 'membrane.mjs': 'kpa_membrane.mjs', 'cv.mjs': 'kpa_cv.mjs', 'gcd.mjs': 'kpa_gcd.mjs' };
 for (const [file, set] of Object.entries(CHECKS)) for (const [name, check] of Object.entries(set)) {
-  test(`${file}: ${name}`, async () => check(await import(new URL(file, DIR))));
+  if (name !== 'nullDraws') test(`${file}: ${name}`, async () => check(await import(new URL(file, DIR))));
   test(`${BOXFILE[file]}: ${name}`, async () => check(await import(new URL(BOXFILE[file], BOX))));
 }
 
 // [file, check, new text, old text]: with the old text back, the check must fail
 const MUTANTS = [
-  ['piezo.mjs', 'fpm2', 'if (!resolved || sumOnly) {', 'if (!resolved) {'],
+  ['piezo.mjs', 'bvControls', 'if (!resolved || sumOnly) {', 'if (!resolved) {'],
+  ['piezo.mjs', 'b1Cases', 'if (!beats(line) || line.ss < inf.ss) Object', 'if (false) Object'],
+  ['piezo.mjs', 'b1Cases', 'vm = wsum(v => v) / W0, im = wsum((v, i) => i) / W0', 'vm = 0, im = 0'],
   ['piezo.mjs', 'bvControls', 'sumOnly = r.fitR && linear', 'sumOnly = linear'],
   ['piezo.mjs', 'bvControls', 'const linear = r.fitA && etaMax', 'const linear = etaMax'],
   ['membrane.mjs', 'replaced', "['arc', 'spike', 'fit'].includes(o.method) && out.used !== o.method", 'false'],

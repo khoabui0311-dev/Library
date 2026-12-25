@@ -144,10 +144,57 @@ def test_wide_range_in_kelvin(path):
 
 @pytest.mark.parametrize("path", CORE + PLOTS)
 def test_band_with_clustered_x(path):
-    """Two groups of nearly equal x. Closer than about 1e-13 of the range the numerical rank test decides."""
+    """Two groups of nearly equal x. The closest ones also carry the conditioning warning (tests below)."""
     for eps in np.logspace(-13, -3, 21):
         curve, band = errors(path, *cluster_data(eps), at=(0, 199))
         assert curve < 1e-3 and band < 1e-3, (eps, curve, band)
+
+
+# Review of #68, B2: three x within 4e-15 of each other and one residual degree of freedom; band about 250 times too wide.
+B2 = ([3.5620390524317267e-16, 3.626415905035009e-15, 3.363969006925443e-15, 0.10899865128470469],
+      [0.8917507366056231, 0.9692099121173088, 0.9629864806201717, 1.9941719398263251])
+
+
+def nearly_deficient(msgs):
+    return any("nearly rank-deficient" in m and "band are not reliable" in m for m in msgs)
+
+
+@pytest.mark.parametrize("path", CORE + PLOTS)
+def test_nearly_coinciding_x_warn(path):
+    got, msgs = fit_with(path, *B2)
+    assert nearly_deficient(msgs), msgs
+    assert errors(path, *B2, at=(0,))[1] > 100          # why: the arithmetic cannot give this band
+    for eps in (1e-14, 1e-12, 1e-9):
+        assert nearly_deficient(fit_with(path, *cluster_data(eps))[1]), eps
+    for x, y in [cluster_data(1e-6), cluster_data(1e-3), offset_data(0), offset_data(1.7e9)]:
+        assert fit_with(path, x, y)[1] == []
+    assert fit_with(path, *cluster_data(1e-12), "linear")[1] == []      # a line stays well conditioned
+
+
+@pytest.mark.parametrize("path", [CORE[0], PLOTS[0]])
+def test_without_the_warning_the_band_is_accurate(path):
+    """Random clusters, 1 to 5 residual degrees of freedom: without a warning the band is right to 1e-5, and so is the
+    curve in units of the band (far between the groups both can be huge)."""
+    rng, warned = np.random.default_rng(68), 0
+    for k in range(120):
+        n, w = 4 + k % 5, 10 ** rng.uniform(-15.5, -1)
+        m = n - 1 if k % 2 else n // 2 + 1
+        x = np.r_[rng.random(m) * w, 1 + rng.random(n - m) * w] * 10 ** rng.uniform(-2, 2)
+        y = (np.arange(n) >= m) + 0.05 * rng.standard_normal(n)
+        got, msgs = fit_with(path, x, y)
+        warned += nearly_deficient(msgs)
+        if got is not None and not msgs:
+            xs, ys, lo, hi = (v[[0, 100, 199]] for v in got)
+            (mean, se), _ = exact(x, y, xs, 2)
+            half = stats.t.ppf(0.975, n - 3) * se
+            assert np.max(np.abs((hi - lo) / 2 / half - 1)) < 1e-5 and np.max(np.abs(ys - mean) / half) < 1e-5, (n, w)
+    assert 20 < warned < 100
+
+
+@pytest.mark.parametrize("path, start", [(CORE[0], "    if cond >= 1 / np.sqrt("), (PLOTS[0], "    if cond >= 1 / np.sqrt(")])
+def test_mutant_without_the_conditioning_check_is_silent(path, start):
+    m = _mutant(path, start, "    if False and cond >= 1 / np.sqrt(")
+    assert not nearly_deficient(fit_with(path, *B2, mod=m)[1])
 
 
 @pytest.mark.parametrize("path", CORE + PLOTS)

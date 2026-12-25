@@ -406,6 +406,11 @@ def _fit_line(ax, xv, yv, kind, c, ci=True):
         return
     q, rr = np.linalg.qr(Z)
     bz = np.linalg.solve(rr, q.T @ yv)
+    cond = np.linalg.cond(rr)
+    # least-squares error grows with cond**2 * eps: from cond = 1/sqrt(eps) no digit of the residual or band is assured
+    if cond >= 1 / np.sqrt(np.finfo(float).eps):
+        warnings.warn(f"nearly rank-deficient: some x values almost coincide (condition number {cond:.1e}): "
+                      f"the {kind} fit and its confidence band are not reliable", stacklevel=3)
     Zs = np.vander((xs - xm) / xsc, deg + 1)
     ys = Zs @ bz
     resid = yv - Z @ bz

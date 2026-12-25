@@ -40,7 +40,7 @@ Example:
 License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/studio.py and sciplot/sciplot.py, commit cde89d0); the license text is reproduced in the toolbox file.
 
 Sources:
-    components/plotting/sciplot_plots.py @ git blob 234583b341ef6dc8e2532dadd0c54490133ac426 (embedded)
+    components/plotting/sciplot_plots.py @ git blob f77a75585defcb92413a1bf538dcd06118cd0b5e (embedded)
     components/plotting/sciplot_studio.py @ git blob e1b5e2ea53f55639d30e87e5e4f5bd9106af2bc8
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
@@ -506,6 +506,11 @@ def _fit_line(ax, xv, yv, kind, c, ci=True):
         return
     q, rr = np.linalg.qr(Z)
     bz = np.linalg.solve(rr, q.T @ yv)
+    cond = np.linalg.cond(rr)
+    # least-squares error grows with cond**2 * eps: from cond = 1/sqrt(eps) no digit of the residual or band is assured
+    if cond >= 1 / np.sqrt(np.finfo(float).eps):
+        warnings.warn(f"nearly rank-deficient: some x values almost coincide (condition number {cond:.1e}): "
+                      f"the {kind} fit and its confidence band are not reliable", stacklevel=3)
     Zs = np.vander((xs - xm) / xsc, deg + 1)
     ys = Zs @ bz
     resid = yv - Z @ bz

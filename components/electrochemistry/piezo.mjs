@@ -1845,6 +1845,10 @@ function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto
    Checks added to the fit (review #33 PZ-Q-H1, Q-L1, Q-L3), reported in warnings with the text in notes:
    - Compare with a fast interface, using both residual and nominal current
      scales (Δχ² > J0_DCHI2 = 25 on the residual scale, calibrated below, and > 4 on the nominal scale). j0Fit/Rfit retain the unconstrained result.
+     The fast interface is also taken as a straight line with its own weighted intercept, not tied to the interpolated
+     Eeq (slope 1/R when R is given): j0 is NaN when the fit does not beat that line by the same two margins, and R is
+     then the line's. With lim, a fast interface that does reach a limiting current is not covered by this comparison.
+     When j0 is NaN, the fields named in 'unconstrained' (j0Fit, Rfit, alpha, ba, bc, p, I()...) describe the rejected fit.
      j0Lower is a conservative necessary bound, not a confidence interval.
      It allows any alpha, nonnegative R and finite or infinite limiting current.
    - 'alpha-bound': alpha at a bound of its range (0.02, or 0.98 for three electrodes); se.alpha is dropped.
@@ -1899,6 +1903,15 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
     const fast = prof(p0.i0 * 1e4);
     if (fast.ss < inf.ss) Object.assign(inf, fast);
   }
+  // The same ohmic limit as a straight line with its own weighted intercept. Eeq is interpolated between the two noisy
+  // points around zero current; the reference above inherits its error, and the kinetics can then win only by absorbing
+  // it (#68 review, B1). Slope fixed at 1/R when R is given.
+  const w = sI.map(q => q ** -2), wsum = f => volts.reduce((a, v, k) => a + w[k] * f(v, Iu[k]), 0);
+  const W0 = wsum(() => 1), vm = wsum(v => v) / W0, im = wsum((v, i) => i) / W0;
+  const G = r.fitR ? wsum((v, i) => (v - vm) * (i - im)) / wsum(v => (v - vm) ** 2) : 1 / r.R;
+  const line = { R: 1 / G, ss: G > 0 && fin(G) ? wsum((v, i) => (i - im - G * (v - vm)) ** 2) : Infinity };
+  const beats = q => (q.ss - ss0) / s2 > J0_DCHI2 && q.ss - ss0 > 4;
+  if (!beats(line) || line.ss < inf.ss) Object.assign(inf, { R: line.R, ss: Math.min(inf.ss, line.ss) });
   out.dChi2Inf = (inf.ss - ss0) / s2;
   out.dChi2Nominal = inf.ss - ss0;
   // the largest kinetic overpotential (the ohmic drop removed), per electrode for a symmetric cell
@@ -1908,7 +1921,7 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
   // Below RT/nF Butler-Volmer is linear to first order: with alpha and R both fitted, only the sum of R and the kinetic
   // resistance is known, whatever the fit statistic says (F-PM-2). With R or alpha given, the fit statistic decides alone.
   const linear = r.fitA && etaMax * p0.nf < 1, sumOnly = r.fitR && linear;
-  const resolved = out.dChi2Inf > J0_DCHI2 && out.dChi2Nominal > 4;
+  const resolved = beats(inf);
   // Do not turn a small residual variance into confidence in curvature
   // below the current noise scale already used by the fitter.
   if (!resolved || sumOnly) {
@@ -1923,11 +1936,14 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
     }
     Object.assign(out, { j0: NaN, j0Fit: r.j0, j0Lower: lower || NaN, status: lower ? 'j0-lower-bound' : 'j0-undetermined',
       Rfit: r.R, R: r.fitR ? inf.R : r.R });
+    out.unconstrained = ['j0Fit', 'Rfit', 'alpha', 'il', 'ba', 'bc', 'bsym', 'p', 'U', 'I', 'r2', 'rmse'];
     // The local covariance belongs to the unconstrained fit, not the limit.
     out.se = {};
-    warn('j0-undetermined', (resolved ? 'The kinetic overpotential stays below RT/nF: only the sum of R and the kinetic resistance is determined, not j0. R is that sum. '
-      : 'Kinetics are unresolved against a fast interface. R is the limiting estimate. ') +
-      (lower ? 'j0Lower is a conservative current-envelope bound in A cm-2.' : 'No positive bound is resolved.'));
+    warn('j0-undetermined', (sumOnly ? 'The kinetic overpotential stays below RT/nF: only the sum of R and the kinetic resistance is determined, not j0. R is that sum. '
+      : 'Kinetics are unresolved against a fast interface' + (beats(line) ? '. ' : ': a straight line describes the data as well. ') +
+        (!r.fitR ? 'R is the given value. ' : beats(line) ? 'R is the limiting estimate. ' : 'R is the slope of that line. ')) +
+      (lower ? 'j0Lower is a conservative current-envelope bound in A cm-2. ' : 'No positive bound is resolved. ') +
+      'j0Fit, Rfit, alpha, ba, bc, p and I() are the unconstrained fit, not results.');
   }
   // alpha at a bound of its range
   if (r.fitA) {
