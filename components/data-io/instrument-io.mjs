@@ -1044,7 +1044,18 @@ const Mpr = (() => {
   for (let h = 2; h <= 6; h++) COLS[234 + h] = [`|I h${h}|/A`, 'f4'];
   def('u2', [[39, 'I Range'], [131, 'Ns']]);
   def('u4', [[212, 'half cycle'], [213, 'z cycle'], [468, 'half cycle'], [469, 'z cycle']]);
+  /* KPA PATCH IO-C1 { */
   def('u1', [[509, 'Acir/Dcir Control']]);
+  // files with one-byte codes hold a two-byte code minus 256 (182 is 438, 215 is 471): the names and types above, for the
+  // codes that are free and that yadg 7.0.1 (mpr_columns.py) names the same way
+  for (const id of [15, 45, 46, 105, 106, 135, 136, 166, 167, 175, 176, 177, 182, 206, 215, 249, 253]) COLS[id] = COLS[id + 256];
+  COLS[241] = COLS[497];                         // '|I h7|/A', as in galvani 0.5.0 and yadg, not '|E1|/V'
+  // third electrode and AC resistance: named by yadg only
+  def('f8', [[110, 'Energy ce/W.h'], [112, 'Energy we/W.h'], [115, 'Energy ce charge/W.h'], [116, 'Energy ce discharge/W.h']]);
+  def('f4', [[219, 'THD Ece/%'], [222, 'NSD Ece/%'], [225, 'NSR Ece/%'], [248, 'Rac/Ohm']]);
+  // the two-byte codes of the last three quality indicators, inferred: Ewe and I follow the same rule (217 and 473, 218 and 474…)
+  for (const id of [219, 222, 225]) COLS[id + 256] = COLS[id];
+  /* } KPA PATCH IO-C1 was: ["  def('u1', [[509, 'Acir/Dcir Control']]);"] */
   const FLAGS = { 1: ['mode', 0x03], 2: ['ox/red', 0x04], 3: ['error', 0x08], 21: ['control changes', 0x10], 31: ['Ns changes', 0x20], 65: ['counter inc.', 0x80] };
   const TECH = ['Potentio Electrochemical Impedance Spectroscopy', 'Galvano Electrochemical Impedance Spectroscopy', 'Cyclic Voltammetry',
     'Linear Sweep Voltammetry', 'Linear Polarization', 'Open Circuit Voltage', 'Chronoamperometry', 'Chronopotentiometry', 'Galvanostatic Cycling'];
