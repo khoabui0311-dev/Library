@@ -30,6 +30,25 @@ test('IO-H4 v3 cut module cannot realign onto padding', () => {
   }
 });
 
+test('current EC-Lab header: 0 in the first version field, the version in the second', () => {
+  // the header and layout seen in real files of data version 11 (CV, OCV, current steps); the values are made up
+  const n = 50, R = 39, size = 1007 + n * R, ids = [1, 2, 3, 21, 65, 4, 19, 6, 11, 24, 434, 39], b = Buffer.alloc(117 + size);
+  b.write('BIO-LOGIC MODULAR FILE\x1a');
+  b.write('MODULE' + 'VMP data'.padEnd(10) + 'VMP data'.padEnd(25), 52);
+  [0xffffffff, size, 0, 11].forEach((v, k) => b.writeUInt32LE(v, 93 + 4 * k));
+  b.write('01/01/26', 109);
+  b.writeUInt32LE(n, 117); b.writeUInt16LE(ids.length, 121); ids.forEach((v, k) => b.writeUInt16LE(v, 123 + 2 * k)); b[117 + 1006] = 1;
+  for (let i = 0; i < n; i++) {
+    const p = 117 + 1007 + R * i;
+    b[p] = 0x16; b.writeDoubleLE(100 + i, p + 1); b.writeFloatLE(.01 * i, p + 9); b.writeFloatLE(.02 * i, p + 13); b.writeDoubleLE(-3 * i, p + 17); b.writeDoubleLE(2, p + 25); b.writeFloatLE(i, p + 33); b.writeUInt16LE(12, p + 37);
+  }
+  assert.equal(Mpr.modules(new Uint8Array(b))[0].ver, 11);
+  const d = Mpr.parse(new Uint8Array(b)), col = name => d.rows.map(r => r[d.header.indexOf(name)]);
+  assert.deepEqual(col('time/s'), seq(n, i => 100 + i)); col('Ewe/V').forEach((v, i) => near(v, .02 * i, 1e-6)); assert.deepEqual(col('I/mA').map(v => v + 0), seq(n, i => -3 * i + 0));
+  assert.deepEqual([...new Set(col('cycle number')), ...new Set(col('I Range')), ...new Set(col('mode'))], [2, 12, 2]); assert.equal(d.meta.note, '');
+  for (const cut of [R, 3 * R + 5]) { const e = Mpr.parse(new Uint8Array(b.subarray(0, b.length - cut))); assert.equal(e.rows.length, n - Math.ceil(cut / R)); assert.equal(e.rows[0][5], 100); assert.match(e.meta.note, /incomplete/); }
+});
+
 const csv = (h, gaps = []) => readInstrumentFile('run.csv',
   [h, ...seq(41, i => gaps.includes(i) ? [i, '', ''] : [i, Math.min(i, 40-i)/10, 3])].join('\n'));
 test('IO-H1 consecutive and final omissions', async () => {

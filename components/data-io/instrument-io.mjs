@@ -1065,7 +1065,9 @@ const Mpr = (() => {
         if (p + hdr > N) return null;
         const a = p + hdr, L = dv.getUint32(p + lo, true), b = a + L;
         /* KPA PATCH IO-R3-length { */
-        return { a, b, declared: L, ver: dv.getUint32(p + vo, true), date: txt(u8, p + dO, p + dO + 8), fits: b <= N && (b === N || isMod(u8, b)) };
+        // the new header has two version fields; current EC-Lab writes 0 in the first and the version (10, 11…) in the second
+        const ver = dv.getUint32(p + vo, true) || (hdr === 65 ? dv.getUint32(p + 53, true) : 0);
+        return { a, b, declared: L, ver, date: txt(u8, p + dO, p + dO + 8), fits: b <= N && (b === N || isMod(u8, b)) };
       }).filter(Boolean);
       let m = cand.find(c => c.fits);
       if (!m) {                                    // the length does not lead to the next module: end at its marker
