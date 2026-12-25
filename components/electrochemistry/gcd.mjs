@@ -1125,7 +1125,8 @@ function ocvFit(soc, V, opts = {}) {
   return RFB.nernst(soc, V, { lo: opts.lo ?? 0.1, hi: opts.hi ?? 0.9, offset: !!opts.offset, ...(opts.T > 0 ? { T: opts.T } : {}) });
 }
 /* self-discharge tests (sdCompute): tests [{t (s), V (V), label?}], opts {soc0 (% at the start), Qth (C), area (cm²), n}.
-   With Qth: crossover current Ix (A), jx (A cm⁻²), flux (mol cm⁻² s⁻¹) and capacity loss per day (%). */
+   With Qth: crossover current Ix (A), jx (A cm⁻²), flux (mol cm⁻² s⁻¹) and capacity loss per day (%). The flux needs
+   area and n; without n it is NaN with a warning (n = 1 used to be assumed). */
 function selfDischargeSet(tests, opts = {}) {
   const res = tests.map((d, k) => {
     const r = RFB.selfDischarge(d.t, d.V);
@@ -1133,7 +1134,8 @@ function selfDischargeSet(tests, opts = {}) {
       const A = opts.area > 0 ? opts.area : null;
       r.Ix = ((opts.soc0 ?? 100) / 100) * opts.Qth / r.knee;
       r.jx = A ? r.Ix / A : NaN;
-      r.flux = A ? r.Ix / ((opts.n || 1) * RFB.F * A) : NaN;
+      r.flux = A && opts.n > 0 ? r.Ix / (opts.n * RFB.F * A) : NaN;
+      if (A && !(opts.n > 0)) r.warnings = ['n (electrons per ion) not given: no crossover flux in mol'];
       r.dayLoss = 100 * r.Ix * 86400 / opts.Qth;
     }
     return { d: { label: d.label ?? `test ${k + 1}` }, r };

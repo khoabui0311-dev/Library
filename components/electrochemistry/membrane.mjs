@@ -1135,7 +1135,11 @@ const Memb = (() => {
     if (!Object.hasOwn(prefixes, m[1])) throw new RangeError('unknown SI prefix in ' + h);
     return prefixes[m[1]];
   }
-  const zFactor = h => scaleOf(h, /(?:^|[\s([/])([A-Za-zµμ]*)(?:Ω|ω|ohms?)(?![A-Za-z])/i);
+  // "_" separates a unit too (Zreal_kohm). Ω·cm² or Ω·cm is not a resistance in Ω: refused, as an unknown prefix is.
+  const zFactor = h => {
+    if (/(?:Ω|ω|ohms?)[\s.·⋅*×_-]*[cmµμ]?m\s*(?:\^?\s*[2²])?(?![A-Za-z0-9])/i.test(h)) throw new RangeError('resistance times area or length, not ohm, in ' + h);
+    return scaleOf(h, /(?:^|[\s([/_])([A-Za-zµμ]*)(?:Ω|ω|ohms?)(?![A-Za-z])/i);
+  };
   const fFactor = h => scaleOf(h, /(?:^|[\s([/])([A-Za-zµμ]*)hz\b/i);
   /* } KPA PATCH MB-H1 was: ["  const zFactor = h => (/m\\s*(ω|ohm)/i.test(h) ? 1e-3 : /k\\s*(ω|ohm)/i.test(h) ? 1e3 : /\\bM\\s*(Ω|ohm)/.test(h) ? 1e6 : 1);"] */
   const tFactor = h => (/(\/|\(|\[)\s*(min|minutes?)\b/i.test(h) ? 60 : /(\/|\(|\[)\s*(h|hr|hours?)\s*[)\]]?/i.test(h) ? 3600 : /(\/|\(|\[)\s*ms\b/i.test(h) ? 1e-3 : 1);
@@ -1308,7 +1312,8 @@ function checkSpectrum(sp) {
    beyond Z′ at that −Z″ minimum. An arc or fit value past it (the arc apex above the highest frequency), or a
    high-frequency intercept extrapolated along a falling arc tail, is flagged (flagged: true, warning). With
    method 'auto' and take 'total' the low-frequency line (spike) is used instead, and the rejected estimate is kept
-   in `rejected`. R ≤ 0 after the blank is flagged too. */
+   in `rejected`. R ≤ 0 after the blank is flagged too. A method 'arc', 'spike' or 'fit' that had to be replaced by the
+   high-frequency intercept keeps that R with its note, and is flagged. */
 const TOL_CUSP = 0.05;
 function membraneResistance(spectrum, opts = {}) {
   const chk = checkSpectrum(spectrum);
@@ -1349,6 +1354,11 @@ function membraneResistance(spectrum, opts = {}) {
         warn.push(`${flag}; low-frequency line (spike) used instead`);
       } else warn.push(`${flag}; no low-frequency line to use instead`);
     } else warn.push(flag);
+  }
+  // a method asked for by name and replaced by another one answers another question (R_s instead of R_s + R_b)
+  if (['arc', 'spike', 'fit'].includes(o.method) && out.used !== o.method) {
+    flag = flag || out.note;
+    warn.push(`method '${o.method}' was not possible (${out.note}): R is not the value asked for`);
   }
   if (fin(out.R) && !(out.R > 0)) warn.push(blank ? `R ≤ 0 after subtracting the blank (${blank} Ω)` : 'R ≤ 0');
   return warn.length ? { ...out, flagged: !!flag || !(out.R > 0), warning: warn.join('; ') } : { ...out, flagged: false };

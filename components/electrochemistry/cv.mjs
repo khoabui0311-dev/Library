@@ -1067,6 +1067,8 @@ function prepareCurves(curves, opts = {}) {
 }
 
 /* Dunn analysis (runAuto + computeResults). opts: {r2thr=0.98, minPts=5, selection (item indices; default automatic)}
+   confirmed: at least minPts different rates, median R² (score) at or above r2thr, shares within 0-100 %; the same for a
+   given selection as for the automatic one.
    -> {auto, sel, confirmed, fit: {pos, neg: {k1, k2, r2, b}}, contrib: [{v, aExp, aSurf, aDiff, surf %, diff %, diffFit %}], score} */
 function dunn(prep, opts = {}) {
   if (prep.error) return { error: prep.error };
@@ -1088,8 +1090,10 @@ function dunn(prep, opts = {}) {
   if (rates < sel.length) warnings.push(`${sel.length - rates} curve(s) repeat a scan rate already in the selection`);
   const out = contrib.filter(c => c.outside);
   if (out.length) warnings.push(`k₁v and k₂v^½ have opposite signs at ${out.map(c => `${c.v} mV/s`).join(', ')}: the surface share ${out.map(c => `${c.surf.toFixed(1)} %`).join(', ')} is a signed decomposition, not a fraction between 0 and 100 %`);
-  const confirmed = (opts.selection ? rates >= minPts : auto.status === 'ok') && !out.length;
-  return { auto, sel, rates, confirmed, fit, contrib, score: Dunn.linearityScore(items, sel, n), warnings };
+  const score = Dunn.linearityScore(items, sel, n);
+  if (opts.selection && !(score >= r2thr)) warnings.push(`the median R² of the selection is ${score.toFixed(3)}, below r2thr = ${r2thr}: the split is not confirmed`);
+  const confirmed = (opts.selection ? rates >= minPts && score >= r2thr : auto.status === 'ok') && !out.length;
+  return { auto, sel, rates, confirmed, fit, contrib, score, warnings };
 }
 
 /* Trasatti analysis (trRebuild + trCompute). opts: {mode='avg'|'pos'|'neg', thr=0.99, minPts=5, outer, total (item indices)}

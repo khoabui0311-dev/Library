@@ -22,9 +22,9 @@ Returns: NumPy arrays and dicts as listed; plots return (Figure, Axes, the compu
 
 Requires: numpy, matplotlib (optional, imported inside a function), openpyxl (optional, imported inside a function), scipy (optional, imported inside a function), statsmodels (optional, imported inside a function)  (Python >= 3.11; CI uses 3.13)
 
-Limits: Only numpy is imported at module load; scipy, matplotlib, openpyxl and statsmodels when a function needs them. Without statsmodels 'lowess' falls back to a quadratic fit, as in SciPlotStudio. Tables are dicts of columns, not data frames. The SciPlotStudio plots with many options (bar dodge/stack, box/violin, heatmap with dendrograms and annotations, volcano labels, XRD reference sticks and phase markers, multi-panel figures, electrochemistry plots) are not ported as plots; their computations are. Auto Tauc window is a heuristic: give fit_range for a reported value. Deliberate deviations from sciplot.py (review #34): fits are computed on centred and scaled x (exact with absolute time stamps), fewer distinct x than parameters gives a fit dict with error and no curve, and no residual degree of freedom gives no band with a warning; volcano drops p-values outside [0, 1] and counts them (invalid_p); pca refuses fewer than 2 complete rows or all-constant columns; binwidth histograms always count the maximum; tauc drops missing points and non-positive wavelengths (keep mask) and flags a window with slope <= 0, bet flags C <= 0 or area <= 0 (admissible, warnings; the numbers are still returned); load_table decodes strictly (encoding= for cp1252 and others), keeps quoted multi-line cells, renames repeated headers E, E.1 as pandas does, refuses rows longer than the header, reads 1e400 as inf, drops empty rows from CSV and XLSX alike; Boolean columns are not taken as numeric y in wide tables; stack_spectra with an empty xlim window raises a ValueError naming the series. Known limit (review #44 R44-14): load_table falls back to a single column when the delimiter cannot be sniffed, so 'x;z\n1;2;3' gives one text column 'x;z' instead of an error; missing trailing values are padded. Show the table read and let the user choose the delimiter.
+Limits: Only numpy is imported at module load; scipy, matplotlib, openpyxl and statsmodels when a function needs them. Without statsmodels 'lowess' falls back to a quadratic fit, as in SciPlotStudio. Tables are dicts of columns, not data frames. The SciPlotStudio plots with many options (bar dodge/stack, box/violin, heatmap with dendrograms and annotations, volcano labels, XRD reference sticks and phase markers, multi-panel figures, electrochemistry plots) are not ported as plots; their computations are. Auto Tauc window is a heuristic: give fit_range for a reported value. Deliberate deviations from sciplot.py (review #34): fits are computed on centred and scaled x (exact with absolute time stamps), fewer distinct x than parameters gives a fit dict with error and no curve, and no residual degree of freedom gives no band with a warning; volcano drops p-values outside [0, 1] and counts them (invalid_p); pca refuses fewer than 2 complete rows or all-constant columns; binwidth histograms always count the maximum; tauc drops missing points and non-positive wavelengths (keep mask) and flags a window with slope <= 0, bet flags C <= 0 or area <= 0 (admissible, warnings; the numbers are still returned); load_table decodes strictly (encoding= for cp1252 and others), keeps quoted multi-line cells, renames repeated headers E, E.1 as pandas does, refuses rows longer than the header, reads 1e400 as inf, drops empty rows from CSV and XLSX alike; Boolean columns are not taken as numeric y in wide tables; stack_spectra with an empty xlim window raises a ValueError naming the series. Known limit (review #44 R44-14): load_table falls back to a single column when the delimiter cannot be sniffed, so 'x;z\n1;2;3' gives one text column 'x;z' instead of an error; missing trailing values are padded. Show the table read and let the user choose the delimiter. fit_line gives the 95 % confidence band of the fitted mean (pointwise), not a prediction interval; its SE is propagated through the inverse triangular factor, so clustered x no longer gives a zero, NaN or inflated band (F-ORA-1). When x values almost coincide (condition number of the scaled design at or above 1/sqrt(eps) = 6.7e7: a quadratic with groups narrower than roughly 1e-8 to 1e-7 of the range) the result carries the warning 'nearly rank-deficient': do not use its band, which can be wrong by orders of magnitude with few points.
 
-Validation: tests/test_sciplot_core.py (27 tests): mean/SD/SE/CI95, linear fit against scipy linregress and the analytic band, exact quadratic, PCA against the eigenvectors of the correlation matrix, ellipse axes, KDE area, clustered blocks, volcano counts, CSV/TSV/XLSX reading and the three table shapes, Savitzky-Golay on a parabola, stacking, BET area and C exact on a BET isotherm, Tauc Eg exact (direct, indirect, eV input), themes, palettes, plots. tests/test_sciplot_reference.py (8 tests, needs pandas, skipped otherwise): identical rcParams for every theme and font, palettes, summary, fit line and band, PCA scores/variance/loadings and ellipses, histogram KDE, heatmap row/column order and values for 9 scale/method pairs, volcano counts, series of the three table shapes, stacked spectra, BET and Tauc results equal to the original sciplot.py; review #34 regressions: linear and quadratic fits at x offsets 0..1.7e9 against exact rational least squares (1e-8) and the drawn curve, rank-deficient and zero-dof fits, invalid p-values, degenerate PCA, binwidth histograms over a grid of 480 cases with no value lost, Tauc with a NaN inside and outside the window (Eg exact) and a negative slope, inadmissible BET, duplicate headers in CSV/TSV/XLSX/long tables, cp1252 refusal and encoding=, ragged rows, quoted line breaks, 1e400, Booleans, empty stack window. The reference suite still matches the original for valid inputs. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
+Validation: tests/test_sciplot_core.py (27 tests): mean/SD/SE/CI95, linear fit against scipy linregress and the analytic band, exact quadratic, PCA against the eigenvectors of the correlation matrix, ellipse axes, KDE area, clustered blocks, volcano counts, CSV/TSV/XLSX reading and the three table shapes, Savitzky-Golay on a parabola, stacking, BET area and C exact on a BET isotherm, Tauc Eg exact (direct, indirect, eV input), themes, palettes, plots. tests/test_sciplot_reference.py (8 tests, needs pandas, skipped otherwise): identical rcParams for every theme and font, palettes, summary, fit line and band, PCA scores/variance/loadings and ellipses, histogram KDE, heatmap row/column order and values for 9 scale/method pairs, volcano counts, series of the three table shapes, stacked spectra, BET and Tauc results equal to the original sciplot.py; review #34 regressions: linear and quadratic fits at x offsets 0..1.7e9 against exact rational least squares (1e-8) and the drawn curve, rank-deficient and zero-dof fits, invalid p-values, degenerate PCA, binwidth histograms over a grid of 480 cases with no value lost, Tauc with a NaN inside and outside the window (Eg exact) and a negative slope, inadmissible BET, duplicate headers in CSV/TSV/XLSX/long tables, cp1252 refusal and encoding=, ragged rows, quoted line breaks, 1e400, Booleans, empty stack window. The reference suite still matches the original for valid inputs. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): tests/test_fit_band_numerics.py: curve and band against exact rational least squares at x offsets 0 to 1.7e9 and for clusters 1e-13 to 1e-3 of the range, refusals, agreement with every copy of SCIPLOT-PLOTS-01, and mutants with the old formula.
 
 Example:
     import matplotlib; matplotlib.use('Agg')
@@ -47,7 +47,7 @@ Example:
 License: MIT: ported from SciPlotStudio (c) 2026 Lê Hoài Phong (sciplot/sciplot.py, commit cde89d0); the pandas layer replaced by plain columns. The upstream MIT license text is included at the end of the header and must stay with the copy.
 
 Sources:
-    components/plotting/sciplot_core.py @ git blob 3102d38c6153e256f03673fd260c8a667d286d70
+    components/plotting/sciplot_core.py @ git blob 046d90f72cba9951fb25fabbe0f589c4ecbf305c
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
 MIT License
@@ -245,11 +245,13 @@ def group_summary(groups: dict, error="sd") -> dict:
 
 def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     """Least-squares 'linear' or 'poly2' fit with the 95 % confidence band of the mean (geom_smooth(method='lm')).
+    The band is the confidence interval of the fitted mean at each x (pointwise), not a prediction interval for new points.
     'lowess' uses statsmodels (frac 0.66) when installed and falls back to 'poly2' otherwise, as SciPlotStudio does.
     -> {kind, beta (highest power first), r2 (linear only), xs, ys, lo, hi, warnings} or None with fewer than 3 points.
     The fit is computed on centred and scaled x (exact also with absolute time stamps; review #34 SP-H1) and beta is
     mapped back to powers of x. Fewer distinct x values than parameters -> {kind, error, beta None, ...} and no curve;
-    no residual degree of freedom (3 points, poly2) -> no band (lo = hi = None) and a warning (SP-M1)."""
+    no residual degree of freedom (3 points, poly2) -> no band (lo = hi = None) and a warning (SP-M1). Nearly coinciding x
+    values (condition number of the centred, scaled design >= 1/sqrt(eps), 6.7e7) -> the result with a warning."""
     from scipy import stats
     xv, yv = np.asarray(x, float), np.asarray(y, float)
     m = np.isfinite(xv) & np.isfinite(yv)
@@ -275,6 +277,7 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
         return dict(none, error="rank-deficient: numerically dependent polynomial columns")
     q, rr = np.linalg.qr(Z)
     bz = np.linalg.solve(rr, q.T @ yv)
+    cond = np.linalg.cond(rr)
     Zs = np.vander((xs - xm) / xsc, deg + 1)
     ys = Zs @ bz
     T = np.zeros((deg + 1, deg + 1))
@@ -285,13 +288,18 @@ def fit_line(x, y, kind="linear", ci=True, n=200) -> dict | None:
     resid = yv - Z @ bz
     nn, p = Z.shape
     warnings = []
+    # least-squares error grows with cond**2 * eps: from cond = 1/sqrt(eps) no digit of the residual or band is assured
+    if cond >= 1 / np.sqrt(np.finfo(float).eps):
+        warnings.append(f"nearly rank-deficient: some x values almost coincide (condition number {cond:.1e}): "
+                        f"the {kind} fit and its confidence band are not reliable")
     lo = hi = None
     if ci and nn - p < 1:
         warnings.append(f"no residual degree of freedom ({nn} points, {p} parameters): no confidence band")
     elif ci:
         s2 = resid @ resid / (nn - p)
-        ri = np.linalg.inv(rr)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Zs, s2 * ri @ ri.T, Zs))
+        # Propagate the inverse factor and take row norms. Forming the covariance ri @ ri.T first squares the
+        # condition number: with clustered x its terms cancel to a zero, negative (NaN) or inflated variance (F-ORA-1).
+        se = np.sqrt(s2) * np.linalg.norm(Zs @ np.linalg.inv(rr), axis=1)
         t = stats.t.ppf(0.975, nn - p)
         lo, hi = ys - t * se, ys + t * se
     sst = ((yv - yv.mean()) ** 2).sum()
