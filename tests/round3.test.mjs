@@ -49,6 +49,23 @@ test('current EC-Lab header: 0 in the first version field, the version in the se
   for (const cut of [R, 3 * R + 5]) { const e = Mpr.parse(new Uint8Array(b.subarray(0, b.length - cut))); assert.equal(e.rows.length, n - Math.ceil(cut / R)); assert.equal(e.rows[0][5], 100); assert.match(e.meta.note, /incomplete/); }
 });
 
+test('IO-C1 impedance of a three-electrode cell: quality indicators, <Ece> and temperature, one-byte and two-byte codes', () => {
+  // [code since EC-Lab 11.50, name]; the older code is 256 less from 217 on
+  const cols = [[32, 'freq/Hz'], [37, 'Re(Z)/Ohm'], [38, '-Im(Z)/Ohm'], [462, 'Temperature/°C'], [471, '<Ece>/V'], [473, 'THD Ewe/%'], [475, 'THD Ece/%'], [478, 'NSD Ece/%'], [481, 'NSR Ece/%']];
+  const n = 40, value = (i, k) => (k ? 10 * k + i / 8 : 1000 - i);
+  for (const old of [false, true]) {
+    const ids = cols.map(c => (old && c[0] > 256 ? c[0] - 256 : c[0])), R = 8 + 4 * cols.length, s0 = old ? 100 : 1007, hdr = old ? 57 : 65, size = s0 + n * R, a = 52 + hdr, b = Buffer.alloc(a + size);
+    b.write('BIO-LOGIC MODULAR FILE\x1a'); b.write('MODULE' + 'VMP data'.padEnd(10) + 'VMP data'.padEnd(25), 52);
+    (old ? [size, 0] : [0xffffffff, size, 0, 11]).forEach((v, k) => b.writeUInt32LE(v, 93 + 4 * k)); b.write('01/01/26', a - 8);
+    b.writeUInt32LE(n, a);
+    if (old) { b[a + 4] = ids.length + 1; [4, ...ids].forEach((v, k) => { b[a + 5 + k] = v; }); } else { b.writeUInt16LE(ids.length + 1, a + 4); [4, ...ids].forEach((v, k) => b.writeUInt16LE(v, a + 6 + 2 * k)); }
+    for (let i = 0; i < n; i++) { b.writeDoubleLE(i, a + s0 + i * R); cols.forEach((c, k) => b.writeFloatLE(value(i, k), a + s0 + i * R + 8 + 4 * k)); }
+    const d = Mpr.parse(new Uint8Array(b));
+    assert.deepEqual(d.header, ['time/s', ...cols.map(c => c[1])]); assert.equal(d.rows.length, n); assert.equal(d.meta.note, '');
+    d.rows.forEach((r, i) => cols.forEach((c, k) => assert.equal(r[k + 1], value(i, k))));
+  }
+});
+
 const csv = (h, gaps = []) => readInstrumentFile('run.csv',
   [h, ...seq(41, i => gaps.includes(i) ? [i, '', ''] : [i, Math.min(i, 40-i)/10, 3])].join('\n'));
 test('IO-H1 consecutive and final omissions', async () => {
