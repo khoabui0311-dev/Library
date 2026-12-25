@@ -1,0 +1,73 @@
+{
+ "what": "Independent solution (pzref.py): Taylor-Hood Q2/Q1 poroelasticity, Q1 ions, linear response; end of a 0.3 s ramp to 10 kPa and 60 s later; mV",
+ "layer": {
+  "charged": {
+   "ramp": 59.8744,
+   "hold": 50.2811,
+   "run": "layer.py n=800 m=64",
+   "coarser": {
+    "ramp": 59.8749,
+    "hold": 50.279
+   }
+  },
+  "neutral": {
+   "ramp": 1.13818,
+   "hold": 1.138145,
+   "run": "layer.py n=400 m=64",
+   "coarser": {
+    "ramp": 1.1383,
+    "hold": 1.138146
+   }
+  },
+  "eutecto": {
+   "ramp": 0.00223847,
+   "hold": -0.00333011,
+   "run": "layer.py n=400 m=64",
+   "coarser": {
+    "ramp": 0.00223279,
+    "hold": -0.00333004
+   }
+  }
+ },
+ "disc": {
+  "charged": {
+   "ramp": 1.06387,
+   "hold": 0.182392,
+   "run": "disc.py charged 3 128",
+   "coarser": {
+    "ramp": 1.06364,
+    "hold": 0.182028
+   }
+  },
+  "neutral": {
+   "ramp": 0.0227564,
+   "hold": 0.0148967,
+   "run": "disc.py neutral 2 128",
+   "coarser": {
+    "ramp": 0.0227544,
+    "hold": 0.0149042
+   }
+  },
+  "eutecto": {
+   "ramp": 0.0978116,
+   "hold": 1.96716e-05,
+   "run": "disc.py eutecto 2 32",
+   "coarser": {
+    "ramp": 0.0975939,
+    "hold": 1.97657e-05
+   }
+  }
+ },
+ "strip": [
+  {
+   "ramp": 0.1865,
+   "hold": 0.1192,
+   "run": "strip.py 1 4"
+  },
+  {
+   "ramp": 0.117254,
+   "hold": 0.128652,
+   "run": "strip.py 1.5 4"
+  }
+ ]
+}
