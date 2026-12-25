@@ -106,6 +106,8 @@ Not changed here, because each needs a decision on the method and not a correcti
   limiting current of the kinetic fit instead of refitting it. The decision needed is which transport-limited reference
   to compare with. Until then, do not read j0 from a curve with a visible current plateau.
 
+> Status December 2026: the points above were closed or made safe in [fix round 5](FIX-ROUND-5.md); its section G lists what is still yours to decide.
+
 ## Next scientific package
 
 DMA N1–N6 of Library #67: N1 repeated crossings on an exact row, N2 decimal hold limits, N3 reported slope range,

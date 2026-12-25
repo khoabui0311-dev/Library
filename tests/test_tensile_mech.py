@@ -276,3 +276,25 @@ def test_repeated_hit_at_same_value_and_holds():
     assert c['residual_strain']['value'] == 0.02 and any('same value' in w for w in c['warnings'])
     assert c['holds'] == [{'first_row': 4, 'last_row': 6, 'duration_s': 10.0}]
     assert value_at([0, 1, 1, 2], [5, 6, 6, 7], 1.0)['value'] == 6.0
+
+
+def test_limits_typed_as_decimals_include_their_own_boundary():
+    """0.025 lies within 0.005 of 0.02; in binary |0.015 − 0.02| > 0.005, which dropped a third of the end rows."""
+    e = [k * 5 / 1000 for k in range(21)]
+    s = [2e9 * x for x in e]
+    for c in range(1, 20):
+        for h in range(1, c + 1):
+            r = tangent_modulus(e, s, strain_center=c * 5 / 1000, half_width=h * 5 / 1000)
+            assert r['n'] == min(20, c + h) - (c - h) + 1, (c, h)
+            assert not r['available'] or r['value'] == pytest.approx(2e9)
+    pct = [k * 0.5 / 100 for k in range(21)]                     # strain converted from per cent
+    assert tangent_modulus(pct, s, strain_center=0.035, half_width=0.015)['n'] == 7
+    assert tangent_modulus([0.01, 0.0149999999, 0.02, 0.0250000001], s[:4], strain_center=0.02, half_width=0.005)['n'] == 1
+    assert observed_yield([0, 1, 2], [0, 10.1, 10.0], min_drop=0.1)['available']
+    assert not observed_yield([0, 1, 2], [0, 10.1, 10.0000001], min_drop=0.1)['available']
+    assert [x['row'] for x in propose_reversals([0, .3, .1, .4], min_amplitude=.2)['reversals']] == [1, 2]
+    assert propose_reversals([0, .3, .1001, .4], min_amplitude=.2)['reversals'] == []
+    cyc = [dict(start=0, peak=1, end=2)]
+    close = lambda end, tol: analyze_cycles([0.1, 1, end], [0, 1, 0], cyc, closure_strain_tolerance=tol)['cycles'][0]['status']
+    assert close(0.4, 0.3) == 'closed' and close(0.4001, 0.3) == 'open'
+    assert close(0.1, 0) == 'closed' and close(math.nextafter(0.1, 1), 0) == 'open', 'a tolerance of 0 means exactly equal'

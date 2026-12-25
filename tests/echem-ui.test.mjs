@@ -2,6 +2,7 @@
 // durability (kpa_echem_basic), oven program (kpa_membrane), load-step program (kpa_piezo), export (kpa_instrument_io).
 // 1. Every block marked "VERBATIM EA a-b" / "VERBATIM PZ a-b" / "VERBATIM Dunn.mjs a-b" is lines a-b of the source,
 //    unchanged. 2. Values recovered from synthetic data, and the wrappers do what the page's inputs do.
+import { unpatch } from './kpa-patch.mjs';
 import { readFileSync } from 'node:fs';
 import * as C from '../components/electrochemistry/cv.mjs';
 import * as B from '../components/electrochemistry/echem-basic.mjs';
@@ -31,7 +32,7 @@ const near = (a, b, tol, m) => ok(Number.isFinite(a) && Math.abs(a - b) <= tol, 
     const re = /\/\* VERBATIM (EA|PZ|Dunn\.mjs) (\d+)-(\d+) \*\/\n([\s\S]*?)\n\/\* end VERBATIM \*\//g;
     for (const m of read(f).matchAll(re)) {
       const want = src[m[1]].slice(+m[2] - 1, +m[3]).join('\n');
-      ok(m[4] === want, `${f}: VERBATIM ${m[1]} ${m[2]}-${m[3]} differs from the source`);
+      ok(unpatch(m[4] + '\n').slice(0, -1) === want, `${f}: VERBATIM ${m[1]} ${m[2]}-${m[3]} differs from the source`);
       blocks++;
     }
   }

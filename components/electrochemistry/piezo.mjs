@@ -1735,19 +1735,37 @@ function detectEvents(t, V, X, { from = 'load', thrL = 5, thrV = 3, win = 2, fir
     return { ...e, dX, include: true };
   }).sort((a, b) => a.ts - b.ts);
   // a step resolved by a few samples: its start is known to about one sample only (review #33 PZ-M2)
-  const warnings = [], dtv = Piezo.dtOf(t);
+  const warnings = [], notes = [], dtv = Piezo.dtOf(t);
   if (mode !== 'manual' && fin(dtv) && list.some(e => e.type !== 'pulse' && !(e.R > 3.5 * dtv)))
     warnings.push(`a load change takes ${mode === 'volt' ? 'an unknown time' : '3 samples or less'}: its start is known to about one sample (${+dtv.toPrecision(3)} s), `
       + 'which biases a rise time shorter than about 20 samples (tau_r +7 % for tau_r = 10 samples on ideal steps); type the event times or sample faster');
-  return { ...raw, list, warnings };
+  // the load is averaged over `avg` samples before a change is timed. A change shorter than 5 windows is read too long:
+  // its 10 % and 90 % points lie in the rounded ends (of relative height window / (2 R)).
+  if (mode === 'load' && fin(dtv)) {
+    const avg = Math.min(31, 2 * Math.round(0.05 / dtv) + 1), w = avg * dtv, short = list.filter(e => e.type !== 'pulse' && e.R > 0 && e.R < 5 * w);
+    raw.avgWindow = w;
+    if (avg > 1 && short.length) notes.push(`${short.length} load change(s) last less than 5 averaging windows (${+w.toPrecision(3)} s each): their duration R is an upper limit, e.g. 0.05 s is read as 0.12 to 0.15 s at 100 samples/s`);
+  }
+  return { ...raw, list, warnings, notes };
 }
 
 /* the response of every event (srcAnalysis + pooled): base 'super' | 'line' | 'mean' | 'auto'; drift 'auto' | 'mean' |
    'line' (super only); pre (s); model 'auto' | 'step' | 'relax' | 'rd' | 'rdp'; weight 'log' | 'lin'; delay (fit a delay).
-   -> [{n, ev, o: {r, sh, F} | null}] in time order (o null for a skipped or unfitted event) */
+   -> [{n, ev, o: {r, sh, F} | null}] in time order (o null for a skipped or unfitted event). sh.vPeak is an average over
+   sh.nAvg samples (up to 21), which lowers a sharp peak (by 10 % for tau_r 50 ms, tau_d 0.3 s at 100 samples/s, more for shorter ones); sh.vTop is the largest
+   single sample in that average, unaveraged, which noise raises. F.peak is calculated for a sudden load (F.peak.basis). */
 function analyzeEvents(t, V, events, { base = 'super', pre = 10, drift = 'auto', model = 'auto', weight = 'log', maxWin = null, delay = false, sig = null, dt = null } = {}) {
   const dtv = fin(dt) ? dt : Piezo.dtOf(t);
   const A = Piezo.analyze(t, V, events.map(e => ({ ...e })), { base, drift, pre, model, weight, maxWin, delay, sig, minPre: 3 * (dtv || 0) });
+  for (const { sh, r, F, ev } of A) {
+    if (sh) {
+      const h = (nAvg => (nAvg - 1) / 2)(sh.nAvg = Math.max(1, Math.min(21, Math.round(r.tt.length / 200) * 2 + 1)));     // as in Piezo.shape
+      let top = NaN;
+      for (let i = Math.max(0, sh.ip - h); i <= Math.min(r.dv.length - 1, sh.ip + h); i++) if (fin(r.dv[i]) && !(Math.abs(top) >= Math.abs(r.dv[i]))) top = r.dv[i];
+      sh.vTop = top;
+    }
+    if (F && F.peak) F.peak.basis = 'sudden load change' + (ev.R > 0 ? `: the fitted response without the ${+ev.R.toPrecision(3)} s of the change, higher and earlier than the curve` : '');
+  }
   return A.map((o, k) => ({ n: k + 1, ev: o.ev, o: o.skipped ? null : o }));
 }
 const peakOf = (r, peak) => (!r.o ? NaN : peak === 'fit' && r.o.F && !r.o.F.error ? r.o.F.peak.v : r.o.sh ? r.o.sh.vPeak : NaN);
@@ -1847,7 +1865,10 @@ function alignLoadLog(tv, V, tm, M, { thrL = 5, win = 2, pre = 10, drift = 'auto
      scales (Δχ² > J0_DCHI2 = 25 on the residual scale, calibrated below, and > 4 on the nominal scale). j0Fit/Rfit retain the unconstrained result.
      The fast interface is also taken as a straight line with its own weighted intercept, not tied to the interpolated
      Eeq (slope 1/R when R is given): j0 is NaN when the fit does not beat that line by the same two margins, and R is
-     then the line's. With lim, a fast interface that does reach a limiting current is not covered by this comparison.
+     then the line's. With lim, the fast interface is also fitted with its own R, limiting currents (anodic and cathodic
+     apart, three electrodes) and equilibrium voltage, in the transport law of the fit; j0 must beat it by the same margins.
+     That fit is in transportLimit {R, ila, ilc, Eeq, dChi2, dChi2Nominal}: exploratory, its R holds any kinetic
+     resistance. A j0 that passes is distinguishable from an instant interface under this law, not proven right.
      When j0 is NaN, the fields named in 'unconstrained' (j0Fit, Rfit, alpha, ba, bc, p, I()...) describe the rejected fit.
      j0Lower is a conservative necessary bound, not a confidence interval.
      It allows any alpha, nonnegative R and finite or infinite limiting current.
@@ -1912,6 +1933,27 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
   const line = { R: 1 / G, ss: G > 0 && fin(G) ? wsum((v, i) => (i - im - G * (v - vm)) ** 2) : Infinity };
   const beats = q => (q.ss - ss0) / s2 > J0_DCHI2 && q.ss - ss0 > 4;
   if (!beats(line) || line.ss < inf.ss) Object.assign(inf, { R: line.R, ss: Math.min(inf.ss, line.ss) });
+  // The same fast interface when a limiting current is fitted: the transport law already chosen with lim and couple, with
+  // R, the equilibrium voltage and the limiting currents of its own (anodic and cathodic apart, where the cell shows
+  // both). Keeping the limiting current of the kinetic fit (above) let a fast interface that reaches its limiting
+  // current look like slow kinetics (open point of #68).
+  let transport = null;
+  if (r.fitL) {
+    const i0 = 1e4 * Math.max(p0.i0, Imax / p0.Ae);       // so large that its own resistance is negligible
+    const two = !r.sym && fin(p0.ila), iR = two ? 3 : 2;
+    const at = q => ({ shift: q[0] / p0.nf, p: { ...p0, i0, R: r.fitR ? Math.abs(q[iR]) * r.Rpol : p0.R, ilc: 10 ** q[1], ila: fin(p0.ila) ? 10 ** q[two ? 2 : 1] : Infinity } });
+    const res = q => { const m = at(q); let prev = NaN; return Uu.map((u, k) => { prev = Piezo.cellI(u - m.shift, m.p, prev); return fin(prev) ? (prev - Iu[k]) / sI[k] : 1e6; }); };
+    // largest current on each side: the starting values lie just above it
+    const c0 = Math.log10(Math.max(...Iu.map(i => (two ? -i : Math.abs(i))), 1e-3 * Imax) / p0.Ae), a0 = Math.log10(Math.max(...Iu, 1e-3 * Imax) / p0.Ae);
+    for (const x of [1.02, 1.6, 10]) for (const y of r.fitR ? [0.3, 0.9] : [0]) {
+      const lx = Math.log10(x), t = Piezo.lm(res, [0, c0 + lx, ...(two ? [a0 + lx] : []), ...(r.fitR ? [y] : [])], { iters: 60 });
+      if (fin(t.ssr) && (!transport || t.ssr < transport.ss)) { const m = at(t.p); transport = { ss: t.ssr, R: m.p.R, ila: m.p.ila, ilc: m.p.ilc, Eeq: r.sym ? m.shift : p0.Eeq + m.shift }; }
+    }
+  }
+  const byTransport = !!transport && !beats(transport) && beats(line);
+  // A straight line that is not beaten stays the description: it needs no limiting current.
+  if (transport && beats(line) && (!beats(transport) || transport.ss < inf.ss)) Object.assign(inf, { R: transport.R, ss: Math.min(inf.ss, transport.ss) });
+  if (transport) out.transportLimit = { R: transport.R, ila: transport.ila, ilc: transport.ilc, Eeq: transport.Eeq, dChi2: (transport.ss - ss0) / s2, dChi2Nominal: transport.ss - ss0 };
   out.dChi2Inf = (inf.ss - ss0) / s2;
   out.dChi2Nominal = inf.ss - ss0;
   // the largest kinetic overpotential (the ohmic drop removed), per electrode for a symmetric cell
@@ -1940,8 +1982,9 @@ function polarizationFit(U, I, { cfg = 'sym', Ae = 1, n = 1, T_C = 25, R = NaN, 
     // The local covariance belongs to the unconstrained fit, not the limit.
     out.se = {};
     warn('j0-undetermined', (sumOnly ? 'The kinetic overpotential stays below RT/nF: only the sum of R and the kinetic resistance is determined, not j0. R is that sum. '
-      : 'Kinetics are unresolved against a fast interface' + (beats(line) ? '. ' : ': a straight line describes the data as well. ') +
-        (!r.fitR ? 'R is the given value. ' : beats(line) ? 'R is the limiting estimate. ' : 'R is the slope of that line. ')) +
+      : 'Kinetics are unresolved against a fast interface' + (byTransport ? ' that reaches a limiting current: transport and R alone describe the data as well. '
+        : beats(line) ? '. ' : ': a straight line describes the data as well. ') +
+        (!r.fitR ? 'R is the given value. ' : byTransport ? 'R belongs to that description and holds any kinetic resistance. ' : beats(line) ? 'R is the limiting estimate. ' : 'R is the slope of that line. ')) +
       (lower ? 'j0Lower is a conservative current-envelope bound in A cm-2. ' : 'No positive bound is resolved. ') +
       'j0Fit, Rfit, alpha, ba, bc, p and I() are the unconstrained fit, not results.');
   }

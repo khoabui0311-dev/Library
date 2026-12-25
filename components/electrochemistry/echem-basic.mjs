@@ -128,8 +128,12 @@ function drift(t, y, from = 0) {
 function cell(jIn, UIn, opts = {}) {
   const pts = [];
   for (let k = 0; k < jIn.length; k++) if (Number.isFinite(jIn[k]) && Number.isFinite(UIn[k]) && Math.abs(jIn[k]) > 0) pts.push({ j: Math.abs(jIn[k]), U: UIn[k] });
+  /* KPA PATCH EC-S1 { */
   pts.sort((a, b) => a.j - b.j);
+  // |j| is used, so one curve must have one sign: folding both branches together would mix two processes
+  { const s = jIn.filter((x, k) => Number.isFinite(x) && Number.isFinite(UIn[k]) && x !== 0); if (s.some(x => x > 0) && s.some(x => x < 0)) return { error: 'the current has both signs: give one branch of the curve' }; }
   if (pts.length < 4) return { error: 'needs at least 4 points with current' };
+  /* } KPA PATCH EC-S1 was: ["  pts.sort((a, b) => a.j - b.j);", "  if (pts.length < 4) return { error: 'needs at least 4 points with current' };"] */
   const hfr = opts.hfr > 0 ? opts.hfr : 0, Erev = Number.isFinite(opts.Erev) ? opts.Erev : 1.229;
   const j = pts.map(p => p.j), U = pts.map(p => p.U), Uf = pts.map(p => p.U - p.j * hfr);
   const jmax = j[j.length - 1];
@@ -158,6 +162,18 @@ const ErevT = (E25, Etn, Tc) => (Number.isFinite(Etn) && Number.isFinite(Tc) ? E
 /* molar flow of a feed: gas in sccm (0 °C, 1 atm), liquid in mL min⁻¹ at c mol L⁻¹; mol s⁻¹ */
 const feedMol = (flow, conc, gas) => (gas ? flow / (22414 * 60) : flow * 1e-3 * conc / 60);
 /* ---------- end VERBATIM ---------- */
+
+/* E_rev at T_C (°C) with its conditions: ErevT, but nothing outside them. E25 and Etn (V) are the 25 °C values for liquid
+   water and gases at 1 bar, taken with constant ΔH and ΔS, so 0 to 100 °C. -> {valid, E (V, NaN when not valid), E25, T_C,
+   corrected, reason, basis}. Without Etn only 25 °C is known: E is NaN elsewhere and E25 stays available. */
+function reversibleVoltage(E25, Etn, T_C) {
+  const out = { valid: false, E: NaN, E25, T_C, corrected: false, reason: null, basis: 'liquid water, gases at 1 bar, constant ΔH and ΔS from their 25 °C values' };
+  if (!Number.isFinite(E25) || !Number.isFinite(T_C)) return { ...out, reason: 'E25 and the temperature must be numbers' };
+  if (T_C < 0 || T_C > 100) return { ...out, reason: `${T_C} °C is outside 0 to 100 °C, where the tabulated voltages for liquid water hold; give the reversible voltage of your cell` };
+  if (T_C === 25) return { ...out, valid: true, E: E25 };
+  if (!Number.isFinite(Etn)) return { ...out, reason: `E_tn is not known, so the 25 °C value cannot be corrected to ${T_C} °C` };
+  return { ...out, valid: true, E: ErevT(E25, Etn, T_C), corrected: true };
+}
 
 /* Reference electrodes: [key, name, short label, E vs SHE at 25 °C (V)] (Thuan V3 REFS; same values in SciPlotStudio). */
 const REFERENCE_ELECTRODES = Object.freeze([
@@ -262,7 +278,7 @@ function polarization(E, j, { dir, Eeq, targets = [10], eta = 0.3, tafelRange = 
    adapters between them (EC, Dunn.toNum, Charts.fmtNum) give those functions the names they use in the page. */
 function ecUI() {
   const S = {};
-  const EC = { F, drift, cell, kWhPerKg, ErevT, feedMol };
+  const EC = { F, drift, cell, kWhPerKg, ErevT, reversibleVoltage, feedMol };
   const Dunn = (() => {
 /* VERBATIM Dunn.mjs 5-14 */
   const NUM_RE = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/;
@@ -422,7 +438,13 @@ function ecUI() {
   function cellAuto(full = true) {
     const c = sideOf('cat'), a = sideOf('an'), tg = S.cell.target === 'an' ? a : c;
     if (full) { S.cell.Etn = Number.isFinite(a.Etn) && Number.isFinite(c.Etn) ? +(a.Etn - c.Etn).toFixed(3) : null; S.cell.n = tg.n; S.cell.M = tg.M; }
-    if (Number.isFinite(a.Eeq) && Number.isFinite(c.Eeq)) S.cell.Erev = +EC.ErevT(a.Eeq - c.Eeq, S.cell.Etn, S.cell.T).toFixed(4);
+    /* KPA PATCH EC-S2 { */
+    if (Number.isFinite(a.Eeq) && Number.isFinite(c.Eeq)) {
+      // outside 0 to 100 °C nothing is filled in; without E_tn the 25 °C value stays and cellEquations says so
+      const v = EC.reversibleVoltage(a.Eeq - c.Eeq, S.cell.Etn, Number.isFinite(S.cell.T) ? S.cell.T : 25);
+      S.cell.Erev = v.valid ? +v.E.toFixed(4) : S.cell.T >= 0 && S.cell.T <= 100 ? +v.E25.toFixed(4) : null;
+    }
+    /* } KPA PATCH EC-S2 was: ["    if (Number.isFinite(a.Eeq) && Number.isFinite(c.Eeq)) S.cell.Erev = +EC.ErevT(a.Eeq - c.Eeq, S.cell.Etn, S.cell.T).toFixed(4);"] */
     else if (full) S.cell.Erev = null;          // a product without a tabulated E_eq: E_rev has to be typed
   }
   const clearCurveFE = () => S.cell.ds.forEach(d => { d.fe = null; });   // per-curve FE values belong to the counted product
@@ -515,7 +537,10 @@ function ecUI() {
     const x = plain ? 'x' : '×', g = cellCfg(), L = [];
     if (g.c.eq) L.push(`Cathode: ${g.c.eq} (E_eq = ${f3(g.c.Eeq)} V vs RHE)`);
     if (g.a.eq) L.push(`Anode: ${g.a.eq} (E_eq = ${f3(g.a.Eeq)} V vs RHE)`);
-    if (g.E25 !== null) L.push(`E_rev = E_eq,anode − E_eq,cathode = ${f3(g.E25)} V at 25 °C${Number.isFinite(S.cell.T) && g.Etn !== null ? `; E_rev(T) = E_rev − (E_tn − E_rev)(T − 25) / 298.15 = ${f3(EC.ErevT(g.E25, g.Etn, S.cell.T))} V at ${S.cell.T} °C` : ''}`);
+    /* KPA PATCH EC-S3 { */
+    const rv = g.E25 !== null && Number.isFinite(S.cell.T) ? EC.reversibleVoltage(g.E25, g.Etn, S.cell.T) : null;
+    if (g.E25 !== null) L.push(`E_rev = E_eq,anode − E_eq,cathode = ${f3(g.E25)} V at 25 °C${rv && !rv.valid ? `; not corrected: ${rv.reason}` : Number.isFinite(S.cell.T) && g.Etn !== null ? `; E_rev(T) = E_rev − (E_tn − E_rev)(T − 25) / 298.15 = ${f3(EC.ErevT(g.E25, g.Etn, S.cell.T))} V at ${S.cell.T} °C` : ''}`);
+    /* } KPA PATCH EC-S3 was: ["    if (g.E25 !== null) L.push(`E_rev = E_eq,anode − E_eq,cathode = ${f3(g.E25)} V at 25 °C${Number.isFinite(S.cell.T) && g.Etn !== null ? `; E_rev(T) = E_rev − (E_tn − E_rev)(T − 25) / 298.15 = ${f3(EC.ErevT(g.E25, g.Etn, S.cell.T))} V at ${S.cell.T} °C` : ''}`);"] */
     L.push(`U = E_rev + η_kinetic + j ${x} HFR + η_mass transport`, `η_kinetic = a + b log10 j, fitted on U − j ${x} HFR − E_rev at low current density`);
     if (g.water) L.push(`Energy efficiency = 1.481 V ${x} FE / U (HHV) or E_rev ${x} FE / U (Gibbs)`);
     else if (g.Erev > 0) L.push(`Energy efficiency = E_rev ${x} FE / U (Gibbs)${g.Etn > 0 ? ` or E_tn ${x} FE / U (enthalpy, E_tn = ${f3(g.Etn)} V)` : ''}`);
@@ -656,7 +681,7 @@ class Electrolyzer {
 }
 
 export {
-  F, Rg, linfit, interp, branch, atCurrent, atOverpotential, tafel, cdl, drift, cell, kWhPerKg, ErevWater, ErevT, feedMol,
+  F, Rg, linfit, interp, branch, atCurrent, atOverpotential, tafel, cdl, drift, cell, kWhPerKg, ErevWater, ErevT, reversibleVoltage, feedMol,
   REFERENCE_ELECTRODES, REACTIONS, refPotential, rheOffset, toRHE, rheEquation, iRCorrect, ecsa, activity, reaction, polarization,
   ecUI, stability, faradaicEfficiency, Electrolyzer,
 };

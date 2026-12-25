@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from dma_protocols import ProtocolError, frequency_arrhenius, hold_analysis, value_at
+from dma_protocols import ProtocolError, frequency_arrhenius, hold_analysis, unique_ids, value_at
 
 R = 8.314462618
 
@@ -192,3 +192,104 @@ def test_hold_zero_reference_withholds_normalisation():
                       time_unit='s', signal='tan_delta', start=0, duration=2, reference_time=0, method='exact_row')
     assert not r['reference']['valid'] and 'not positive' in r['reference']['reason']
     assert r['series'][1]['retention_percent'] is None and r['signal_unit'] == '1'
+
+
+# ------------------------------------------------------------------ review of PR #59, N1–N6 (comment 8008796712)
+
+LIN = dict(method='linear_consecutive')
+
+
+def test_n1_a_measured_row_does_not_hide_other_crossings():
+    y = [0, 1, 2, 3, 4, 5]
+    r = value_at([0, 10, 20, 5, 15, 25], y, 10, row_ids=ids(6), max_step=20, **LIN)
+    assert not r['valid'] and r['value'] is None and 'crossed 3 times' in r['reason']
+    # the same with a crossing that a gap, a missing value or a missing x would hide
+    r = value_at([0, 10, 20, 5], y[:4], 10, row_ids=ids(4), max_step=10, **LIN)
+    assert not r['valid'] and 'crossed 2 times' in r['reason']
+    r = value_at([0, 10, 20, 5], [0, 1, 2, None], 10, row_ids=ids(4), max_step=20, **LIN)
+    assert not r['valid']
+    r = value_at([0, 10, 20, None, 5], y[:5], 10, row_ids=ids(5), max_step=20, **LIN)
+    assert not r['valid'] and 'line-4–line-6' in r['reason']
+    r = value_at([0, 20, None, 5], y[:4], 10, row_ids=ids(4), max_step=20, **LIN)      # one bracket, one hidden
+    assert not r['valid'] and 'also crossed elsewhere' in r['reason']
+    # controls: one pass, a turning point at the target, a missing x that hides nothing
+    assert value_at([0, 10, 20], y[:3], 10, row_ids=ids(3), max_step=20, **LIN)['value'] == 1
+    assert value_at([0, 10, 5], y[:3], 10, row_ids=ids(3), max_step=20, **LIN)['value'] == 1
+    assert value_at([0, 10, None, 20], y[:4], 10, row_ids=ids(4), max_step=20, **LIN)['value'] == 1
+    assert value_at([0, None, 8, 12], y[:4], 10, row_ids=ids(4), max_step=20, **LIN)['value'] == 2.5
+    # exact_row asks for the measured row: it is kept, and the other crossings are listed
+    r = value_at([0, 10, 20, 5, 15, 25], y, 10, row_ids=ids(6), method='exact_row')
+    assert r['valid'] and r['value'] == 1 and r['also_crossed'] == [['line-4', 'line-5'], ['line-5', 'line-6']]
+    assert 'also_crossed' not in value_at([0, 10, 20], y[:3], 10, row_ids=ids(3), method='exact_row')
+
+
+def _hold(t, start, duration, unit='min', **kw):
+    kw = {'reference_time': start, 'method': 'exact_row', **kw}
+    return hold_analysis(t, {'storage': {'values': [2.0 - 0.01 * k for k in range(len(t))], 'unit': 'MPa'}},
+                         row_ids=ids(len(t)), time_unit=unit, signal='storage', start=start, duration=duration, **kw)
+
+
+def test_n2_decimal_limits_keep_the_last_row():
+    r = _hold([0.1, 2.1, 4.2, 4.3], 0.1, 4.1, slope_interval=[0.1, 4.2], evaluation_times=[4.2])
+    assert r['hold']['n_rows'] == 3 and r['hold']['row_end'] == 'line-4'
+    assert r['end_of_hold']['valid'] and r['evaluations'][0]['valid'] and r['slope']['valid'] and r['slope']['n'] == 3
+    lost = 0
+    for unit in ('s', 'min', 'h'):
+        for i in range(0, 60):
+            for d in range(1, 56):
+                a, z = i / 10, (i + d) / 10
+                h = _hold([a, z, (i + d + 1) / 10], a, d / 10, unit=unit)
+                lost += h['hold']['n_rows'] != 2 or not h['end_of_hold']['valid']
+    assert lost == 0
+    # a row beyond the limit by the last decimal stays outside
+    assert _hold([0.1, 4.2, 4.2000000001], 0.1, 4.1)['hold']['n_rows'] == 2
+
+
+def test_n2_a_step_equal_to_the_limit_is_not_a_gap():
+    t = [k / 10 for k in range(60)]
+    r = _hold(t, 0, 5.9, method='linear_consecutive', max_step=0.1, evaluation_times=[4.15])
+    assert r['diagnostics']['gaps'] == [] and r['evaluations'][0]['valid']
+    thirds = [k / 3 for k in range(60)]                      # times converted before: no short decimal exists
+    assert _hold(thirds, 0, 19, method='linear_consecutive', max_step=1 / 3)['diagnostics']['gaps'] == []
+    r = _hold([0, 1, 2.0000001], 0, 3, method='linear_consecutive', max_step=1, evaluation_times=[1.5])
+    assert len(r['diagnostics']['gaps']) == 1 and not r['evaluations'][0]['valid']
+
+
+def test_n3_slope_states_the_part_that_was_measured():
+    r = _hold([0, 60, 120, 3601], 0, 3600, unit='s', slope_interval=[0, 3600])['slope']
+    assert r['n'] == 3 and r['interval_s'] == [0, 3600] and r['covered_s'] == [0, 120] and not r['covers_interval']
+    assert any('cover 0 to 120 s of the requested 0 to 3600 s' in w for w in r['warnings'])
+    full = _hold([0, 1, 2, 3], 0, 3, slope_interval=[3, 0])['slope']
+    assert full['covers_interval'] and full['covered_s'] == [0, 180] and full['warnings'] == []
+    # a missing value at the end shortens the covered part
+    r = hold_analysis([0, 1, 2, 3], {'e': {'values': [4, 3, 2, None], 'unit': 'Pa'}}, row_ids=ids(4), time_unit='s',
+                      signal='e', start=0, duration=3, reference_time=0, method='exact_row', slope_interval=[0, 3])['slope']
+    assert r['covered_s'] == [0, 2] and r['rows_without_value'] == ['line-5'] and not r['covers_interval']
+    with pytest.raises(ProtocolError, match='two times'):
+        _hold([0, 1, 2, 3], 0, 3, slope_interval=[0, 1, 3])
+
+
+def test_n4_one_sample_is_not_two_replicates():
+    assert unique_ids(['a', 'b', 3]) == ['a', 'b', '3']
+    for bad in (['a', 'b', 'a'], ['1', 1], ['a', ''], ['a', None], 'ab'):
+        with pytest.raises(ProtocolError):
+            unique_ids(bad)
+    with pytest.raises(ProtocolError, match='repeated: a'):
+        frequency_arrhenius([1, 3, 10], synthetic_tg([1, 3, 10]), frequency_unit='Hz', temperature_unit='°C',
+                            labels=['a', 'a', 'b'])
+
+
+def test_n6_different_windows_or_definitions_are_named_not_refused():
+    f = [1, 3, 10, 30]
+    kw = dict(frequency_unit='Hz', temperature_unit='°C', labels=['a', 'b', 'c', 'd'])
+    same = [{'definition': 'tan δ peak', 'low': 40, 'high': 90}] * 4
+    plain = frequency_arrhenius(f, synthetic_tg(f), **kw)
+    r = frequency_arrhenius(f, synthetic_tg(f), choices=same, **kw)
+    assert r['differing_choices'] == [] and r['choices'] == same and r['warnings'] == plain['warnings']
+    assert plain['choices'] is None and plain['differing_choices'] is None
+    moved = same[:2] + [{'definition': 'tan δ peak', 'low': 50, 'high': 100}, {'definition': 'tan δ peak', 'low': 40}]
+    r = frequency_arrhenius(f, synthetic_tg(f), choices=moved, **kw)
+    assert r['valid'] and r['value'] == plain['value'] and r['differing_choices'] == ['low', 'high']
+    assert any('c: 50, 100; d: 40, not given' in w for w in r['warnings'])
+    with pytest.raises(ProtocolError, match='one dict per point'):
+        frequency_arrhenius(f, synthetic_tg(f), choices=same[:3], **kw)

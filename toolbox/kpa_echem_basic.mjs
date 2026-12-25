@@ -12,7 +12,7 @@
  *     polarization(E, j, {dir, Eeq, targets=[10], eta=0.3, tafelRange={lo, hi}}) -> {at, jAtEta, tafel}
  *     atCurrent(E, j, dir, jt, Eeq) / atOverpotential(E, j, dir, eta, Eeq) / tafel(E, j, dir, Eeq, {lo, hi})
  *     cdl(sets=[{v (V/s), E, j}], Em) -> {C, c0, r2, pts}; ecsa(Cdl, {Cs=0.040, area}) -> {RF, ECSA}; activity(jEta, {load, RF, n, sites})
- *     cell(j_Acm2, U, {hfr, Erev, lo, hi}) -> polarization breakdown; kWhPerKg(U, FE, n, M); ErevWater(Tc); ErevT(E25, Etn, Tc); feedMol(flow, conc, gas); drift(t, y, from)
+ *     cell(j_Acm2, U, {hfr, Erev, lo, hi}) -> polarization breakdown; kWhPerKg(U, FE, n, M); ErevWater(Tc); ErevT(E25, Etn, Tc) (formula only); reversibleVoltage(E25, Etn, Tc) -> {E, E25, valid, corrected, reason}; feedMol(flow, conc, gas); drift(t, y, from)
  *     linfit(x, y), interp(xs, ys, x) helpers
  *     stability(tests, {kind: 'E'|'I', ut, uy, from (h)}) -> {res: [{d, r: drift}], E} (stbCompute); faradaicEfficiency(rows [{prod, n, amt µmol, q C}]) -> {rows with fe and share, total, note}
  *     new Electrolyzer(type='water'|'ammonia'|'urea'|'methanol'|'hydrazine'|'co2'|'nitrate'|'h2o2'|'custom'): setType, setReaction(side, R), setProduct(side, P), setProductName, setFE, setFeed(side, {flow, conc}), setTarget, setN, setM, setErev, setEtn, setTemperature, setReference(curve id|'const'), setUref, setArea, setRange, setTargets({j, U}), setUnits({x, v}), addCurve({x, y, hfr, fe, name}) -> id; analyze() -> {res, ok, ref, g, merits (kwh, rate, effG, effH, spc, save...), columns, table, equations}; durability(tests, {ut, uv, from}) -> {res with kWhStart/kWhEnd}; ecUI() gives the page functions on a fresh state
@@ -21,9 +21,9 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: E must already be in V; j in one consistent unit (mA cm-2 for activity/ECSA units). RHE conversion uses 0.0591 V per pH (25 C) and tabulated reference potentials at 25 C. Tafel auto window picks the most linear decade below half the highest current; check r2 and the window, or pass lo/hi. alpha assumes 298.15 K. cdl needs CVs in a non-faradaic window that cross Em. No cycle/sweep selection: pass one sweep (see the CV tools when available). Not independently validated against instrument software. Electrolyzer and stability come from the page's UI code: the setters do what its inputs do (values out of range fall back as there), file loading and the plots are not included. Review #41 UI-02 (fix round 2): the API refuses with RangeError what the page silently puts back: setFE outside (0, 100] or not a number, addCurve fe outside (0, 100] or a negative hfr, a voltage unit other than V or mV (setUnits v, durability uv), a time unit other than s, min or h (durability and stability ut). Review #27 L6 (documented): the automatic Tafel window is 0.4 to 1 decade wide (w = min(1, max(0.4, 0.6 x span))), not always a full decade as the block's comment says; rheEquation prints "+ -0.100 V" in its middle term for a negative reference potential (as the source does; the final offset is signed correctly).
+ * Limits: E must already be in V; j in one consistent unit (mA cm-2 for activity/ECSA units). RHE conversion uses 0.0591 V per pH (25 C) and tabulated reference potentials at 25 C. Tafel auto window picks the most linear decade below half the highest current; check r2 and the window, or pass lo/hi. alpha assumes 298.15 K. cdl needs CVs in a non-faradaic window that cross Em. No cycle/sweep selection: pass one sweep (see the CV tools when available). Not independently validated against instrument software. Electrolyzer and stability come from the page's UI code: the setters do what its inputs do (values out of range fall back as there), file loading and the plots are not included. Review #41 UI-02 (fix round 2): the API refuses with RangeError what the page silently puts back: setFE outside (0, 100] or not a number, addCurve fe outside (0, 100] or a negative hfr, a voltage unit other than V or mV (setUnits v, durability uv), a time unit other than s, min or h (durability and stability ut). Review #27 L6 (documented): the automatic Tafel window is 0.4 to 1 decade wide (w = min(1, max(0.4, 0.6 x span))), not always a full decade as the block's comment says; rheEquation prints "+ -0.100 V" in its middle term for a negative reference potential (as the source does; the final offset is signed correctly). Fix round 5: cell refuses currents of both signs; reversibleVoltage(E25, Etn, T) corrects E_rev only from 0 to 100 C (liquid water) and only with a known E_tn, otherwise NaN with a reason.
  *
- * Validation: tests/echem-basic.test.mjs (Node, 73 checks): VERBATIM block identical to Thuan's EC module; reference electrodes and reaction table equal the tables in the original V3 HTML; electrode values equal SciPlotStudio REF_ELECTRODES; Tafel slope 30 mV/dec, j0, eta@10, Cdl 2 mF cm-2 and cell Tafel slope recovered from synthetic data; results equal Thuan's EC functions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Electrolyzer: E_rev at 80 °C from E_tn, Tafel slope, ohmic loss and U of a PEM curve, kWh/kg H2, HHV efficiency, degradation 10 µV/h after break-in; ammonia cell saving against the OER reference, NH3 single-pass conversion, constant reference; CO2 product change clears curve FE and resets E_rev; custom product needs E_rev; currents need the area. Stability drift in mV/h with minutes and mV, current retention; FE = n F amount / Q, shares and the 95/102% notes. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md.
+ * Validation: tests/echem-basic.test.mjs (Node, 73 checks): VERBATIM block identical to Thuan's EC module; reference electrodes and reaction table equal the tables in the original V3 HTML; electrode values equal SciPlotStudio REF_ELECTRODES; Tafel slope 30 mV/dec, j0, eta@10, Cdl 2 mF cm-2 and cell Tafel slope recovered from synthetic data; results equal Thuan's EC functions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Electrolyzer: E_rev at 80 °C from E_tn, Tafel slope, ohmic loss and U of a PEM curve, kWh/kg H2, HHV efficiency, degradation 10 µV/h after break-in; ammonia cell saving against the OER reference, NH3 single-pass conversion, constant reference; CO2 product change clears curve FE and resets E_rev; custom product needs E_rev; currents need the area. Stability drift in mV/h with minutes and mV, current retention; FE = n F amount / Q, shares and the 95/102% notes. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md. Fix round 5 (docs/FIX-ROUND-5.md; independent review pending): tests/round5.test.mjs: temperature range, unknown E_tn, both signs, with mutants.
  *
  * Example:
  *     import {reaction, rheOffset, iRCorrect, polarization, cdl, ecsa, Electrolyzer, kWhPerKg} from './kpa_echem_basic.mjs';
@@ -45,7 +45,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and UI tables). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking. Reference electrode values also match SciPlotStudio (Le Hoai Phong, MIT); no SciPlotStudio code is copied.
  *
  * Sources:
- *     components/electrochemistry/echem-basic.mjs @ git blob ec26f15cb8bfd67b695c60faa0cc085b49c9a3c7
+ *     components/electrochemistry/echem-basic.mjs @ git blob 377a8fe9affd94b71b9456086f853f18d1c72596
  */
 // KPA-ECHEM-BASIC-01: electrocatalysis basics (potential scale, iR, LSV metrics, Tafel, Cdl/ECSA, cell, drift).
 // Ported from Thuan PHAM, electrochemical-analysis V3 (module EC and the UI functions REFS, rheEquation,
@@ -177,8 +177,12 @@ function drift(t, y, from = 0) {
 function cell(jIn, UIn, opts = {}) {
   const pts = [];
   for (let k = 0; k < jIn.length; k++) if (Number.isFinite(jIn[k]) && Number.isFinite(UIn[k]) && Math.abs(jIn[k]) > 0) pts.push({ j: Math.abs(jIn[k]), U: UIn[k] });
+  /* KPA PATCH EC-S1 { */
   pts.sort((a, b) => a.j - b.j);
+  // |j| is used, so one curve must have one sign: folding both branches together would mix two processes
+  { const s = jIn.filter((x, k) => Number.isFinite(x) && Number.isFinite(UIn[k]) && x !== 0); if (s.some(x => x > 0) && s.some(x => x < 0)) return { error: 'the current has both signs: give one branch of the curve' }; }
   if (pts.length < 4) return { error: 'needs at least 4 points with current' };
+  /* } KPA PATCH EC-S1 was: ["  pts.sort((a, b) => a.j - b.j);", "  if (pts.length < 4) return { error: 'needs at least 4 points with current' };"] */
   const hfr = opts.hfr > 0 ? opts.hfr : 0, Erev = Number.isFinite(opts.Erev) ? opts.Erev : 1.229;
   const j = pts.map(p => p.j), U = pts.map(p => p.U), Uf = pts.map(p => p.U - p.j * hfr);
   const jmax = j[j.length - 1];
@@ -207,6 +211,18 @@ const ErevT = (E25, Etn, Tc) => (Number.isFinite(Etn) && Number.isFinite(Tc) ? E
 /* molar flow of a feed: gas in sccm (0 °C, 1 atm), liquid in mL min⁻¹ at c mol L⁻¹; mol s⁻¹ */
 const feedMol = (flow, conc, gas) => (gas ? flow / (22414 * 60) : flow * 1e-3 * conc / 60);
 /* ---------- end VERBATIM ---------- */
+
+/* E_rev at T_C (°C) with its conditions: ErevT, but nothing outside them. E25 and Etn (V) are the 25 °C values for liquid
+   water and gases at 1 bar, taken with constant ΔH and ΔS, so 0 to 100 °C. -> {valid, E (V, NaN when not valid), E25, T_C,
+   corrected, reason, basis}. Without Etn only 25 °C is known: E is NaN elsewhere and E25 stays available. */
+function reversibleVoltage(E25, Etn, T_C) {
+  const out = { valid: false, E: NaN, E25, T_C, corrected: false, reason: null, basis: 'liquid water, gases at 1 bar, constant ΔH and ΔS from their 25 °C values' };
+  if (!Number.isFinite(E25) || !Number.isFinite(T_C)) return { ...out, reason: 'E25 and the temperature must be numbers' };
+  if (T_C < 0 || T_C > 100) return { ...out, reason: `${T_C} °C is outside 0 to 100 °C, where the tabulated voltages for liquid water hold; give the reversible voltage of your cell` };
+  if (T_C === 25) return { ...out, valid: true, E: E25 };
+  if (!Number.isFinite(Etn)) return { ...out, reason: `E_tn is not known, so the 25 °C value cannot be corrected to ${T_C} °C` };
+  return { ...out, valid: true, E: ErevT(E25, Etn, T_C), corrected: true };
+}
 
 /* Reference electrodes: [key, name, short label, E vs SHE at 25 °C (V)] (Thuan V3 REFS; same values in SciPlotStudio). */
 const REFERENCE_ELECTRODES = Object.freeze([
@@ -311,7 +327,7 @@ function polarization(E, j, { dir, Eeq, targets = [10], eta = 0.3, tafelRange = 
    adapters between them (EC, Dunn.toNum, Charts.fmtNum) give those functions the names they use in the page. */
 function ecUI() {
   const S = {};
-  const EC = { F, drift, cell, kWhPerKg, ErevT, feedMol };
+  const EC = { F, drift, cell, kWhPerKg, ErevT, reversibleVoltage, feedMol };
   const Dunn = (() => {
 /* VERBATIM Dunn.mjs 5-14 */
   const NUM_RE = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/;
@@ -471,7 +487,13 @@ function ecUI() {
   function cellAuto(full = true) {
     const c = sideOf('cat'), a = sideOf('an'), tg = S.cell.target === 'an' ? a : c;
     if (full) { S.cell.Etn = Number.isFinite(a.Etn) && Number.isFinite(c.Etn) ? +(a.Etn - c.Etn).toFixed(3) : null; S.cell.n = tg.n; S.cell.M = tg.M; }
-    if (Number.isFinite(a.Eeq) && Number.isFinite(c.Eeq)) S.cell.Erev = +EC.ErevT(a.Eeq - c.Eeq, S.cell.Etn, S.cell.T).toFixed(4);
+    /* KPA PATCH EC-S2 { */
+    if (Number.isFinite(a.Eeq) && Number.isFinite(c.Eeq)) {
+      // outside 0 to 100 °C nothing is filled in; without E_tn the 25 °C value stays and cellEquations says so
+      const v = EC.reversibleVoltage(a.Eeq - c.Eeq, S.cell.Etn, Number.isFinite(S.cell.T) ? S.cell.T : 25);
+      S.cell.Erev = v.valid ? +v.E.toFixed(4) : S.cell.T >= 0 && S.cell.T <= 100 ? +v.E25.toFixed(4) : null;
+    }
+    /* } KPA PATCH EC-S2 was: ["    if (Number.isFinite(a.Eeq) && Number.isFinite(c.Eeq)) S.cell.Erev = +EC.ErevT(a.Eeq - c.Eeq, S.cell.Etn, S.cell.T).toFixed(4);"] */
     else if (full) S.cell.Erev = null;          // a product without a tabulated E_eq: E_rev has to be typed
   }
   const clearCurveFE = () => S.cell.ds.forEach(d => { d.fe = null; });   // per-curve FE values belong to the counted product
@@ -564,7 +586,10 @@ function ecUI() {
     const x = plain ? 'x' : '×', g = cellCfg(), L = [];
     if (g.c.eq) L.push(`Cathode: ${g.c.eq} (E_eq = ${f3(g.c.Eeq)} V vs RHE)`);
     if (g.a.eq) L.push(`Anode: ${g.a.eq} (E_eq = ${f3(g.a.Eeq)} V vs RHE)`);
-    if (g.E25 !== null) L.push(`E_rev = E_eq,anode − E_eq,cathode = ${f3(g.E25)} V at 25 °C${Number.isFinite(S.cell.T) && g.Etn !== null ? `; E_rev(T) = E_rev − (E_tn − E_rev)(T − 25) / 298.15 = ${f3(EC.ErevT(g.E25, g.Etn, S.cell.T))} V at ${S.cell.T} °C` : ''}`);
+    /* KPA PATCH EC-S3 { */
+    const rv = g.E25 !== null && Number.isFinite(S.cell.T) ? EC.reversibleVoltage(g.E25, g.Etn, S.cell.T) : null;
+    if (g.E25 !== null) L.push(`E_rev = E_eq,anode − E_eq,cathode = ${f3(g.E25)} V at 25 °C${rv && !rv.valid ? `; not corrected: ${rv.reason}` : Number.isFinite(S.cell.T) && g.Etn !== null ? `; E_rev(T) = E_rev − (E_tn − E_rev)(T − 25) / 298.15 = ${f3(EC.ErevT(g.E25, g.Etn, S.cell.T))} V at ${S.cell.T} °C` : ''}`);
+    /* } KPA PATCH EC-S3 was: ["    if (g.E25 !== null) L.push(`E_rev = E_eq,anode − E_eq,cathode = ${f3(g.E25)} V at 25 °C${Number.isFinite(S.cell.T) && g.Etn !== null ? `; E_rev(T) = E_rev − (E_tn − E_rev)(T − 25) / 298.15 = ${f3(EC.ErevT(g.E25, g.Etn, S.cell.T))} V at ${S.cell.T} °C` : ''}`);"] */
     L.push(`U = E_rev + η_kinetic + j ${x} HFR + η_mass transport`, `η_kinetic = a + b log10 j, fitted on U − j ${x} HFR − E_rev at low current density`);
     if (g.water) L.push(`Energy efficiency = 1.481 V ${x} FE / U (HHV) or E_rev ${x} FE / U (Gibbs)`);
     else if (g.Erev > 0) L.push(`Energy efficiency = E_rev ${x} FE / U (Gibbs)${g.Etn > 0 ? ` or E_tn ${x} FE / U (enthalpy, E_tn = ${f3(g.Etn)} V)` : ''}`);
@@ -705,7 +730,7 @@ class Electrolyzer {
 }
 
 export {
-  F, Rg, linfit, interp, branch, atCurrent, atOverpotential, tafel, cdl, drift, cell, kWhPerKg, ErevWater, ErevT, feedMol,
+  F, Rg, linfit, interp, branch, atCurrent, atOverpotential, tafel, cdl, drift, cell, kWhPerKg, ErevWater, ErevT, reversibleVoltage, feedMol,
   REFERENCE_ELECTRODES, REACTIONS, refPotential, rheOffset, toRHE, rheEquation, iRCorrect, ecsa, activity, reaction, polarization,
   ecUI, stability, faradaicEfficiency, Electrolyzer,
 };

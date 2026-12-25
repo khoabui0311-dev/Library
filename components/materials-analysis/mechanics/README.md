@@ -17,6 +17,9 @@ returned as `available: False` with a reason. The definitions are in `DEFINITION
 | `offset_yield`, `observed_yield` | Offset-line intersection after the elastic window; first stress maximum followed by a declared drop |
 | `correct_zero`, `correct_compliance`, `correct_toe` | Explicit corrections with formula; compliance refuses an extensometer signal |
 
+Window ends and declared limits (`min_drop`, `min_amplitude`, tolerances) are compared as the decimals you typed: a row at
+exactly the limit belongs to it, and a tolerance of 0 means equal.
+
 Sign convention: `net_work = W_load + W_unload` (record order). Positive = energy dissipated (loading branch above
 the unloading branch). It equals the enclosed loop area only when the closing chord does no work (same start and
 end strain, or zero stress at both); otherwise the loop is reported `open` and the value is the net cycle work.

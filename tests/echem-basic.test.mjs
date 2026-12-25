@@ -1,5 +1,6 @@
 // KPA-ECHEM-BASIC-01 tests: fidelity to Thuan PHAM V3 (module EC and UI tables), agreement with
 // SciPlotStudio reference electrodes, and recovery of known parameters from synthetic data.
+import { unpatch, patchIds } from './kpa-patch.mjs';
 import { readFileSync } from 'node:fs';
 import * as T from '../components/electrochemistry/echem-basic.mjs';
 import { EC } from '../sources/thuan-electrochemistry/modules/EC.mjs';
@@ -20,7 +21,8 @@ const block = (from, to) => { const a = HTML.indexOf(from); const b = HTML.index
   const core = tool.slice(tool.indexOf('---------- */\n', tool.indexOf('VERBATIM')) + 14, tool.indexOf('/* ---------- end VERBATIM'));
   const mod = read('sources/thuan-electrochemistry/modules/EC.mjs').split('\n');
   const s = mod.findIndex(l => l.includes('synthetic data for the examples'));
-  same(core, mod.slice(2, s - 1).map(l => l.replace(/^  /, '')).join('\n') + '\n', 'verbatim EC block');
+  same(unpatch(core), mod.slice(2, s - 1).map(l => l.replace(/^  /, '')).join('\n') + '\n', 'verbatim EC block');
+  same(patchIds(tool), ['EC-S1', 'EC-S2', 'EC-S3'], 'patch list');
 }
 // 2. Tables equal the original UI tables and SciPlotStudio.
 {

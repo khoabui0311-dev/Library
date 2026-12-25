@@ -21,7 +21,8 @@ is not an app to run; its tests and CI exist so that a copied tool is already ve
   (`tools/run_tests.sh`; CI: [`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
 - **Review:** three fix rounds closed the review findings that a user could not see or correct in an app; findings
   the user can see and correct are listed in each tool's `limits`. Records: [FIX-ROUND-1](docs/FIX-ROUND-1.md),
-  [FIX-ROUND-2](docs/FIX-ROUND-2.md), [FIX-ROUND-3](docs/FIX-ROUND-3.md), [review backlog](docs/REVIEW-BACKLOG.md).
+  [FIX-ROUND-2](docs/FIX-ROUND-2.md), [FIX-ROUND-3](docs/FIX-ROUND-3.md), [FIX-ROUND-4](docs/FIX-ROUND-4.md),
+  [FIX-ROUND-5](docs/FIX-ROUND-5.md), [review backlog](docs/REVIEW-BACKLOG.md).
 - **Not claimed:** independent validation for every scientific use, or production release. A new finding is fixed
   here (one branch, one PR with a test) and the regenerated file is copied again.
 

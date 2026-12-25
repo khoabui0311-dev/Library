@@ -9,7 +9,7 @@
  *     prepareCurves([{v (mV/s), E (V), I, label?, cycle?}], {smooth, trim (mV), eMin, eMax, step (mV), cycle: 'last'|'avg'|n}) -> {grid, items, notes} or {error}
  *     dunn(prep, {r2thr=0.98, minPts=5, selection}) -> {auto, sel, confirmed, fit: {pos, neg: {k1, k2, r2, b}}, contrib, score}
  *     trasatti(prep, {mode='avg'|'pos'|'neg', thr=0.99, minPts=5, outer, total}) -> {q, qOuter, qTotal, qInner, fo, ft, flags}
- *     kinetics(prep, {ampFactor, lo, hi, base, n, A, C, T, Ru, alpha, D, E0, minPts, model, system: 'solution'|'insertion'|'film'}) -> {pts, diag, res: {rev|quasi|irrev|surf|thin|semi|finite}, warnings, peaks, sign}
+ *     kinetics(prep, {ampFactor, lo, hi, base, n, A, C, T, Ru, alpha, D, E0, minPts, model, system: 'solution'|'insertion'|'film', peakDefinition: 'auto'|'curve'|'baseline', baseFrac=0.1}) -> {pts, diag, res: {rev|quasi|irrev|surf|thin|semi|finite}, warnings, peaks, sign, peakDefinition, baseFrac, qualified}
  *     detectSign(prep), forwardDir(item)
  *     Dunn (segments, cycleInfo, pickCycles, buildGrid, interpBranch, fitPoint, fitAll, bValue, autoRange, contributions, charges, autoLinear, sweepIntegrals, parseText, ...) and Kin (findPeak, peakAt, analyze, psiOf, k0Irrev, MODELS) namespaces
  *     storagePerformance(prepared, {unit, normalized (current per sample in A g⁻¹ | mA cm⁻² | A cm⁻³; unit that label or left out, else {error}), sample, scope, setup: '3E'|'2E', mode, energy: 'half'|'int'}) -> {rows: [{v, ce, q, C, Cel, dt, E, P}] (SI per g, cm2, cm3 or device), si, U (display units and factors), dU, two, one} (computePerf: capacitance, capacity, Ragone)
@@ -18,9 +18,9 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Scan rates in mV/s (k1, k2 and charges use that unit). Needs at least 3 curves with both sweeps; 5 or more are recommended. Peaks are found automatically (no manual peak picking). Kinetic models assume a single redox couple and the stated geometry; read the warnings. Checked against an independent finite-difference simulator only for the cases listed under validation. Missing cells (null, empty) are gaps, never 0 A; they are listed in notes. A selection needs 3 different scan rates and no repeated index. Surface/diffusion shares outside 0-100 % (opposite-sign k1 and k2) are flagged and not confirmed. With the default baseline, when the linear baseline moves a peak (vertex close to the forward peak) the zero baseline is used and reported. Method accuracy on exact simulated data (review of PR #29): Klingler-Kochi k0 +6 % (alpha 0.5) to +15 % (alpha 0.3); quasi-reversible k0 up to +64 % per rate and D about 15 % low near n dEp 62-72 mV: do not report quasi-reversible k0 from points with n dEp below about 70 mV. Review #41 UI-01 (fix round 2): with normalized: true the page code ignores the unit and reads the standard density of the sample kind (A g⁻¹, mA cm⁻², A cm⁻³); the wrapper now refuses any other unit with normalized: true (mA g⁻¹ normalized used to give capacitances ×1000). Pass another density as unit with normalized: false. Fix round 3 (review #43): the automatic zero baseline is used only where the forward current at the vertex is still at least 30 % of the forward peak (a sloping background far from the vertex keeps the linear baseline). Known limits for the user to check: Dunn refuses repeated indices and rates, Trasatti does not (outer: [0, 0, 0, 3, 3] is fitted as five points); text cells are read with a decimal comma when there is no point ('0,3' is 0.3) without a locale setting. Fix round 4: dunn with a given selection is confirmed only when its median R2 reaches r2thr, as for the automatic selection.
+ * Limits: Scan rates in mV/s (k1, k2 and charges use that unit). Needs at least 3 curves with both sweeps; 5 or more are recommended. Peaks are found automatically (no manual peak picking). Kinetic models assume a single redox couple and the stated geometry; read the warnings. Checked against an independent finite-difference simulator only for the cases listed under validation. Missing cells (null, empty) are gaps, never 0 A; they are listed in notes. A selection needs 3 different scan rates and no repeated index. Surface/diffusion shares outside 0-100 % (opposite-sign k1 and k2) are flagged and not confirmed. With the default baseline, when the linear baseline moves a peak (vertex close to the forward peak) the zero baseline is used and reported. Method accuracy on exact simulated data (review of PR #29): Klingler-Kochi k0 +6 % (alpha 0.5) to +15 % (alpha 0.3); quasi-reversible k0 up to +64 % per rate and D about 15 % low near n dEp 62-72 mV: do not report quasi-reversible k0 from points with n dEp below about 70 mV. Review #41 UI-01 (fix round 2): with normalized: true the page code ignores the unit and reads the standard density of the sample kind (A g⁻¹, mA cm⁻², A cm⁻³); the wrapper now refuses any other unit with normalized: true (mA g⁻¹ normalized used to give capacitances ×1000). Pass another density as unit with normalized: false. Fix round 3 (review #43): the automatic zero baseline is used only where the forward current at the vertex is still at least 30 % of the forward peak (a sloping background far from the vertex keeps the linear baseline). Known limits for the user to check: Dunn refuses repeated indices and rates, Trasatti does not (outer: [0, 0, 0, 3, 3] is fitted as five points); text cells are read with a decimal comma when there is no point ('0,3' is 0.3) without a locale setting. Fix round 4: dunn with a given selection is confirmed only when its median R2 reaches r2thr, as for the automatic selection. Fix round 5: peakDefinition 'auto' may read some peaks at the top of the curve and others above the baseline; the result then carries peakDefinition.mixed, a critical warning and qualified: false. Choose 'curve' or 'baseline' to use one definition; which one is standard is not decided here. baseFrac (default 0.1) is the part of the sweep used for the linear baseline. The warnings call D of the quasi model a lower bound when fewer than 3 scan rates have n dEp up to 90 mV.
  *
- * Validation: tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Storage performance: C = 1 F/g of ideal box CVs at every scan rate, 2-electrode Cel = 4 C, E = C dU2/2, P = E/t, one weighed electrode, integrated energy, device units, refused potential unit, leakage lowering the coulombic efficiency. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/cv.test.mjs now 74 checks: the reviewers' analytic series with gaps written as null, undefined, '' and text (fit exact on the remaining rates), v = Infinity, repeated indices and rates, opposite-sign terms; an independent finite-difference CV simulator: an irreversible series with the vertex near the peak gives model irrev and D within 1 % with default options, a reversible series is unchanged. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): tests/round4.test.mjs: a six-rate series with median R2 0.947 is not confirmed at 0.98 and is at 0.9, with a mutant.
+ * Validation: tests/cv.test.mjs (Node, 49 checks): verbatim Dunn and Kin blocks identical to the extracted modules; exact k1/k2, capacitive areas and b = 0.5 recovered from synthetic series; Trasatti q_outer equals the capacitive charge; surface-confined Laviron peaks give b = 1, E0, Gamma (within 1 %), FWHM 90.6 mV and ip = n2F2vAGamma/4RT in both sign conventions. tests/echem-ui.test.mjs (Node, 108 checks, wave 15): the 18 blocks of page lines marked VERBATIM EA/PZ identical to electrochemical-analysis V3.html and piezoionic-analysis-simulation V3.html line by line; values recovered from synthetic data; 10 deliberately broken wrappers caught. Storage performance: C = 1 F/g of ideal box CVs at every scan rate, 2-electrode Cel = 4 C, E = C dU2/2, P = E/t, one weighed electrode, integrated energy, device units, refused potential unit, leakage lowering the coulombic efficiency. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/cv.test.mjs now 74 checks: the reviewers' analytic series with gaps written as null, undefined, '' and text (fit exact on the remaining rates), v = Infinity, repeated indices and rates, opposite-sign terms; an independent finite-difference CV simulator: an irreversible series with the vertex near the peak gives model irrev and D within 1 % with default options, a reversible series is unchanged. Fix round 3 (independent reviews of PRs #43 and #44): regression tests in tests/round3.test.mjs and the tool's own tests; the list is in docs/FIX-ROUND-3.md. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): tests/round4.test.mjs: a six-rate series with median R2 0.947 is not confirmed at 0.98 and is at 0.9, with a mutant. Fix round 5 (docs/FIX-ROUND-5.md; independent review pending): tests/round5.test.mjs: peaks of closed-form curves at their known potentials under each definition, the false 10 mV shift of the mixed reading, baseline on its own peak, with mutants.
  *
  * Example:
  *     import {prepareCurves, dunn, trasatti} from './kpa_cv.mjs';
@@ -40,7 +40,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules Dunn and Kin; Dunn/Trasatti/kinetics UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/cv.mjs @ git blob 22db620097535e7cbe77b7abda0122ba286a4503
+ *     components/electrochemistry/cv.mjs @ git blob 43a9dc304c782bde71734f2e756ad11944f5badc
  */
 // KPA-CV-01: cyclic voltammetry series - sweep and cycle detection, branch interpolation on a common potential grid,
 // Dunn analysis i = k1 v + k2 v^1/2 with capacitive/diffusive contributions and b-values, automatic choice of the
@@ -708,7 +708,13 @@ const Kin = (() => {
     }
     return { E: Ep, h, h0, base: [bm, bc], area: q, fwhm };
   }
-  function findPeak(fn, lo, hi, dir, sgn, baseMode, frac) {
+  /* KPA PATCH CV-P1 { */
+  /* def: which point is the peak. 'auto' (the page): the top of the measured curve near the highest point above the
+     baseline, or that highest point itself where the curve has no top there; 'curve': only the first (no peak where there
+     is no top); 'baseline': only the second. The result says in `def` which one it is: the two lie at different potentials
+     on a sloping background, so a separation must not be taken between one of each. */
+  function findPeak(fn, lo, hi, dir, sgn, baseMode, frac, def = 'auto') {
+  /* } KPA PATCH CV-P1 was: ["  function findPeak(fn, lo, hi, dir, sgn, baseMode, frac) {"] */
     const sw = sweep(fn, lo, hi, dir, baseMode, frac), { E, I, bm, bc } = sw;
     if (E.length < 20) return { valid: false, why: 'no data in the peak search range' };
     const s = dir * sgn;
@@ -723,8 +729,16 @@ const Kin = (() => {
     const w0 = Math.max(1, best - span), w1 = Math.min(E.length - 2, best + span);
     for (let k = w0; k <= w1; k++) if (s * I[k] > s * I[kraw]) kraw = k;
     // no maximum of the measured current inside the window (peak on a sloping background): keep the baseline-corrected one
+    /* KPA PATCH CV-P2 { */
+    const top = !(kraw <= 0 || kraw >= E.length - 1 || (kraw !== best && (kraw === w0 || kraw === w1))) && s * I[kraw] >= s * I[kraw - 1] && s * I[kraw] >= s * I[kraw + 1];
+    if (def === 'curve' && !top) return { valid: false, why: 'the measured curve has no maximum near the highest point above the baseline' };
+    if (def === 'baseline') {
+      const y = k => s * (I[k] - (bm * E[k] + bc)), den = y(best - 1) - 2 * y(best) + y(best + 1), d = den < 0 ? 0.5 * (y(best - 1) - y(best + 1)) / den : 0;
+      return { valid: true, def: 'baseline', ...describe(fn, sw, best, s, false, E[best] + (Math.abs(d) <= 1 ? d * sw.step : 0)) };
+    }
     if (kraw <= 0 || kraw >= E.length - 1 || (kraw !== best && (kraw === w0 || kraw === w1))) kraw = best;
-    return { valid: true, ...describe(fn, sw, kraw, s, true) };
+    return { valid: true, def: top ? 'curve' : 'baseline', ...describe(fn, sw, kraw, s, true) };
+    /* } KPA PATCH CV-P2 was: ["    if (kraw <= 0 || kraw >= E.length - 1 || (kraw !== best && (kraw === w0 || kraw === w1))) kraw = best;", "    return { valid: true, ...describe(fn, sw, kraw, s, true) };"] */
   }
   /*
     Peak chosen by the user at potential Ec on the same sweep. snap (V) > 0: move to the maximum of the
@@ -1006,7 +1020,10 @@ const Kin = (() => {
       if (out61) W.push(['info', `${out61} scan rate${out61 > 1 ? 's have' : ' has'} n·ΔEp ≤ 61 mV: outside the Nicholson range and left out of the ψ fit.`]);
       if (out212) W.push(['info', `${out212} scan rate${out212 > 1 ? 's have' : ' has'} n·ΔEp > 212 mV: k⁰ from Klingler–Kochi for ${out212 > 1 ? 'those points' : 'that point'}, not used in the ψ fit.`]);
       const inNic = pts.filter(p => p.X > 61 && p.X <= 212).length;
+      /* KPA PATCH CV-P3 { */
       if (inNic < inp.minPts) W.push(['warn', `Only ${inNic} scan rates fall in the Nicholson range (61 < n·ΔEp ≤ 212 mV); at least ${inp.minPts} are recommended.`]);
+      if (r.rs.lowerBound && !(inp.Duser > 0) && Number.isFinite(r.D)) W.push(['warn', `D is a lower bound, and k⁰ ∝ √D carries its error: the reversible equation was applied to ${r.rs.subset}. Fewer than 3 scan rates have n·ΔEp up to 90 mV: record slower scans, or give a known D.`]);
+      /* } KPA PATCH CV-P3 was: ["      if (inNic < inp.minPts) W.push(['warn', `Only ${inNic} scan rates fall in the Nicholson range (61 < n·ΔEp ≤ 212 mV); at least ${inp.minPts} are recommended.`]);"] */
     }
     if (m === 'irrev' && Xmin <= 212) W.push(['warn', `Irreversible model: n·ΔEp is only ${Xmin.toFixed(0)} mV at the lowest scan rate; the Klingler–Kochi and irreversible Randles–Ševčík equations need ΔEp > 212/n mV.`]);
     if (m === 'surf') {
@@ -1063,7 +1080,9 @@ const Kin = (() => {
           const first = ok[0][1], last = ok[ok.length - 1][1];
           const pct = Math.round(100 * Math.abs(last - first) / first);
           if (tr.m < 0) {
-            W.push(['crit', `${per.label} falls by ${pct}% from the lowest to the highest scan rate, more than the accuracy of the method. Most likely cause: uncompensated resistance${Number.isFinite(out.RuMax) && !Ru ? ` (if the whole ΔEp increase were ohmic, R_u would be about ${out.RuMax.toPrecision(2)} Ω; measure it and enter it)` : ''}. Other causes: charge transport through a film, a capacitive baseline at fast scans, or potentiostat bandwidth.`]);
+            /* KPA PATCH CV-P4 { */
+            W.push(['crit', `${per.label} falls by ${pct} % from the lowest to the highest scan rate, more than the accuracy of the method. These data do not show the cause. Possible causes, in no order: ${m === 'quasi' ? 'the interpolation of this method, which gives k⁰ up to about 30 % too low as n·ΔEp comes near 212 mV, without any resistance; ' : ''}uncompensated resistance (${Ru ? `R_u of ${Ru} Ω was entered and corrected` : `no R_u was entered${Number.isFinite(out.RuMax) ? `; if the whole increase of ΔEp were ohmic it would be about ${out.RuMax.toPrecision(2)} Ω, an upper limit and not a measurement` : ''}`}); charge transport through a film; a capacitive baseline at fast scans; the bandwidth of the potentiostat.`]);
+            /* } KPA PATCH CV-P4 was: ["            W.push(['crit', `${per.label} falls by ${pct}% from the lowest to the highest scan rate, more than the accuracy of the method. Most likely cause: uncompensated resistance${Number.isFinite(out.RuMax) && !Ru ? ` (if the whole ΔEp increase were ohmic, R_u would be about ${out.RuMax.toPrecision(2)} Ω; measure it and enter it)` : ''}. Other causes: charge transport through a film, a capacitive baseline at fast scans, or potentiostat bandwidth.`]);"] */
           } else {
             W.push(['crit', `${per.label} rises by ${pct}% from the lowest to the highest scan rate. At low scan rates ΔEp is narrowed by thin-layer or radial diffusion, convection or adsorption; rely on the higher scan rates, or on a reference couple measured in the same cell.`]);
           }
@@ -1178,9 +1197,17 @@ function detectSign(prep) {
 }
 /* Peaks and kinetics of a CV series (knCompute with automatic peaks). opts: {ampFactor=1 (current unit -> A), lo, hi (V),
    base='linear'|'none', n=1, A (cm²), C (mM), T=25 (°C), Ru=0 (ohm), alpha, D (cm² s⁻¹), E0 (V), minPts=5,
-   model, system='solution'|'insertion'|'film', mat, dPeak, exclude (item indices)} -> Kin.analyze result + {peaks, sign} */
+   model, system='solution'|'insertion'|'film', mat, dPeak, exclude (item indices),
+   peakDefinition='auto'|'curve'|'baseline' (Kin.findPeak: the top of the measured curve, or the highest point above the
+   baseline; your choice), baseFrac=0.1 (part of the searched range, at the start of each sweep, for the baseline)}
+   -> Kin.analyze result + {peaks, sign, peakDefinition: {requested, used, mixed}, qualified}.
+   qualified is false when 'auto' read some peaks one way and some the other, or when a peak lies inside its own baseline
+   range: ΔEp, E½, D and k⁰ are then exploratory (reasons in warnings). The tool does not choose for you. */
 function kinetics(prep, opts = {}) {
   if (prep.error) return { error: prep.error };
+  const def = opts.peakDefinition ?? 'auto', frac = opts.baseFrac ?? 0.1;
+  if (!['auto', 'curve', 'baseline'].includes(def)) throw new RangeError(`peakDefinition must be 'auto', 'curve' or 'baseline', not ${def}`);
+  if (!(typeof frac === 'number' && frac > 0 && frac < 1)) throw new RangeError('baseFrac must lie between 0 and 1');
   const af = opts.ampFactor ?? 1, { items, grid } = prep;
   let base = opts.base ?? 'linear';
   const glo = grid.E[0], ghi = grid.E[grid.E.length - 1];
@@ -1189,8 +1216,8 @@ function kinetics(prep, opts = {}) {
   const peaksWith = bm => items.map(it => {
     const b = it.pb, l = Math.max(lo, b.pos.lo, b.neg.lo), h = Math.min(hi, b.pos.hi, b.neg.hi);
     const fp = e => Dunn.interpBranch(b.pos, e), fn = e => Dunn.interpBranch(b.neg, e);
-    const pa = h > l ? Kin.findPeak(fp, l, h, 1, sg, bm, 0.1) : { valid: false, why: 'empty search range' };
-    const pc = h > l ? Kin.findPeak(fn, l, h, -1, sg, bm, 0.1) : { valid: false, why: 'empty search range' };
+    const pa = h > l ? Kin.findPeak(fp, l, h, 1, sg, bm, frac, def) : { valid: false, why: 'empty search range' };
+    const pc = h > l ? Kin.findPeak(fn, l, h, -1, sg, bm, frac, def) : { valid: false, why: 'empty search range' };
     const fwd = forwardDir(it), isp = fwd > 0 ? sg * fp(b.pos.hi) : -sg * fn(b.neg.lo);
     return { it, pa, pc, fwd, isp: isp * af, ok: pa.valid && pc.valid, l, h };
   });
@@ -1230,7 +1257,15 @@ function kinetics(prep, opts = {}) {
     Duser: opts.D ?? null, E0: opts.E0 ?? null, minPts: opts.minPts ?? 5, model: opts.model, baseMode: base, dPeak: opts.dPeak,
     system: opts.system ?? 'solution', mat: opts.mat ?? {},
   });
-  return { ...out, ...(baseNote ? { warnings: [baseNote, ...(out.warnings || [])] } : {}), peaks, lo, hi, sign: sg, det, base };
+  const used = peaks.filter((p, k) => p.ok && !excl.has(k)), defs = [...new Set(used.flatMap(p => [p.pa.def, p.pc.def]))], mixed = defs.length > 1, extra = baseNote ? [baseNote] : [];
+  if (mixed) {
+    const curve = used.filter(p => p.pa.def !== p.pc.def).map(p => `${p.it.v} mV/s`);
+    extra.push(['crit', `Peak potentials are read in two ways: at the top of the measured curve for some peaks, at the highest point above the baseline for others${curve.length ? ` (within one pair at ${curve.join(', ')})` : ''}. ΔEp, E½, D and k⁰ mix them and are exploratory. Choose one definition for all peaks: peakDefinition 'curve' or 'baseline'.`]);
+  }
+  // a line through the peak itself is no baseline
+  const inside = base === 'linear' ? used.filter(p => p.pa.E <= p.l + frac * (p.h - p.l) || p.pc.E >= p.h - frac * (p.h - p.l)) : [];
+  if (inside.length) extra.push(['crit', `A peak lies inside the range its own baseline is fitted to (the first ${+(100 * frac).toPrecision(3)} % of the sweep) at ${inside.map(p => `${p.it.v} mV/s`).join(', ')}: its height and position are exploratory. Widen the searched range, lower baseFrac or use base: 'none'.`]);
+  return { ...out, ...(extra.length ? { warnings: [...extra, ...(out.warnings || [])] } : {}), peakDefinition: { requested: def, used: defs, mixed }, baseFrac: frac, qualified: !mixed && !inside.length, peaks, lo, hi, sign: sg, det, base };
 }
 
 
