@@ -81,3 +81,5 @@ branch was changed.
 
 `tests/round5.test.mjs`, `tests/test_round5_mutants.py`, and the test files of DMA, tensile, relaxation and studio. Components and
 toolbox copies both run. Each old behaviour, put back, fails its test.
+On the old heads (#67 for DMA and tensile, #68 for the rest) the new regressions fail. Local run: 1138 Python tests pass, 1 needs a browser
+at `/usr/bin/chromium` (CI has it); all 23 Node files pass. Both apps were tested in scratch copies; results are in the manifest.
