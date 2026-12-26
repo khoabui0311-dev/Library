@@ -19,7 +19,7 @@ Requires: matplotlib, numpy, pandas, adjustText (optional, imported inside a fun
 
 Limits: Upstream code except the import line (sciplot -> sciplot_plots, embedded whole in the toolbox file as its own module) and 5 recorded review patches (# KPA PATCH markers; tools/kpa_patch.py unpatch_py restores upstream). Importing it switches Matplotlib to the Agg backend, applies the SciPlot theme for the whole process and registers .ttf fonts from a ./fonts folder of the working directory if there is one. Tables and the last figure are module-level (one quick-plot page per process); render closes the previous figure. The script imports 'sciplot' (the upstream name): rename it to kpa_sciplot_plots, or save SCIPLOT-PLOTS-01 as sciplot.py, before running it; it loads the table name unless set_file_name gave a file. Upstream quirks kept: with '_melt' the script adds x from _melt but the drawing does not, so pass x too; option values are written with Python repr, except that a string value starting with @@ is written as code, unquoted, and option keys verbatim: do not run scripts made from options you did not write; load_csv keeps a text column as text unless at least 90 % of its filled cells are numbers. After review #42: the 90 % rule also works on pandas 3 (text columns there have the str dtype), the text cells read as missing (<LOD, n.d.) are listed per column in info()['coerced'] as [row label, text], and a leading UTF-8 BOM is dropped. Excel files are read by the web page (SheetJS) before load_csv; here read them yourself (pandas) and pass CSV text.
 
-Validation: tests/test_sciplot_code_export.py: the component equals docs/glue.py except the one import line, and the toolbox file runs alone from an empty folder; load_csv with decimal comma and semicolons, empty rows/columns, a space separator, the auto separator and the 90 % number rule; info preview with missing cells as null; an LSV plot of two samples returns the PNG, results per sample and the exact six-line script, the script run in a separate process against SCIPLOT-PLOTS-01 writes the PNG and prints the same eta and E values as the render; a wide table melted to long form (legend, y label, melt line in the script, no results line) and the upstream x quirk; script lines for annotation and reference tables, Windows paths and quotes; the page's option clean-up (table names, JSON text, tuples); export to PNG, PDF, SVG and TIFF and the empty cases; review #42: the 90 % rule on the installed pandas (3.x here) with <LOD and padded numbers plus n.d., the coerced list, no stale record on reload, BOM, the @@ quirk pinned, and the recorded patch list.
+Validation: tests/test_sciplot_code_export.py: the component equals docs/glue.py except the one import line, and the toolbox file runs alone from an empty folder; load_csv with decimal comma and semicolons, empty rows/columns, a space separator, the auto separator and the 90 % number rule; info preview with missing cells as null; an LSV plot of two samples returns the PNG, results per sample and the exact six-line script, the script run in a separate process against SCIPLOT-PLOTS-01 writes the PNG and prints the same eta and E values as the render; a wide table melted to long form (legend, y label, melt line in the script, no results line) and the upstream x quirk; script lines for annotation and reference tables, Windows paths and quotes; the page's option clean-up (table names, JSON text, tuples); export to PNG, PDF, SVG and TIFF and the empty cases; review #42: the 90 % rule on the installed pandas (3.x here) with <LOD and padded numbers plus n.d., the coerced list, no stale record on reload, BOM, the @@ quirk pinned, and the recorded patch list. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): the embedded sciplot_plots.py carries its two recorded fit patches (PL-F1, PL-F2); tests/test_fit_band_numerics.py runs on the embedded copy.
 
 Example:
     import json, base64
@@ -39,7 +39,7 @@ Example:
 License: MIT, SciPlotStudio by Le Hoai Phong (sciplot/docs/glue.py and sciplot/sciplot.py, commit cde89d0); the license text is reproduced in the toolbox file.
 
 Sources:
-    components/plotting/sciplot_plots.py @ git blob 04b864caee5f7515d1060f2ddc87a50bab8e5351 (embedded)
+    components/plotting/sciplot_plots.py @ git blob f77a75585defcb92413a1bf538dcd06118cd0b5e (embedded)
     components/plotting/sciplot_glue.py @ git blob 68b263715759b79cea8c5e0c2439623f82310ac8
 
 ---- Upstream license (sources/phong-sciplot/original/sciplot/LICENSE) ----
@@ -468,9 +468,13 @@ def line(df, x, y, color=None, agg=None, error="sd", ax=None, palette="okabe", c
 def _fit_line(ax, xv, yv, kind, c, ci=True):
     m = np.isfinite(xv) & np.isfinite(yv)
     xv, yv = xv[m], yv[m]
+    # KPA PATCH PL-F2 {
+    import warnings
     if len(xv) < 3:
+        warnings.warn(f"no {kind} fit drawn: {len(xv)} complete point(s), at least 3 are needed", stacklevel=3)
         return
     xs = np.linspace(xv.min(), xv.max(), 200)
+    # } KPA PATCH PL-F2 was: ["    if len(xv) < 3:", "        return", "    xs = np.linspace(xv.min(), xv.max(), 200)"]
     if kind == "lowess":
         try:
             from statsmodels.nonparametric.smoothers_lowess import lowess
@@ -479,24 +483,45 @@ def _fit_line(ax, xv, yv, kind, c, ci=True):
             return
         except ImportError:
             kind = "poly2"
+    # KPA PATCH PL-F1 {
+    # Fitted on centred and scaled x by QR, as sciplot_core.fit_line (F-PM-1): raw powers of x in kelvin, years or
+    # seconds gave a band 27 % too narrow and, from an offset of about 1e4, a wrong curve.
     deg = 2 if kind == "poly2" else 1
-    X = np.vander(xv, deg + 1)
-    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)
-    Xs = np.vander(xs, deg + 1)
-    ys = Xs @ beta
+    xm = float(xv.mean())
+    xsc = float(np.abs(xv - xm).max())
+    nx = len(np.unique(xv))
+    if not (np.isfinite(xsc) and xsc > 0) or nx < deg + 1:
+        warnings.warn(f"no {kind} fit drawn: rank-deficient, {nx} distinct x value(s) for {deg + 1} parameters", stacklevel=3)
+        return
+    Z = np.vander((xv - xm) / xsc, deg + 1)
+    if np.linalg.matrix_rank(Z) < deg + 1:
+        warnings.warn(f"no {kind} fit drawn: rank-deficient, numerically dependent polynomial columns", stacklevel=3)
+        return
+    q, rr = np.linalg.qr(Z)
+    bz = np.linalg.solve(rr, q.T @ yv)
+    cond = np.linalg.cond(rr)
+    # least-squares error grows with cond**2 * eps: from cond = 1/sqrt(eps) no digit of the residual or band is assured
+    if cond >= 1 / np.sqrt(np.finfo(float).eps):
+        warnings.warn(f"nearly rank-deficient: some x values almost coincide (condition number {cond:.1e}): "
+                      f"the {kind} fit and its confidence band are not reliable", stacklevel=3)
+    Zs = np.vander((xs - xm) / xsc, deg + 1)
+    ys = Zs @ bz
+    resid = yv - Z @ bz
     ax.plot(xs, ys, color=c, lw=1.5, zorder=4)
-    if ci:  # dải tin cậy 95 % của đường hồi quy (như geom_smooth(method='lm'))
+    n, p = Z.shape
+    if ci and n - p < 1:
+        warnings.warn(f"no confidence band: no residual degree of freedom ({n} points, {p} parameters)", stacklevel=3)
+    elif ci:  # 95 % confidence band of the fitted mean (geom_smooth(method='lm')), not a prediction interval
         from scipy import stats
-        n, p = X.shape
-        resid = yv - X @ beta
-        s2 = resid @ resid / max(n - p, 1)
-        cov = s2 * np.linalg.pinv(X.T @ X)
-        se = np.sqrt(np.einsum("ij,jk,ik->i", Xs, cov, Xs))
-        t = stats.t.ppf(0.975, max(n - p, 1))
+        se = np.sqrt(resid @ resid / (n - p)) * np.linalg.norm(Zs @ np.linalg.inv(rr), axis=1)
+        t = stats.t.ppf(0.975, n - p)
         ax.fill_between(xs, ys - t * se, ys + t * se, color=c, alpha=0.15, lw=0, zorder=1)
     if kind == "linear":
-        r2 = 1 - ((yv - X @ beta) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()
+        beta = np.array([bz[0] / xsc, bz[1] - bz[0] * xm / xsc])  # slope and intercept in powers of x
+        sst = ((yv - yv.mean()) ** 2).sum()
+        r2 = 1 - (resid @ resid) / sst if sst > 0 else np.nan
         ax._sciplot_fits = getattr(ax, "_sciplot_fits", []) + [(beta, r2)]
+    # } KPA PATCH PL-F1 was: ["    deg = 2 if kind == \"poly2\" else 1", "    X = np.vander(xv, deg + 1)", "    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)", "    Xs = np.vander(xs, deg + 1)", "    ys = Xs @ beta", "    ax.plot(xs, ys, color=c, lw=1.5, zorder=4)", "    if ci:  # dải tin cậy 95 % của đường hồi quy (như geom_smooth(method='lm'))", "        from scipy import stats", "        n, p = X.shape", "        resid = yv - X @ beta", "        s2 = resid @ resid / max(n - p, 1)", "        cov = s2 * np.linalg.pinv(X.T @ X)", "        se = np.sqrt(np.einsum(\"ij,jk,ik->i\", Xs, cov, Xs))", "        t = stats.t.ppf(0.975, max(n - p, 1))", "        ax.fill_between(xs, ys - t * se, ys + t * se, color=c, alpha=0.15, lw=0, zorder=1)", "    if kind == \"linear\":", "        r2 = 1 - ((yv - X @ beta) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()", "        ax._sciplot_fits = getattr(ax, \"_sciplot_fits\", []) + [(beta, r2)]"]
 
 
 def _label_points(ax, xs, ys, labels, fontsize=None):

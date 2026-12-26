@@ -18,9 +18,9 @@
  *
  * Requires: no dependencies; any ES2020 runtime (browser or Node >= 18; CI uses Node 22).
  *
- * Limits: Needs complete charge-then-discharge cycles; set chargeDir = -1 when the potential falls on charge. Applied current is a constant magnitude unless the measured current Iarr is given (CC-CV, unequal currents). A sample repeated at the vertex adds one sampling interval to the step. Capacitance from the discharge only; 'battery' disables capacitance and uses the first-step IR drop. RFB polarization fit region is automatic unless lo/hi are given. Not compared with instrument software. With Iarr, ESR is dVir divided by the measured current step at the switch (unequal currents, CC-CV, rest). Pairs are checked (lengths, numbers, time never going back, sd = +-1); rows with a missing value are left out and listed in warnings. rfbCycling uses one Qth (given, or n F C V; both given must agree within 1 %). The CC-CV tail is integrated to the last charging sample. ocvFit takes T (K).
+ * Limits: Needs complete charge-then-discharge cycles; set chargeDir = -1 when the potential falls on charge. Applied current is a constant magnitude unless the measured current Iarr is given (CC-CV, unequal currents). A sample repeated at the vertex adds one sampling interval to the step. Capacitance from the discharge only; 'battery' disables capacitance and uses the first-step IR drop. RFB polarization fit region is automatic unless lo/hi are given. Not compared with instrument software. With Iarr, ESR is dVir divided by the measured current step at the switch (unequal currents, CC-CV, rest). Pairs are checked (lengths, numbers, time never going back, sd = +-1); rows with a missing value are left out and listed in warnings. rfbCycling uses one Qth (given, or n F C V; both given must agree within 1 %). The CC-CV tail is integrated to the last charging sample. ocvFit takes T (K). Fix round 4: selfDischargeSet gives the crossover flux only when n is given (n = 1 used to be assumed); otherwise NaN and a warning.
  *
- * Validation: tests/gcd.test.mjs (Node, 51 checks): verbatim Dunn, GCD and RFB blocks identical to the extracted modules; C = 1 F and ESR = 0.5 ohm recovered at three currents, Q = I t, E, 1/2 C dV2, retention 92 % after a 2 %/cycle fade; flow-cell Qth = nFCV, CE 100 % without crossover, EE = CE x VE, fade 5 %/day recovered, ASR and peak power of a linear curve, Nernst E0 and n = 1, crossover current within 1 %, pseudo-OCV E0 within 0.2 %. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/gcd.test.mjs now 77 checks: ESR 0.5 ohm with 20/10 mA currents and in two files of unequal currents, CC-CV ESR near R and Qch including the whole hold, a first charge kept complete with 2IR/window = 0.3, Qth precedence and refusal, input checks, Nernst n = 1 at 333.15 K, pseudo-OCV on the measured charge axis. Each recorded patch and new check was confirmed by removing it.
+ * Validation: tests/gcd.test.mjs (Node, 51 checks): verbatim Dunn, GCD and RFB blocks identical to the extracted modules; C = 1 F and ESR = 0.5 ohm recovered at three currents, Q = I t, E, 1/2 C dV2, retention 92 % after a 2 %/cycle fade; flow-cell Qth = nFCV, CE 100 % without crossover, EE = CE x VE, fade 5 %/day recovered, ASR and peak power of a linear curve, Nernst E0 and n = 1, crossover current within 1 %, pseudo-OCV E0 within 0.2 %. Fix round 1 (review findings of the wave PRs, docs/REVIEW-BACKLOG.md): tests/gcd.test.mjs now 77 checks: ESR 0.5 ohm with 20/10 mA currents and in two files of unequal currents, CC-CV ESR near R and Qch including the whole hold, a first charge kept complete with 2IR/window = 0.3, Qth precedence and refusal, input checks, Nernst n = 1 at 333.15 K, pseudo-OCV on the measured charge axis. Each recorded patch and new check was confirmed by removing it. Fix round 4 (docs/FIX-ROUND-4.md; independent numerical review pending): tests/round4.test.mjs: flux for n = 1 and 2 and the refusal without n, with a mutant.
  *
  * Example:
  *     import {gcdSeries, rfbCycling, RFB} from './kpa_gcd.mjs';
@@ -41,7 +41,7 @@
  * License: Ported from Thuan PHAM, electrochemical-analysis V3 (modules GCD, RFB and Dunn; GCD/RFB UI code). Used with the author's permission, confirmed to the repository owner; no open-source license is asserted, so do not redistribute outside the owner's projects without asking.
  *
  * Sources:
- *     components/electrochemistry/gcd.mjs @ git blob 8ecf6b4273bb61586fd1eda14764d6ce3df4f868
+ *     components/electrochemistry/gcd.mjs @ git blob eb1d0d6d3529f914569a9bd01ad2b4fb6a81833b
  */
 // KPA-GCD-01: galvanostatic charge-discharge (supercapacitors, batteries) and redox-flow-battery cycling - charge and
 // discharge steps with rest and IR-drop detection, per-cycle capacity, capacitance, energy, CE/EE/VE, ESR, retention,
@@ -1170,7 +1170,8 @@ function ocvFit(soc, V, opts = {}) {
   return RFB.nernst(soc, V, { lo: opts.lo ?? 0.1, hi: opts.hi ?? 0.9, offset: !!opts.offset, ...(opts.T > 0 ? { T: opts.T } : {}) });
 }
 /* self-discharge tests (sdCompute): tests [{t (s), V (V), label?}], opts {soc0 (% at the start), Qth (C), area (cm²), n}.
-   With Qth: crossover current Ix (A), jx (A cm⁻²), flux (mol cm⁻² s⁻¹) and capacity loss per day (%). */
+   With Qth: crossover current Ix (A), jx (A cm⁻²), flux (mol cm⁻² s⁻¹) and capacity loss per day (%). The flux needs
+   area and n; without n it is NaN with a warning (n = 1 used to be assumed). */
 function selfDischargeSet(tests, opts = {}) {
   const res = tests.map((d, k) => {
     const r = RFB.selfDischarge(d.t, d.V);
@@ -1178,7 +1179,8 @@ function selfDischargeSet(tests, opts = {}) {
       const A = opts.area > 0 ? opts.area : null;
       r.Ix = ((opts.soc0 ?? 100) / 100) * opts.Qth / r.knee;
       r.jx = A ? r.Ix / A : NaN;
-      r.flux = A ? r.Ix / ((opts.n || 1) * RFB.F * A) : NaN;
+      r.flux = A && opts.n > 0 ? r.Ix / (opts.n * RFB.F * A) : NaN;
+      if (A && !(opts.n > 0)) r.warnings = ['n (electrons per ion) not given: no crossover flux in mol'];
       r.dayLoss = 100 * r.Ix * 86400 / opts.Qth;
     }
     return { d: { label: d.label ?? `test ${k + 1}` }, r };

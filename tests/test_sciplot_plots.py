@@ -1,4 +1,4 @@
-"""SCIPLOT-PLOTS-01 (components/plotting/sciplot_plots.py = SciPlotStudio sciplot.py, unchanged).
+"""SCIPLOT-PLOTS-01 (components/plotting/sciplot_plots.py = SciPlotStudio sciplot.py with two recorded patches).
 
 The numbers behind each figure are read back from the Matplotlib artists (bar heights, error bars, box quartiles,
 image values, tick order, legend counts) or from ax._sciplot_results, and compared with references computed here
@@ -45,12 +45,18 @@ def test_import_sets_the_global_theme():
     assert after["axes.linewidth"] != before or after["font.size"] != 10.0
 
 
-def test_component_is_the_upstream_file_unchanged():
-    a = (ROOT / "components/plotting/sciplot_plots.py").read_bytes()
-    b = (ROOT / "sources/phong-sciplot/original/sciplot/sciplot.py").read_bytes()
-    assert a == b
-    blob = hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()
+def test_component_is_the_upstream_file_with_the_recorded_patches():
+    """Upstream byte for byte once the two recorded patches of _fit_line (fix round 4) are taken out."""
+    import importlib.util
     import json
+    spec = importlib.util.spec_from_file_location("kpa_patch_tool", ROOT / "tools/kpa_patch.py")
+    kp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(kp)
+    text = (ROOT / "components/plotting/sciplot_plots.py").read_bytes().decode("utf-8")
+    b = (ROOT / "sources/phong-sciplot/original/sciplot/sciplot.py").read_bytes()
+    assert kp.patch_ids_py(text) == ["PL-F2", "PL-F1"]
+    assert kp.unpatch_py(text).encode("utf-8") == b
+    blob = hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()
     src = json.loads((ROOT / "sources/phong-sciplot/SOURCE.json").read_text())
     assert any(f["path"] == "sciplot/sciplot.py" and f["git_blob_sha"] == blob for f in src["files"])
 
